@@ -26,6 +26,21 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-04-28 — Autonomous core-logic loop: cycles 2-4 (analysis engine + multilingual + E2E)
+- **Decision**: Ship per-life-stage analysis thresholds, multilingual ingredient resolution, and end-to-end pipeline test in three back-to-back commits without per-task user gating.
+- **Rationale**: User's product is photo-first label scanning across ko/en/ja/zh — the engine had no rules file (would crash) and the normalization fixture was English-only, so neither feature was operational. With these in place, the same Korean prenatal vitamin gives different classifications for an adult vs pregnant adult user, which is the actual product promise.
+- **What changed**:
+  - rules/1.0.0.json: 8 core nutrients × 6 life stages × RDA + UL, plus ko/en/ja/zh aliases (KDCA bootstrap, provisional)
+  - engine: profile_context parameter, _resolve_threshold helper, pregnancy override
+  - analysis_service: fetches profile from DB and forwards to engine; preview + create_run both wired
+  - normalization fixture: aliases_by_lang for 8 nutrients (~110 strings); single-CJK-char regex fix
+  - supabase/seeds/ingredient_aliases_core.sql: idempotent 8-supplement + ~110-alias seed
+  - tests: 32 engine + 44 normalization + 17 E2E pipeline = 93 new/updated tests, 227 total pass
+- **Side fixes uncovered**: create_analysis_run was unpacking 4-tuple from a 6-tuple engine return (broken at runtime); preview_analysis was 3-unpacking a 2-tuple gate result; supplements/log route had stale "deferred/501" branch even though the service has been calling create_supplement_log_tx via RPC.
+- **Owner**: claude (autonomous mode, guardrails respected)
+- **Out of scope (deferred to user)**: B004 deployment target, B005 KDCA-vs-NIH formal pick, applying migrations + seed to remote Supabase, B008 mobile recent-state screen.
+- **Links**: commits a81b210, 11419b0, 2b2a8a6, 26d2a2a; backend-api/app/analysis/rules/1.0.0.json; supabase/seeds/ingredient_aliases_core.sql; backend-api/tests/test_pipeline_e2e.py
+
 ### 2026-04-28 — State files synced + autonomous core-logic loop kicked off
 - **Decision**: Move B003 to resolved (R009), narrow B002 to "DB apply + verify" only, narrow B008 to "recent-state screen only" (profile health fields shipped 2026-04-27). Begin autonomous loop targeting analysis engine + multilingual normalization + E2E pipeline.
 - **Rationale**: Commit 04d67ce (2026-04-27) shipped POST /v1/ai/explain, 3 new migrations, and profile health fields, but state files weren't updated, so future sessions would mis-prioritize. Audit also revealed `backend-api/app/analysis/rules/1.0.0.json` is missing (engine crashes), and normalization pipeline reads only an English in-memory fixture instead of the multilingual DB table — both are core blockers for the actual product flow.
