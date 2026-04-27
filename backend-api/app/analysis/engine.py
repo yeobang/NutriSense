@@ -54,9 +54,17 @@ summary_display headline_key mapping:
   attention_needed → "analysis.summary.attention_needed"
   incomplete       → "analysis.summary.incomplete"
 
+Profile-aware thresholds:
+  An optional profile_context (life_stage + pregnancy_status) selects the
+  applicable RDA / UL from each nutrient rule's per_life_stage block. If the
+  rule has per_life_stage[<resolved_stage>], that wins; otherwise the
+  top-level value field (adult default) is used. pregnancy_status of
+  "pregnant" or "lactating" overrides life_stage.
+
 Not implemented in this pass:
-  - Per-profile (age/sex/conditions) threshold adjustments
+  - Sex- and age-bin-specific adjustments within a life_stage
   - Equivalence map (Vitamin D2 ≡ Vitamin D3 for duplicate detection)
+  - Conditions/medications-driven contraindication flags
 """
 
 from __future__ import annotations
@@ -135,6 +143,37 @@ def _dummy_id(name: str, idx: int) -> str:
     return f"entry_{idx}_{name.replace(' ', '_').lower()}"
 
 
+def _resolve_life_stage(profile_context: dict | None) -> str:
+    """
+    Resolve which per_life_stage key to use.
+
+    pregnancy_status of "pregnant" or "lactating" wins over life_stage.
+    Falls back to "adult" when nothing useful is provided.
+    """
+    if not profile_context:
+        return "adult"
+    pregnancy = (profile_context.get("pregnancy_status") or "").lower()
+    if pregnancy == "pregnant":
+        return "pregnant"
+    if pregnancy == "lactating":
+        return "lactating"
+    stage = (profile_context.get("life_stage") or "adult").lower()
+    return stage if stage in {"child", "teen", "adult", "senior", "pregnant", "lactating"} else "adult"
+
+
+def _resolve_threshold(threshold: dict | None, life_stage: str) -> float | None:
+    """
+    Pick per_life_stage[stage] if defined, else fall back to top-level value.
+    Returns None when no threshold is set (e.g. no UL established).
+    """
+    if not threshold:
+        return None
+    per_stage = threshold.get("per_life_stage") or {}
+    if life_stage in per_stage:
+        return per_stage[life_stage]
+    return threshold.get("value")
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -143,6 +182,7 @@ def _dummy_id(name: str, idx: int) -> str:
 def classify_nutrients(
     nutrient_entries: list[dict[str, Any]],
     rules_version: str,
+    profile_context: dict[str, Any] | None = None,
 ) -> tuple[list[ClassificationItem], SummaryCounts, SummaryDisplay, str, list[InteractionWarning], list[CostInsight]]:
     """
     Classify a flat list of nutrient entry dicts against the loaded rules.
@@ -152,6 +192,10 @@ def classify_nutrients(
             nutrient_entry_id (str|None), name (str), quantity (float|None),
             unit (str|None), catalog_id (str|None)
         rules_version: e.g. "1.0.0"
+        profile_context: Optional {"life_stage": str, "pregnancy_status": str | None}.
+            When provided, RDA / UL are resolved against the rule's per_life_stage
+            block. pregnancy_status of "pregnant" / "lactating" overrides life_stage.
+            When None, the top-level (adult-default) value is used.
 
     Returns:
         (classifications, summary_counts, summary_display, overall_status,
@@ -159,6 +203,7 @@ def classify_nutrients(
     """
     rules = load_rules(rules_version)
     lookup = _build_lookup(rules)
+    life_stage = _resolve_life_stage(profile_context)
 
     # Phase 1: per-entry classification
     pre_classified: list[dict] = []
@@ -203,11 +248,10 @@ def classify_nutrients(
             continue
 
         rule_unit = nutrient_rule.get("unit", unit)
-        ul = nutrient_rule.get("upper_limit")
-        ref = nutrient_rule.get("reference_intake", {})
-        ref_value = ref.get("value")
+        ul_value = _resolve_threshold(nutrient_rule.get("upper_limit"), life_stage)
+        ref_value = _resolve_threshold(nutrient_rule.get("reference_intake"), life_stage)
 
-        if ul is not None and ul.get("value") is not None and quantity > ul["value"]:
+        if ul_value is not None and quantity > ul_value:
             classification = "reduce"
             reason_code = "ABOVE_UPPER_LIMIT"
         elif ref_value is not None and quantity < ref_value:

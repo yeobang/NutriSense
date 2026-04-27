@@ -4,6 +4,7 @@
 # Google Cloud service account keys
 *.json
 !requirements*.json
+!app/analysis/rules/*.json
 
 # Python
 __pycache__/

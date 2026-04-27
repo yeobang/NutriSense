@@ -12,8 +12,11 @@ Covers:
   8. classify_nutrients — MISSING_QUANTITY → keep with MISSING_QUANTITY code
   9. classify_nutrients — UNMATCHED_CATALOG → unclassified
   10. overall_status derivation: attention_needed, incomplete, on_track
-  11. Unknown nutrient (not in rules) handled safely without raising
+  11. Alias matching across the 8 nutrient rules
   12. Empty entry list → returns empty classifications, on_track
+  13. Profile context: per_life_stage thresholds (adult / pregnant / senior / child)
+  14. Interaction warnings emitted when paired nutrients co-occur
+  15. Cost insights for duplicate groups
 """
 
 from __future__ import annotations
@@ -64,18 +67,23 @@ class TestRulesLoading:
             "zinc", "calcium", "vitamin_b12", "iron",
         }
 
+    def test_per_life_stage_blocks_present(self):
+        """Every nutrient must define per_life_stage for both reference_intake and upper_limit."""
+        rules = load_rules(RULES_VERSION)
+        required_stages = {"child", "teen", "adult", "senior", "pregnant", "lactating"}
+        for n in rules["nutrients"]:
+            ref_stages = set((n["reference_intake"].get("per_life_stage") or {}).keys())
+            ul_stages = set((n["upper_limit"].get("per_life_stage") or {}).keys())
+            assert required_stages.issubset(ref_stages), f"{n['canonical_key']} missing ref stages"
+            assert required_stages.issubset(ul_stages), f"{n['canonical_key']} missing UL stages"
+
     def test_unknown_version_raises_file_not_found(self):
         _rules_cache.pop("99.9.9", None)
         with pytest.raises(FileNotFoundError):
             load_rules("99.9.9")
 
-    def test_second_load_uses_cache(self, tmp_path, monkeypatch):
-        """Loading the same version twice should not re-read disk."""
-        import app.analysis.engine as engine_mod
-        load_calls = []
-        orig = engine_mod.load_rules.__wrapped__ if hasattr(engine_mod.load_rules, "__wrapped__") else None
-
-        # Direct approach: just assert cache is populated after first load
+    def test_second_load_uses_cache(self):
+        """Loading the same version twice returns the same cached dict."""
         _rules_cache.pop(RULES_VERSION, None)
         first = load_rules(RULES_VERSION)
         assert RULES_VERSION in _rules_cache
@@ -84,51 +92,58 @@ class TestRulesLoading:
 
 
 # ---------------------------------------------------------------------------
-# Section 2: Per-entry classification
+# Section 2: Per-entry classification (default profile = adult)
 # ---------------------------------------------------------------------------
 
 
 class TestClassifyNutrients:
     def test_below_reference_intake_returns_consider_adding(self):
-        # Vitamin D RDA = 600 IU; provide 200 IU
+        # Vitamin D adult RDA = 600 IU; provide 200 IU
         entries = [_entry("Vitamin D", quantity=200.0, unit="IU")]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert len(classifications) == 1
         assert classifications[0].reason_code == "BELOW_REFERENCE_INTAKE"
         assert classifications[0].classification == "consider_adding"
         assert counts.consider_adding == 1
 
     def test_within_range_returns_keep(self):
-        # Vitamin C RDA=90mg, UL=2000mg; provide 500mg
+        # Vitamin C adult RDA=100mg, UL=2000mg; provide 500mg
         entries = [_entry("Vitamin C", quantity=500.0, unit="mg")]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code == "WITHIN_RANGE"
         assert classifications[0].classification == "keep"
         assert counts.keep == 1
 
     def test_above_upper_limit_returns_reduce(self):
-        # Zinc UL = 40mg; provide 100mg
+        # Zinc adult UL = 35mg; provide 100mg
         entries = [_entry("Zinc", quantity=100.0, unit="mg")]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
         assert classifications[0].classification == "reduce"
         assert counts.reduce == 1
 
     def test_missing_quantity_returns_keep_with_code(self):
         entries = [_entry("Magnesium", quantity=None, unit="mg")]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code == "MISSING_QUANTITY"
         assert classifications[0].classification == "keep"
 
     def test_unmatched_nutrient_returns_unclassified(self):
         entries = [_entry("FakeNutrient9000", quantity=100.0, unit="mg")]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code == "UNMATCHED_CATALOG"
         assert classifications[0].classification == "unclassified"
         assert counts.unclassified == 1
 
+    def test_b12_no_upper_limit_keeps_high_quantity(self):
+        # B12 has no established UL; even huge intake should stay 'keep'
+        entries = [_entry("Vitamin B12", quantity=5000.0, unit="mcg")]
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].classification == "keep"
+        assert classifications[0].reason_code == "WITHIN_RANGE"
+
     def test_empty_entries_returns_on_track(self):
-        classifications, counts, display, status = classify_nutrients([], RULES_VERSION)
+        classifications, counts, _, status, _, _ = classify_nutrients([], RULES_VERSION)
         assert classifications == []
         assert status == "on_track"
         assert counts.reduce == 0
@@ -141,19 +156,19 @@ class TestClassifyNutrients:
 
 class TestDuplicateDetection:
     def test_duplicate_group_triggers_reduce_on_both(self):
-        # Two Vitamin D entries → both → DUPLICATE_NUTRIENT
+        # Two Vitamin D entries (canonical + alias) → both → DUPLICATE_NUTRIENT
         entries = [
-            _entry("Vitamin D", quantity=1000.0, unit="IU", entry_id="e1"),
-            _entry("Vitamin D3", quantity=2000.0, unit="IU", entry_id="e2"),  # alias
+            _entry("Vitamin D", quantity=600.0, unit="IU", entry_id="e1"),
+            _entry("Vitamin D3", quantity=600.0, unit="IU", entry_id="e2"),
         ]
-        classifications, counts, display, status = classify_nutrients(entries, RULES_VERSION)
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         codes = {c.reason_code for c in classifications}
         assert "DUPLICATE_NUTRIENT" in codes
         assert counts.reduce == 2
 
     def test_single_entry_not_flagged_as_duplicate(self):
         entries = [_entry("Vitamin D", quantity=600.0, unit="IU")]
-        classifications, counts, _, _ = classify_nutrients(entries, RULES_VERSION)
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code != "DUPLICATE_NUTRIENT"
 
 
@@ -165,25 +180,25 @@ class TestDuplicateDetection:
 class TestOverallStatus:
     def test_reduce_yields_attention_needed(self):
         entries = [_entry("Zinc", quantity=200.0, unit="mg")]  # above UL
-        _, _, _, status = classify_nutrients(entries, RULES_VERSION)
+        _, _, _, status, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert status == "attention_needed"
 
     def test_unclassified_only_yields_incomplete(self):
         entries = [_entry("FakeNutrient", quantity=100.0)]
-        _, _, _, status = classify_nutrients(entries, RULES_VERSION)
+        _, _, _, status, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert status == "incomplete"
 
     def test_keep_only_yields_on_track(self):
         entries = [_entry("Vitamin C", quantity=500.0, unit="mg")]
-        _, _, _, status = classify_nutrients(entries, RULES_VERSION)
+        _, _, _, status, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert status == "on_track"
 
     def test_reduce_takes_priority_over_unclassified(self):
         entries = [
-            _entry("Zinc", quantity=200.0, unit="mg"),   # reduce
-            _entry("Unknown", quantity=100.0, unit="mg"), # unclassified
+            _entry("Zinc", quantity=200.0, unit="mg"),    # reduce
+            _entry("Unknown", quantity=100.0, unit="mg"),  # unclassified
         ]
-        _, _, _, status = classify_nutrients(entries, RULES_VERSION)
+        _, _, _, status, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert status == "attention_needed"
 
 
@@ -195,16 +210,144 @@ class TestOverallStatus:
 class TestAliasMatching:
     def test_vitamin_d3_matches_vitamin_d_rule(self):
         entries = [_entry("Vitamin D3", quantity=600.0, unit="IU")]
-        classifications, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].classification == "keep"
         assert classifications[0].reason_code == "WITHIN_RANGE"
 
     def test_ascorbic_acid_matches_vitamin_c_rule(self):
         entries = [_entry("Ascorbic Acid", quantity=500.0, unit="mg")]
-        classifications, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].classification == "keep"
 
     def test_fish_oil_matches_omega_3_rule(self):
-        entries = [_entry("Fish Oil", quantity=1000.0, unit="mg")]
-        classifications, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        entries = [_entry("Fish Oil", quantity=1100.0, unit="mg")]
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code != "UNMATCHED_CATALOG"
+        assert classifications[0].classification == "keep"
+
+
+# ---------------------------------------------------------------------------
+# Section 6: Profile-aware thresholds (per_life_stage selection)
+# ---------------------------------------------------------------------------
+
+
+class TestProfileContext:
+    def test_iron_below_for_pregnant_above_for_adult(self):
+        """
+        Iron 14 mg = adult RDA exactly (keep), but pregnant RDA is 27 mg
+        → same intake should be BELOW_REFERENCE_INTAKE for pregnant.
+        """
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        # Adult — at RDA → keep
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult"}
+        )
+        assert classifications[0].classification == "keep"
+
+        # Pregnant — well below 27 → consider_adding
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"pregnancy_status": "pregnant"}
+        )
+        assert classifications[0].reason_code == "BELOW_REFERENCE_INTAKE"
+        assert classifications[0].classification == "consider_adding"
+
+    def test_calcium_ul_lower_for_senior(self):
+        """
+        Senior Calcium UL is 2000 mg vs adult 2500 mg.
+        2200 mg → adult keep, senior reduce.
+        """
+        entries = [_entry("Calcium", quantity=2200.0, unit="mg")]
+        # Adult — within range
+        _, _, _, status_adult, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult"}
+        )
+        assert status_adult == "on_track"
+
+        # Senior — over UL
+        classifications, _, _, status_senior, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "senior"}
+        )
+        assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
+        assert status_senior == "attention_needed"
+
+    def test_vitamin_d_child_ul_stricter(self):
+        """
+        Child Vitamin D UL is 2500 IU vs adult 4000 IU. 3000 IU → child reduce.
+        """
+        entries = [_entry("Vitamin D", quantity=3000.0, unit="IU")]
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "child"}
+        )
+        assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
+
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult"}
+        )
+        assert classifications[0].reason_code == "WITHIN_RANGE"
+
+    def test_pregnancy_status_overrides_life_stage(self):
+        """A pregnant adult must be evaluated as 'pregnant', not 'adult'."""
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries,
+            RULES_VERSION,
+            {"life_stage": "adult", "pregnancy_status": "pregnant"},
+        )
+        # Pregnant RDA = 27, so 14 mg is below
+        assert classifications[0].reason_code == "BELOW_REFERENCE_INTAKE"
+
+    def test_no_profile_defaults_to_adult(self):
+        """When profile_context is None, behave as adult."""
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION, None)
+        assert classifications[0].classification == "keep"  # adult RDA = 14
+
+    def test_unknown_life_stage_falls_back_to_adult(self):
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "alien"}
+        )
+        assert classifications[0].classification == "keep"
+
+
+# ---------------------------------------------------------------------------
+# Section 7: Interaction warnings
+# ---------------------------------------------------------------------------
+
+
+class TestInteractionWarnings:
+    def test_iron_calcium_co_occurrence_emits_warning(self):
+        entries = [
+            _entry("Iron", quantity=14.0, unit="mg"),
+            _entry("Calcium", quantity=800.0, unit="mg"),
+        ]
+        _, _, _, _, warnings, _ = classify_nutrients(entries, RULES_VERSION)
+        warning_keys = {w.warning_key for w in warnings}
+        assert "interaction.iron_calcium_absorption" in warning_keys
+
+    def test_iron_alone_no_interaction_warning(self):
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        _, _, _, _, warnings, _ = classify_nutrients(entries, RULES_VERSION)
+        assert warnings == []
+
+
+# ---------------------------------------------------------------------------
+# Section 8: Cost insights
+# ---------------------------------------------------------------------------
+
+
+class TestCostInsights:
+    def test_duplicate_group_emits_cost_insight(self):
+        entries = [
+            _entry("Vitamin D", quantity=600.0, unit="IU", entry_id="e1"),
+            _entry("Vitamin D3", quantity=600.0, unit="IU", entry_id="e2"),
+        ]
+        _, _, _, _, _, insights = classify_nutrients(entries, RULES_VERSION)
+        assert len(insights) == 1
+        assert insights[0].insight_key == "cost.duplicate_nutrient_saving"
+        assert "vitamin_d" in (insights[0].insight_params or {}).get("nutrient_group", "")
+
+    def test_no_duplicates_no_cost_insight(self):
+        entries = [_entry("Vitamin D", quantity=600.0, unit="IU")]
+        _, _, _, _, _, insights = classify_nutrients(entries, RULES_VERSION)
+        assert insights == []

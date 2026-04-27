@@ -91,6 +91,25 @@ def _fetch_supplement_logs(supabase: Client, user_id: str) -> list[dict]:
     return result.data or []
 
 
+def _fetch_profile_context(supabase: Client, user_id: str) -> dict | None:
+    """
+    Fetch life_stage + pregnancy_status for the analysis engine.
+    Returns None when the profile row is missing (engine defaults to adult).
+    """
+    try:
+        resp = (
+            supabase.table("profiles")
+            .select("life_stage, pregnancy_status")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as exc:
+        logger.warning("profile fetch failed for user=%s: %s", user_id, exc)
+        return None
+    return resp.data or None
+
+
 def _gate_logs_by_product_type(logs: list[dict]) -> tuple[list[dict], list[dict]]:
     """
     Classify each log's first available text and separate supplement vs non-supplement logs.
@@ -171,6 +190,9 @@ async def create_analysis_run(
     result_id = str(uuid.uuid4())
     now = _now_iso()
 
+    interaction_warnings: list[InteractionWarning] = []
+    cost_insights: list[CostInsight] = []
+
     if not supplement_entries:
         # All logs were non-supplement — return not_applicable
         logger.info(
@@ -188,10 +210,16 @@ async def create_analysis_run(
         )
         reason_code = "UNSUPPORTED_PRODUCT_TYPE"
     else:
-        # Run deterministic classification
-        classifications, summary_counts, summary_display, overall_status = classify_nutrients(
-            supplement_entries, rules_version
-        )
+        # Run deterministic classification with profile-aware thresholds
+        profile_context = _fetch_profile_context(supabase, user_id)
+        (
+            classifications,
+            summary_counts,
+            summary_display,
+            overall_status,
+            interaction_warnings,
+            cost_insights,
+        ) = classify_nutrients(supplement_entries, rules_version, profile_context)
         reason_code = None
 
     # Step 4: Persist analysis_runs row
@@ -222,6 +250,8 @@ async def create_analysis_run(
         "summary_counts": summary_counts.model_dump(),
         "summary_display": summary_display.model_dump(),
         "classifications": [c.model_dump() for c in classifications],
+        "interaction_warnings": [w.model_dump() for w in interaction_warnings],
+        "cost_insights": [ci.model_dump() for ci in cost_insights],
         "reason_code": reason_code,
         "created_at": now,
     }
@@ -338,7 +368,7 @@ async def preview_analysis(
 
     # Fetch existing stack and apply product-type gate
     logs = _fetch_supplement_logs(supabase, user_id)
-    supplement_entries, _, _ = _gate_logs_by_product_type(logs)
+    supplement_entries, _ = _gate_logs_by_product_type(logs)
 
     # Build candidate entries with stable IDs so mobile can filter them
     candidate_ids: list[str] = []
@@ -369,6 +399,7 @@ async def preview_analysis(
             candidate_nutrient_ids=candidate_ids,
         )
 
+    profile_context = _fetch_profile_context(supabase, user_id)
     (
         classifications,
         summary_counts,
@@ -376,7 +407,7 @@ async def preview_analysis(
         overall_status,
         interaction_warnings,
         cost_insights,
-    ) = classify_nutrients(all_entries, rules_version)
+    ) = classify_nutrients(all_entries, rules_version, profile_context)
 
     logger.info(
         "preview_analysis: user=%s overall=%s reduce=%d keep=%d consider=%d unclassified=%d",

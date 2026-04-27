@@ -1,0 +1,289 @@
+{
+  "_meta": {
+    "rules_version": "1.0.0",
+    "status": "provisional_bootstrap",
+    "data_source": "KDCA bootstrap (Korean Dietary Reference Intakes 2020). Provisional values for 8 core nutrients across 6 life stages. Awaiting B005 formal decision (KDCA vs NIH).",
+    "default_life_stage": "adult",
+    "life_stages": ["child", "teen", "adult", "senior", "pregnant", "lactating"],
+    "notes": "When profile_context is supplied, per_life_stage values are selected. Otherwise the top-level value (adult default) applies. UL of null means no established upper limit — never triggers ABOVE_UPPER_LIMIT."
+  },
+  "nutrients": [
+    {
+      "canonical_key": "vitamin_d",
+      "display_name": "Vitamin D",
+      "aliases": ["Vitamin D3", "Vitamin D2", "Cholecalciferol", "Ergocalciferol", "VitD"],
+      "unit": "IU",
+      "duplicate_group": "vitamin_d",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 600,
+        "per_life_stage": {
+          "child": 600,
+          "teen": 600,
+          "adult": 600,
+          "senior": 800,
+          "pregnant": 600,
+          "lactating": 600
+        }
+      },
+      "upper_limit": {
+        "value": 4000,
+        "per_life_stage": {
+          "child": 2500,
+          "teen": 4000,
+          "adult": 4000,
+          "senior": 4000,
+          "pregnant": 4000,
+          "lactating": 4000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_c",
+      "display_name": "Vitamin C",
+      "aliases": ["Ascorbic Acid", "L-Ascorbic Acid", "VitC"],
+      "unit": "mg",
+      "duplicate_group": "vitamin_c",
+      "timing_key": "timing.any",
+      "reference_intake": {
+        "value": 100,
+        "per_life_stage": {
+          "child": 60,
+          "teen": 90,
+          "adult": 100,
+          "senior": 100,
+          "pregnant": 110,
+          "lactating": 140
+        }
+      },
+      "upper_limit": {
+        "value": 2000,
+        "per_life_stage": {
+          "child": 1200,
+          "teen": 1800,
+          "adult": 2000,
+          "senior": 2000,
+          "pregnant": 2000,
+          "lactating": 2000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "magnesium",
+      "display_name": "Magnesium",
+      "aliases": ["Magnesium Oxide", "Magnesium Citrate", "Magnesium Glycinate", "Mg"],
+      "unit": "mg",
+      "duplicate_group": "magnesium",
+      "timing_key": "timing.evening",
+      "reference_intake": {
+        "value": 320,
+        "per_life_stage": {
+          "child": 130,
+          "teen": 360,
+          "adult": 320,
+          "senior": 320,
+          "pregnant": 360,
+          "lactating": 320
+        }
+      },
+      "upper_limit": {
+        "value": 350,
+        "per_life_stage": {
+          "child": 110,
+          "teen": 350,
+          "adult": 350,
+          "senior": 350,
+          "pregnant": 350,
+          "lactating": 350
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.magnesium_calcium_competition",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "canonical_key": "omega_3",
+      "display_name": "Omega-3",
+      "aliases": ["Fish Oil", "EPA", "DHA", "EPA+DHA", "Omega 3", "n-3 Fatty Acids"],
+      "unit": "mg",
+      "duplicate_group": "omega_3",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1100,
+        "per_life_stage": {
+          "child": 700,
+          "teen": 1000,
+          "adult": 1100,
+          "senior": 1100,
+          "pregnant": 1400,
+          "lactating": 1300
+        }
+      },
+      "upper_limit": {
+        "value": 3000,
+        "per_life_stage": {
+          "child": 1500,
+          "teen": 2000,
+          "adult": 3000,
+          "senior": 3000,
+          "pregnant": 3000,
+          "lactating": 3000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "zinc",
+      "display_name": "Zinc",
+      "aliases": ["Zn", "Zinc Picolinate", "Zinc Gluconate", "Zinc Oxide"],
+      "unit": "mg",
+      "duplicate_group": "zinc",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 10,
+        "per_life_stage": {
+          "child": 5,
+          "teen": 9,
+          "adult": 10,
+          "senior": 10,
+          "pregnant": 11,
+          "lactating": 12
+        }
+      },
+      "upper_limit": {
+        "value": 35,
+        "per_life_stage": {
+          "child": 12,
+          "teen": 30,
+          "adult": 35,
+          "senior": 35,
+          "pregnant": 35,
+          "lactating": 35
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "iron",
+          "warning_key": "interaction.zinc_iron_competition",
+          "severity": "info"
+        },
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.zinc_calcium_competition",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "canonical_key": "calcium",
+      "display_name": "Calcium",
+      "aliases": ["Ca", "Calcium Carbonate", "Calcium Citrate"],
+      "unit": "mg",
+      "duplicate_group": "calcium",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 800,
+        "per_life_stage": {
+          "child": 700,
+          "teen": 1000,
+          "adult": 800,
+          "senior": 1000,
+          "pregnant": 1000,
+          "lactating": 1000
+        }
+      },
+      "upper_limit": {
+        "value": 2500,
+        "per_life_stage": {
+          "child": 2500,
+          "teen": 3000,
+          "adult": 2500,
+          "senior": 2000,
+          "pregnant": 2500,
+          "lactating": 2500
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "iron",
+          "warning_key": "interaction.calcium_iron_absorption",
+          "severity": "caution"
+        }
+      ]
+    },
+    {
+      "canonical_key": "vitamin_b12",
+      "display_name": "Vitamin B12",
+      "aliases": ["Cobalamin", "Methylcobalamin", "Cyanocobalamin", "B12", "VitB12"],
+      "unit": "mcg",
+      "duplicate_group": "vitamin_b12",
+      "timing_key": "timing.morning",
+      "reference_intake": {
+        "value": 2.4,
+        "per_life_stage": {
+          "child": 1.5,
+          "teen": 2.4,
+          "adult": 2.4,
+          "senior": 2.4,
+          "pregnant": 2.6,
+          "lactating": 2.8
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "iron",
+      "display_name": "Iron",
+      "aliases": ["Fe", "Ferrous Sulfate", "Ferrous Fumarate", "Iron Bisglycinate"],
+      "unit": "mg",
+      "duplicate_group": "iron",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 14,
+        "per_life_stage": {
+          "child": 9,
+          "teen": 14,
+          "adult": 14,
+          "senior": 9,
+          "pregnant": 27,
+          "lactating": 14
+        }
+      },
+      "upper_limit": {
+        "value": 45,
+        "per_life_stage": {
+          "child": 40,
+          "teen": 45,
+          "adult": 45,
+          "senior": 45,
+          "pregnant": 45,
+          "lactating": 45
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.iron_calcium_absorption",
+          "severity": "caution"
+        }
+      ]
+    }
+  ]
+}
