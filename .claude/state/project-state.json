@@ -1,0 +1,14 @@
+{
+  "ui": "in_progress",
+  "supabase": "in_progress",
+  "ocr": "in_progress",
+  "analysis": "in_progress",
+  "backend": "in_progress",
+  "expo": "in_progress",
+  "qa": "pending",
+  "last_completed_step": {
+    "date": "2026-04-27",
+    "owner": "codex",
+    "summary": "Recovered missing project files from Codex session logs: nutriSenseApp package/app/tsconfig/eslint/gitignore, Supabase pregnancy/allergies migration, backend integration helper/test/README, and three missing shared mobile components discovered during lint verification. npm install completed and Expo lint runs with warnings only. Full Codex rollout Add/Update scan now has zero missing files."
+  }
+}

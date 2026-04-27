@@ -1,0 +1,192 @@
+import type { Session } from '@supabase/supabase-js';
+
+const backendApiUrl = process.env.EXPO_PUBLIC_BACKEND_API_URL?.replace(/\/$/, '');
+
+interface BackendErrorShape {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+export interface AnalysisRunCreateResponse {
+  analysis_run_id: string;
+  status: 'pending';
+}
+
+export interface AnalysisClassificationItem {
+  nutrient_entry_id: string;
+  catalog_id: string | null;
+  name: string;
+  quantity: number | null;
+  unit: string;
+  classification: 'reduce' | 'keep' | 'consider_adding' | 'unclassified';
+  reason_code:
+    | 'WITHIN_RANGE'
+    | 'ABOVE_UPPER_LIMIT'
+    | 'BELOW_REFERENCE_INTAKE'
+    | 'DUPLICATE_NUTRIENT'
+    | 'UNMATCHED_CATALOG'
+    | 'MISSING_QUANTITY';
+}
+
+export interface OCRNormalizedIngredient {
+  original_text: string;
+  name: string;
+  quantity: number | null;
+  unit: 'mg' | 'mcg' | 'IU' | 'g' | null;
+  catalog_id: string | null;
+  match_confidence: number;
+  needs_review: boolean;
+}
+
+export interface OCRNormalizeResponse {
+  ocr_session_id: string;
+  overall_confidence: number;
+  confidence_level: 'high' | 'medium' | 'low';
+  ingredients: OCRNormalizedIngredient[];
+  raw_text: string;
+  needs_review: boolean;
+  product_type?: 'supplement' | 'medicine' | 'food' | 'unknown' | null;
+  product_type_confidence?: number | null;
+  classification_source?: string | null;
+}
+
+export interface NutrientEntryInput {
+  name: string;
+  quantity: number | null;
+  unit: 'mg' | 'mcg' | 'IU' | 'g';
+  catalog_id?: string | null;
+  match_confidence?: number | null;
+  source_text?: string | null;
+}
+
+export interface SupplementLogRequest {
+  idempotency_key?: string | null;
+  ocr_session_id?: string | null;
+  name: string;
+  frequency?: 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null;
+  notes?: string | null;
+  source: 'ocr' | 'manual';
+  nutrient_entries: NutrientEntryInput[];
+}
+
+export interface SupplementLogResponse {
+  supplement_log_id: string;
+  nutrient_entry_ids: string[];
+  ocr_session_status: string | null;
+  limitations: string[];
+}
+
+export interface AnalysisSummaryCounts {
+  reduce: number;
+  keep: number;
+  consider_adding: number;
+  unclassified: number;
+}
+
+export interface AnalysisSummaryDisplay {
+  headline_key: string;
+  body_key: string;
+  body_params: Record<string, number | string>;
+}
+
+export interface AnalysisResult {
+  analysis_result_id: string;
+  overall_status: 'on_track' | 'attention_needed' | 'incomplete';
+  summary_counts: AnalysisSummaryCounts;
+  summary_display: AnalysisSummaryDisplay;
+  classifications: AnalysisClassificationItem[];
+  interaction_warnings?: Array<{
+    warning_key: string;
+    severity: 'high' | 'caution';
+    nutrient_a: string;
+    nutrient_b: string | null;
+  }>;
+}
+
+export interface AnalysisRunDetail {
+  analysis_run_id: string;
+  status: 'pending' | 'completed' | 'failed';
+  created_at: string;
+  completed_at: string | null;
+  rules_version: string | null;
+  result: AnalysisResult | null;
+  error_message: string | null;
+}
+
+function requireBackendApiUrl(): string {
+  if (!backendApiUrl) {
+    throw new Error(
+      '[NutriSense] Missing EXPO_PUBLIC_BACKEND_API_URL. Add it to nutriSenseApp/.env.local.'
+    );
+  }
+  return backendApiUrl;
+}
+
+async function backendFetch<T>(
+  path: string,
+  session: Session | null,
+  init?: RequestInit
+): Promise<T> {
+  const apiUrl = requireBackendApiUrl();
+
+  if (!session?.access_token) {
+    throw new Error('로그인이 필요합니다.');
+  }
+
+  const response = await fetch(`${apiUrl}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.access_token}`,
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  const text = await response.text();
+  const data = text ? (JSON.parse(text) as T | BackendErrorShape) : null;
+
+  if (!response.ok) {
+    const errorBody = data as BackendErrorShape | null;
+    throw new Error(
+      errorBody?.error?.message ||
+        `Backend request failed with status ${response.status}`
+    );
+  }
+
+  return data as T;
+}
+
+export function startAnalysisRun(session: Session | null) {
+  return backendFetch<AnalysisRunCreateResponse>('/v1/analysis/run', session, {
+    method: 'POST',
+  });
+}
+
+export function getAnalysisRun(runId: string, session: Session | null) {
+  return backendFetch<AnalysisRunDetail>(`/v1/analysis/${runId}`, session, {
+    method: 'GET',
+  });
+}
+
+export function normalizeOcrSession(
+  body: { image_url: string; ocr_session_id: string },
+  session: Session | null
+) {
+  return backendFetch<OCRNormalizeResponse>('/v1/ocr/normalize', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function createSupplementLog(
+  body: SupplementLogRequest,
+  session: Session | null
+) {
+  return backendFetch<SupplementLogResponse>('/v1/supplements/log', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

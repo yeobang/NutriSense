@@ -1,0 +1,178 @@
+# System architecture
+
+<!-- Update when: a new service is added, a package moves location, the OCR provider changes, supported languages change, or data flow between components changes. -->
+
+## Monorepo layout
+
+```
+nutriSenseApp/           ← PRIMARY mobile app (Expo / React Native + expo-router)
+v0-nutrisense-ui-design/ ← Design reference ONLY (Next.js) — not production; do not copy code blindly
+backend-api/             ← Python FastAPI — OCR normalization, ingredient standardization, comparison engine, AI assistant
+supabase/                ← Postgres schema, migrations, RLS policies, seeds
+docs/product/            ← Product canon and engineering guidance
+.claude/                 ← Claude Code agents and skills
+.codex/                  ← Codex skills
+```
+
+`v0-nutrisense-ui-design/` exists to communicate design intent. Treat it as a wireframe with code, not as a production implementation. All feature work targets `nutriSenseApp/`.
+
+## Current implementation maturity
+
+- `nutriSenseApp/` has the active app shell and primary screens. The scan → OCR review → analysis flow is the development priority.
+- `backend-api/` has: OCR normalization routes, analysis engine with `1.0.0.json` rules (provisional, NIH ODS values), product classifier, supplement log endpoint, and 165+ tests. The AI assistant route is not yet implemented.
+- `supabase/` has: initial schema, RLS, and seed scaffolding for core entities (`profiles`, `supplement_logs`, `supplements_catalog`, `ocr_sessions`, `nutrient_entries`, `analysis_runs`, `analysis_results`). The multilingual alias table and recent-state log are not yet migrated.
+
+## Component map
+
+### Mobile app — `nutriSenseApp/` (PRIMARY)
+
+- Expo Router file-based routing under `app/`.
+- Primary screens: splash, login/signup, profile setup, home (scan CTA + recent scan summary + stack count), recent state capture, front scan / product match, ingredient panel scan, OCR review, result summary, AI assistant panel, save to stack, stack, history, profile/settings.
+- The scan flow has **two camera steps**: front scan (product identification) then ingredient panel scan (OCR extraction). Recent state is captured before the first scan.
+- Communicates with Supabase directly (auth, data queries) and with `backend-api` (OCR normalization, comparison engine, AI assistant).
+- State management: local component state and Supabase subscriptions; no global store layer defined yet.
+- Platform targets: iOS and Android. Web is secondary and not required for MVP.
+
+### Persistence and auth — Supabase
+
+- Source of truth for all user-scoped data: profiles, supplement logs, product catalog, OCR sessions.
+- Postgres with Row Level Security; every table requires explicit per-role policies (anon, authenticated, service_role).
+- Supabase Auth handles mobile sessions; `backend-api` validates tokens server-side via JWT.
+- Migrations in `/supabase/migrations/`; TypeScript types (generated or manual) must stay in sync with the app.
+- Supabase Storage for supplement label images (presigned upload from mobile).
+
+### Analysis and AI — `backend-api`
+
+- Python + FastAPI.
+- **Five-stage pipeline** (see `docs/product/pipeline-contract.md` for full I/O contracts):
+  - Stage 1 — OCR Agent: raw text extraction via Google Cloud Vision API
+  - Stage 2 — Parsing Agent: de-noise, structure detection, row extraction
+  - Stage 3 — Normalization Agent: multilingual alias lookup, unit normalization, confidence scoring
+  - Stage 4 — Analysis Agent: deterministic overlap/excess/caution detection; produces per-ingredient classification and `overall_status`. Never calls an LLM.
+  - Stage 5 — AI Assistant Agent: contextual, safety-oriented explanation using user profile, current stack, analysis output, and recent state. Never overrides the Analysis Agent's classifications.
+- Handles both **supplement and medicine labels**.
+- Versioned HTTP API — breaking changes require coordinated mobile + backend deploy, logged in `portfolio-log.md`.
+- Reads from Supabase via service role for user profile and catalog data.
+- Does not own persistent state; Supabase is the store.
+
+### OCR pipeline (3-stage)
+
+**Primary provider (2026-04-27): Gemini 2.5 Flash** via `google-genai>=1.10.0` SDK. Free tier: 1,500 req/day. Handles multilingual label layouts in a single VLM call.
+
+**Fallback provider: Google Cloud Vision API** (`document_text_detection`). Free tier: 1,000 units/month. Activates when `GEMINI_API_KEY` is not set or Gemini fails.
+
+The mobile app uploads supplement or medicine label images to Supabase Storage. `backend-api` fetches them via signed URL. Label images are never sent directly from the device to the AI provider.
+
+**Language support for MVP: Korean (ko), English (en), Japanese (ja), Chinese Simplified (zh-Hans) / Traditional (zh-Hant).**
+
+The pipeline runs three independent stages inside `POST /v1/ocr/normalize`. Each stage is separately testable. See `.claude/agents/ocr-agent.md`, `.claude/agents/parsing-agent.md`, `.claude/agents/normalization-agent.md` for full I/O contracts.
+
+```
+Device camera / gallery
+  → Supabase Storage (presigned upload; image persisted for audit)
+  → backend-api: POST /v1/ocr/normalize
+      ├─ [Stage 1 — OCR Agent]
+      │    → fetch image from Storage (signed URL)
+      │    → [Primary] Gemini 2.5 Flash: single VLM call → raw_text + ingredients
+      │    → [Fallback] Google Cloud Vision API: document_text_detection (languageHints: ["ko","en","ja","zh"])
+      │    → output: raw_text, symbol_confidence_scores, overall_confidence, detected_language
+      │
+      ├─ [Stage 2 — Parsing Agent]
+      │    → input: raw_text, detected_language
+      │    → de-noise per language (OCR confusions, whitespace, metadata lines)
+      │    → structure detection (serving size, multi-column, 영양성분표 format)
+      │    → output: structured rows (source_line, ingredient_raw, quantity_raw, unit_raw)
+      │
+      └─ [Stage 3 — Normalization Agent]
+           → input: structured rows
+           → unit normalization (mg, mcg, µg, IU → canonical form with explicit constants)
+           → multilingual alias lookup → canonical_ingredient_id + match_confidence
+           → catalog fuzzy match for unmatched items
+           → output: normalized_ingredients + per-item confidence + overall_confidence + confidence_level
+  → Mobile OCR review screen (user confirms, corrects, or retakes)
+  → Confirmed data → Supabase: supplement_logs + nutrient_entries
+  → ocr_sessions row updated: status = 'reviewed'
+```
+
+**Raw OCR output is not authoritative** until it has passed all three normalization stages AND been confirmed by the user on the review screen.
+
+**Confidence thresholds (configurable via env):**
+
+| Score | Level | Mobile behavior |
+|-------|-------|----------------|
+| ≥ 0.85 | High | Show result with soft "please verify" prompt |
+| 0.70–0.84 | Medium | Show "Needs review" badge; editing encouraged |
+| < 0.70 | Low | Force edit or retake; no direct save |
+
+### AI assistant (Stage 5)
+
+- Route within `backend-api`: `POST /v1/ai/explain`
+- Input: user profile (age, sex, conditions, medications, allergies, pregnancy status), current supplement stack, normalized ingredient list from Stage 3, comparison engine output from Stage 4, recent state (fatigue, poor sleep, stress, stomach discomfort, custom note), optional user question
+- Output: structured explanation (`summary`, `caution_notes`, `suggested_actions`, `disclaimer`)
+- The assistant receives Analysis Agent output as **read-only**. It must not override, recompute, or contradict any classification.
+- Context is assembled server-side — the mobile app never sends raw profile or stack data to the AI model directly.
+- All AI responses are safety-reviewed; any response implying diagnosis, prescribing, or medical certainty is a bug.
+- Responses are stored for audit: `user_id`, `analysis_run_id`, `request_context_hash`, `response_json`, `model_version`
+- The disclaimer `"이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요."` is always present in the response and always rendered by the mobile app.
+
+## Ingredient standardization layer
+
+Because labels appear in four languages, a canonical ingredient mapping is required before any comparison can happen.
+
+```
+Raw OCR ingredient name (any language)
+  → Multilingual alias lookup: ko/en/ja/zh alias → canonical_ingredient_id
+  → If match found: use canonical_ingredient_id for comparison
+  → If no match: mark as unmatched (UNMATCHED_CATALOG), flag for review
+  → Unit normalization: convert to canonical unit for this ingredient
+  → Comparison engine: compare against current stack by canonical_ingredient_id
+```
+
+The multilingual alias table (`ingredient_aliases`) grows from:
+- Curated internal data
+- User corrections that are confirmed and reviewed
+- Official label data from real scans
+
+This is a deliberate "service first, database grows with usage" strategy.
+
+## Boundaries
+
+| Concern | Owner | Notes |
+|---------|-------|-------|
+| Screen flow and components | `nutriSenseApp/` | Expo Router, React Native; mobile is primary |
+| Auth session and row access | Supabase | RLS enforced at DB level |
+| OCR normalization + multilingual parsing | `backend-api` | With human review gate in mobile |
+| Ingredient standardization | `backend-api` | Canonical name + multilingual alias lookup |
+| Comparison / overlap / caution rules | `backend-api` | Never embed in mobile |
+| AI assistant | `backend-api` route | Safety-oriented, contextual, non-diagnostic |
+| Persistence shape | `/supabase/` migrations | Schema migrations are source of truth |
+| Risky user-facing copy | Safety review agent | `safety-copy-review` skill |
+| Visual design patterns | `v0-nutrisense-ui-design/` | Reference only |
+
+## Cross-cutting
+
+- **Observability**: Structured logs on `backend-api`; never log raw health payloads or PII without explicit policy.
+- **Feature flags**: Prefer server/remote config for gradual rollouts. No specific flag system decided yet — document choice before first production deploy.
+- **Secrets**: Never commit Supabase service keys, OCR API keys, AI model API keys, or JWT secrets; use environment variables.
+- **Environment variables**: See `docs/product/engineering-harness.md` for the full registry.
+
+## Open questions
+
+- [ ] AI model provider: which LLM and API? Must be decided before AI assistant route is implemented. Candidates: Claude API (Anthropic), OpenAI. Consider prompt caching for profile/stack context.
+- [ ] Multilingual alias table: initial seed strategy — who curates the first 50–100 canonical ingredients with ko/en/ja/zh aliases before launch?
+- [ ] Recent state log: stored in Supabase (per-session rows) or ephemeral (passed only in the AI request, not persisted)?
+- [ ] Feature flag system: choose before first production deploy (LaunchDarkly, PostHog, Expo remote config, or env-based).
+- [ ] Deployment target for `backend-api`: Railway, Fly.io, Cloud Run, or other. Must be documented before first mobile integration.
+- [ ] Supabase Realtime: does the mobile app use Realtime for supplement list sync, or polling?
+- [x] OCR provider: **updated 2026-04-27** — Gemini 2.5 Flash (primary, 1,500 req/day free tier) + Google Cloud Vision API (fallback). See `backend-api/app/services/gemini_extractor.py`.
+- [x] AI explanation layer: **decided** — route within `backend-api`, not a separate service.
+- [x] Analysis rules source: **decided** — static versioned JSON file, pinned via `ANALYSIS_RULES_VERSION` env var.
+
+## References
+
+- Repo conventions: `CLAUDE.md`, `AGENTS.md`
+- Pipeline I/O contracts: `docs/product/pipeline-contract.md`
+- Execution phases: `docs/product/execution-phases.md`
+- Release expectations: `docs/product/release-criteria.md`
+- Portfolio decisions: `docs/product/portfolio-log.md`
+- Engineering setup: `docs/product/engineering-harness.md`

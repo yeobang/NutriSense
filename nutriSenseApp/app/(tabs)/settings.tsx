@@ -1,0 +1,339 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Switch,
+  Image,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Card } from '@/components/shared/Card';
+import { useLanguage } from '@/contexts/LanguageContext';
+import type { Language } from '@/constants/translations';
+
+export default function SettingsScreen() {
+  const { t, language, setLanguage } = useLanguage();
+
+  const [notifications, setNotifications] = useState<Record<string, boolean>>({
+    reminder: true,
+    insights: true,
+    alerts: false,
+  });
+
+  const NOTIFICATION_SETTINGS = [
+    { id: 'reminder', label: t.settings.dailyReminders, desc: t.settings.dailyRemindersDesc },
+    { id: 'insights', label: t.settings.weeklyInsights, desc: t.settings.weeklyInsightsDesc },
+    { id: 'alerts', label: t.settings.deficiencyAlerts, desc: t.settings.deficiencyAlertsDesc },
+  ];
+
+  return (
+    <View style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        {/* Header */}
+        <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+          <Text style={styles.headerTitle}>{t.settings.title}</Text>
+        </LinearGradient>
+
+        {/* Profile card */}
+        <View style={styles.profileSection}>
+          <Card style={styles.profileCard} variant="elevated">
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>AJ</Text>
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileName}>Alex Johnson</Text>
+              <Text style={styles.profileEmail}>alex@example.com</Text>
+              <View style={styles.profileBadge}>
+                <Ionicons name="shield-checkmark" size={12} color={Colors.success} />
+                <Text style={styles.profileBadgeText}>{t.settings.premiumMember}</Text>
+              </View>
+            </View>
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push('/profile-setup')}>
+              <Ionicons name="pencil-outline" size={18} color={Colors.primary} />
+            </TouchableOpacity>
+          </Card>
+        </View>
+
+        {/* Language Switcher */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t.settings.language}</Text>
+          <Card style={styles.langCard} padding={0}>
+            <TouchableOpacity
+              style={[styles.langRow, language === 'ko' && styles.langRowActive, styles.rowBorder]}
+              onPress={() => setLanguage('ko')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.langFlag}>🇰🇷</Text>
+              <Text style={[styles.langLabel, language === 'ko' && styles.langLabelActive]}>한국어</Text>
+              {language === 'ko' && <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.langRow, language === 'en' && styles.langRowActive]}
+              onPress={() => setLanguage('en')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.langFlag}>🇺🇸</Text>
+              <Text style={[styles.langLabel, language === 'en' && styles.langLabelActive]}>English</Text>
+              {language === 'en' && <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />}
+            </TouchableOpacity>
+          </Card>
+        </View>
+
+        {/* Health profile */}
+        <Section title={t.settings.healthProfile}>
+          <SettingRow icon="person-outline" label={t.settings.personalInfo} onPress={() => router.push('/profile-setup')} />
+          <SettingRow icon="fitness-outline" label={t.settings.healthGoals} onPress={() => {}} />
+          <SettingRow icon="medkit-outline" label={t.settings.medicalConditions} onPress={() => {}} isLast />
+        </Section>
+
+        {/* Notifications */}
+        <Section title={t.settings.notifications}>
+          {NOTIFICATION_SETTINGS.map((n, idx) => (
+            <View key={n.id} style={[
+              styles.notifRow,
+              idx < NOTIFICATION_SETTINGS.length - 1 && styles.rowBorder,
+            ]}>
+              <View style={styles.notifInfo}>
+                <Text style={styles.notifLabel}>{n.label}</Text>
+                <Text style={styles.notifDesc}>{n.desc}</Text>
+              </View>
+              <Switch
+                value={notifications[n.id]}
+                onValueChange={val => setNotifications(prev => ({ ...prev, [n.id]: val }))}
+                trackColor={{ false: Colors.border, true: Colors.primaryLight }}
+                thumbColor={notifications[n.id] ? Colors.primary : '#fff'}
+                ios_backgroundColor={Colors.border}
+              />
+            </View>
+          ))}
+        </Section>
+
+        {/* App preferences */}
+        <Section title={t.settings.appPreferences}>
+          <SettingRow icon="contrast-outline" label={t.settings.appearance} value={t.settings.appearanceValue} onPress={() => {}} />
+          <SettingRow icon="scale-outline" label={t.settings.units} value={t.settings.unitsValue} onPress={() => {}} isLast />
+        </Section>
+
+        {/* Data & Privacy */}
+        <Section title={t.settings.dataPrivacy}>
+          <SettingRow icon="cloud-download-outline" label={t.settings.exportData} onPress={() => {}} />
+          <SettingRow icon="trash-outline" label={t.settings.deleteAccount} onPress={() => {}} destructive isLast />
+        </Section>
+
+        {/* Support */}
+        <Section title={t.settings.support}>
+          <SettingRow icon="help-circle-outline" label={t.settings.helpCenter} onPress={() => {}} />
+          <SettingRow icon="chatbubble-outline" label={t.settings.contactSupport} onPress={() => {}} />
+          <SettingRow icon="star-outline" label={t.settings.rateApp} onPress={() => {}} isLast />
+        </Section>
+
+        {/* About */}
+        <View style={styles.aboutSection}>
+          <Image
+            source={require('@/assets/images/nutrisense_logo.png')}
+            style={styles.aboutLogo}
+            resizeMode="contain"
+          />
+          <Text style={styles.aboutName}>NUTRISENSE</Text>
+          <Text style={styles.aboutVersion}>Version 1.0.0 (build 1)</Text>
+          <Text style={styles.aboutCopyright}>© 2026 NutriSense Inc.</Text>
+        </View>
+
+        {/* Sign out */}
+        <View style={styles.signOutSection}>
+          <TouchableOpacity
+            style={styles.signOutBtn}
+            onPress={() => router.replace('/login')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="log-out-outline" size={20} color={Colors.error} />
+            <Text style={styles.signOutText}>{t.settings.signOut}</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <Card style={styles.sectionCard} padding={0}>
+        {children}
+      </Card>
+    </View>
+  );
+}
+
+function SettingRow({
+  icon,
+  label,
+  value,
+  onPress,
+  isLast = false,
+  destructive = false,
+}: {
+  icon: any;
+  label: string;
+  value?: string;
+  onPress: () => void;
+  isLast?: boolean;
+  destructive?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.settingRow, !isLast && styles.rowBorder]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <View style={[styles.settingIcon, { backgroundColor: destructive ? Colors.errorLight : Colors.primaryMuted }]}>
+        <Ionicons name={icon} size={18} color={destructive ? Colors.error : Colors.primary} />
+      </View>
+      <Text style={[styles.settingLabel, destructive && styles.settingLabelDestructive]}>{label}</Text>
+      <View style={styles.settingRight}>
+        {value && <Text style={styles.settingValue}>{value}</Text>}
+        <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: Colors.background },
+  header: {
+    paddingTop: 60,
+    paddingBottom: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+  },
+  headerTitle: { ...Typography.headingLarge, color: '#fff' },
+  profileSection: {
+    paddingHorizontal: Spacing.lg,
+    marginTop: -Spacing.sm,
+    paddingTop: Spacing.md,
+  },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { ...Typography.headingMedium, color: '#fff' },
+  profileInfo: { flex: 1 },
+  profileName: { ...Typography.headingSmall, color: Colors.textPrimary },
+  profileEmail: { ...Typography.bodySmall, color: Colors.textSecondary, marginTop: 2 },
+  profileBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+    backgroundColor: Colors.successLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
+    alignSelf: 'flex-start',
+  },
+  profileBadgeText: { fontSize: 11, fontWeight: '600', color: Colors.success },
+  editBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primaryMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+  },
+  sectionTitle: {
+    ...Typography.labelLarge,
+    color: Colors.textTertiary,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: Spacing.sm,
+    paddingLeft: 4,
+  },
+  sectionCard: {},
+  langCard: {},
+  langRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  langRowActive: {
+    backgroundColor: Colors.primaryMuted,
+  },
+  langFlag: { fontSize: 24 },
+  langLabel: { ...Typography.bodyLarge, color: Colors.textSecondary, flex: 1 },
+  langLabelActive: { color: Colors.primary, fontWeight: '600' },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingLabel: { ...Typography.bodyLarge, color: Colors.textPrimary, flex: 1 },
+  settingLabelDestructive: { color: Colors.error },
+  settingRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  settingValue: { ...Typography.bodyMedium, color: Colors.textTertiary },
+  notifRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  notifInfo: { flex: 1 },
+  notifLabel: { ...Typography.bodyMedium, color: Colors.textPrimary, fontWeight: '500' },
+  notifDesc: { ...Typography.caption, color: Colors.textTertiary, marginTop: 2 },
+  aboutSection: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xl,
+    gap: Spacing.xs,
+  },
+  aboutLogo: { width: 48, height: 48, tintColor: Colors.primary, marginBottom: 8 },
+  aboutName: { ...Typography.labelLarge, color: Colors.textPrimary, letterSpacing: 2 },
+  aboutVersion: { ...Typography.bodySmall, color: Colors.textTertiary },
+  aboutCopyright: { ...Typography.caption, color: Colors.textTertiary },
+  signOutSection: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+  },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.errorLight,
+    backgroundColor: Colors.errorLight,
+  },
+  signOutText: { ...Typography.labelLarge, color: Colors.error },
+});

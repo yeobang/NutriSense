@@ -1,0 +1,13 @@
+# Environment
+.env
+
+# Google Cloud service account keys
+*.json
+!requirements*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
