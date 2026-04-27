@@ -44,3 +44,4 @@ yarn-debug.log*
 # Test / cache
 .coverage
 htmlcov/
+supabase/.temp/
