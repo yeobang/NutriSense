@@ -160,40 +160,137 @@ def normalize_unit(raw_unit: str) -> str:
 # Step 5 — Catalog fuzzy matching
 # ---------------------------------------------------------------------------
 
-# In production this comes from the supplements_catalog Supabase table.
-# For scaffolding, a small in-memory fixture is used so the pipeline is
-# testable without a live DB.  Replace with a DB-backed lookup before ship.
+# In production aliases come from the ingredient_aliases Supabase table
+# (4 languages: ko/en/ja/zh, see supabase/migrations/20260427000100_ingredient_aliases.sql).
+# The fixture below mirrors that table for offline tests and as a fallback
+# when the DB is unreachable. Canonical keys here MUST match the canonical_key
+# values in app/analysis/rules/<version>.json so that the normalization
+# pipeline produces ingredient names the analysis engine can resolve.
+#
+# Alias lists are intentionally redundant (canonical name + transliterations
+# + common synonyms) so fuzzy matching tolerates OCR noise across languages.
+# Korean/Japanese/Chinese aliases use both spaced and unspaced forms because
+# OCR output is inconsistent.
 CATALOG_FIXTURE: list[dict] = [
-    {"id": "cat-001", "name": "Vitamin C", "aliases": ["ascorbic acid", "l-ascorbic acid"]},
-    {"id": "cat-002", "name": "Vitamin D3", "aliases": ["cholecalciferol", "vitamin d"]},
-    {"id": "cat-003", "name": "Vitamin B12", "aliases": ["cobalamin", "cyanocobalamin"]},
-    {"id": "cat-004", "name": "Magnesium", "aliases": ["magnesium glycinate", "magnesium citrate"]},
-    {"id": "cat-005", "name": "Zinc", "aliases": ["zinc gluconate", "zinc picolinate"]},
-    {"id": "cat-006", "name": "Iron", "aliases": ["ferrous sulfate", "ferrous gluconate"]},
-    {"id": "cat-007", "name": "Calcium", "aliases": ["calcium carbonate", "calcium citrate"]},
-    {"id": "cat-008", "name": "Omega-3", "aliases": ["fish oil", "epa", "dha", "epa/dha"]},
-    {"id": "cat-009", "name": "Folate", "aliases": ["folic acid", "vitamin b9"]},
-    {"id": "cat-010", "name": "Vitamin A", "aliases": ["retinol", "beta-carotene"]},
+    {
+        "id": "cat-vitamin-d",
+        "name": "Vitamin D",
+        "aliases_by_lang": {
+            "en": ["Vitamin D", "Vitamin D3", "Vitamin D2", "Cholecalciferol", "Ergocalciferol", "VitD"],
+            "ko": ["비타민 D", "비타민D", "비타민 D3", "비타민D3", "콜레칼시페롤"],
+            "ja": ["ビタミンD", "ビタミン D", "ビタミンD3", "コレカルシフェロール"],
+            "zh": ["维生素D", "维生素 D", "维他命D", "胆钙化醇", "維生素D"],
+        },
+    },
+    {
+        "id": "cat-vitamin-c",
+        "name": "Vitamin C",
+        "aliases_by_lang": {
+            "en": ["Vitamin C", "Ascorbic Acid", "L-Ascorbic Acid", "VitC"],
+            "ko": ["비타민 C", "비타민C", "아스코르브산", "아스코르빈산"],
+            "ja": ["ビタミンC", "ビタミン C", "アスコルビン酸"],
+            "zh": ["维生素C", "维生素 C", "抗坏血酸", "維生素C"],
+        },
+    },
+    {
+        "id": "cat-magnesium",
+        "name": "Magnesium",
+        "aliases_by_lang": {
+            "en": ["Magnesium", "Magnesium Oxide", "Magnesium Citrate", "Magnesium Glycinate", "Mg"],
+            "ko": ["마그네슘", "산화마그네슘", "구연산마그네슘"],
+            "ja": ["マグネシウム", "酸化マグネシウム", "クエン酸マグネシウム"],
+            "zh": ["镁", "氧化镁", "柠檬酸镁", "鎂"],
+        },
+    },
+    {
+        "id": "cat-omega-3",
+        "name": "Omega-3",
+        "aliases_by_lang": {
+            "en": ["Omega-3", "Omega 3", "Fish Oil", "EPA", "DHA", "EPA+DHA", "n-3 Fatty Acids"],
+            "ko": ["오메가-3", "오메가3", "오메가 3", "어유", "EPA", "DHA"],
+            "ja": ["オメガ3", "オメガスリー", "魚油", "ぎょゆ"],
+            "zh": ["欧米伽3", "欧米伽-3", "鱼油", "魚油"],
+        },
+    },
+    {
+        "id": "cat-zinc",
+        "name": "Zinc",
+        "aliases_by_lang": {
+            "en": ["Zinc", "Zn", "Zinc Picolinate", "Zinc Gluconate", "Zinc Oxide"],
+            "ko": ["아연", "글루콘산아연"],
+            "ja": ["亜鉛", "ジンク"],
+            "zh": ["锌", "葡萄糖酸锌", "鋅"],
+        },
+    },
+    {
+        "id": "cat-calcium",
+        "name": "Calcium",
+        "aliases_by_lang": {
+            "en": ["Calcium", "Ca", "Calcium Carbonate", "Calcium Citrate"],
+            "ko": ["칼슘", "탄산칼슘", "구연산칼슘"],
+            "ja": ["カルシウム", "炭酸カルシウム"],
+            "zh": ["钙", "碳酸钙", "鈣"],
+        },
+    },
+    {
+        "id": "cat-vitamin-b12",
+        "name": "Vitamin B12",
+        "aliases_by_lang": {
+            "en": ["Vitamin B12", "B12", "Cobalamin", "Methylcobalamin", "Cyanocobalamin", "VitB12"],
+            "ko": ["비타민 B12", "비타민B12", "코발라민", "메틸코발라민", "시아노코발라민"],
+            "ja": ["ビタミンB12", "ビタミン B12", "コバラミン"],
+            "zh": ["维生素B12", "维生素 B12", "钴胺素", "鈷胺素"],
+        },
+    },
+    {
+        "id": "cat-iron",
+        "name": "Iron",
+        "aliases_by_lang": {
+            "en": ["Iron", "Fe", "Ferrous Sulfate", "Ferrous Fumarate", "Iron Bisglycinate"],
+            "ko": ["철", "철분", "황산제일철", "푸마르산제일철"],
+            "ja": ["鉄", "鉄分", "アイアン", "硫酸第一鉄"],
+            "zh": ["铁", "硫酸亚铁", "鐵"],
+        },
+    },
 ]
 
-# Build a flat name→id map for rapidfuzz
+# Build a flat alias→id map for rapidfuzz. Keys are lower-cased and stripped
+# of inner whitespace variation so OCR spacing differences still match.
+def _normalise_for_lookup(text: str) -> str:
+    """Lowercase + collapse internal whitespace. Used both at lookup time and
+    when building the choices map so OCR spacing variants normalise."""
+    return re.sub(r"\s+", " ", text.lower()).strip()
+
+
 _CATALOG_CHOICES: dict[str, str] = {}
 for entry in CATALOG_FIXTURE:
-    _CATALOG_CHOICES[entry["name"].lower()] = entry["id"]
-    for alias in entry.get("aliases", []):
-        _CATALOG_CHOICES[alias.lower()] = entry["id"]
+    _CATALOG_CHOICES[_normalise_for_lookup(entry["name"])] = entry["id"]
+    for lang_aliases in entry.get("aliases_by_lang", {}).values():
+        for alias in lang_aliases:
+            _CATALOG_CHOICES[_normalise_for_lookup(alias)] = entry["id"]
 
 
 def match_catalog(name: str) -> tuple[Optional[str], float]:
     """
-    Fuzzy-match ingredient name against catalog.
+    Fuzzy-match ingredient name against the multilingual catalog.
+
+    The lookup key is the lowercased, whitespace-collapsed alias text. CJK
+    aliases (Korean, Japanese, Chinese) are matched character-by-character;
+    rapidfuzz's WRatio handles both Latin and CJK without language hints.
 
     Returns:
-        (catalog_id, match_confidence)  where confidence is 0.0–1.0
+        (catalog_id, match_confidence)  where confidence is 0.0–1.0.
         catalog_id is None if best match score < 60 (hard floor).
     """
+    normalised = _normalise_for_lookup(name)
+
+    # Exact-match fast path — when OCR text matches a curated alias verbatim
+    # we want confidence 1.0, not whatever WRatio scores it at.
+    if normalised in _CATALOG_CHOICES:
+        return _CATALOG_CHOICES[normalised], 1.0
+
     result = process.extractOne(
-        name.lower(),
+        normalised,
         _CATALOG_CHOICES.keys(),
         scorer=fuzz.WRatio,
     )

@@ -134,17 +134,17 @@ class TestNormalizeUnit:
 class TestMatchCatalog:
     def test_exact_match(self):
         catalog_id, confidence = match_catalog("Vitamin C")
-        assert catalog_id == "cat-001"
+        assert catalog_id == "cat-vitamin-c"
         assert confidence >= 0.95
 
     def test_alias_match(self):
         catalog_id, confidence = match_catalog("ascorbic acid")
-        assert catalog_id == "cat-001"
+        assert catalog_id == "cat-vitamin-c"
         assert confidence >= 0.80
 
     def test_fuzzy_match_vitamin_d(self):
         catalog_id, confidence = match_catalog("Vitamin D")
-        assert catalog_id == "cat-002"
+        assert catalog_id == "cat-vitamin-d"
 
     def test_low_confidence_returns_none_id(self):
         catalog_id, confidence = match_catalog("xyzzyfoobarbaz999")
@@ -153,6 +153,100 @@ class TestMatchCatalog:
     def test_confidence_in_range(self):
         _, confidence = match_catalog("Magnesium")
         assert 0.0 <= confidence <= 1.0
+
+
+# ---------------------------------------------------------------------------
+# Multilingual catalog matching (Korean / Japanese / Chinese / English)
+# ---------------------------------------------------------------------------
+
+
+class TestMultilingualCatalogMatching:
+    """
+    Each test feeds the same canonical nutrient in 4 languages and asserts
+    they all collapse to one catalog_id.
+    """
+
+    def test_vitamin_d_four_languages(self):
+        ids = {
+            match_catalog("Vitamin D")[0],
+            match_catalog("비타민 D")[0],
+            match_catalog("ビタミンD")[0],
+            match_catalog("维生素D")[0],
+        }
+        assert ids == {"cat-vitamin-d"}
+
+    def test_vitamin_c_four_languages(self):
+        ids = {
+            match_catalog("Vitamin C")[0],
+            match_catalog("비타민C")[0],
+            match_catalog("ビタミンC")[0],
+            match_catalog("维生素C")[0],
+        }
+        assert ids == {"cat-vitamin-c"}
+
+    def test_magnesium_four_languages(self):
+        ids = {
+            match_catalog("Magnesium")[0],
+            match_catalog("마그네슘")[0],
+            match_catalog("マグネシウム")[0],
+            match_catalog("镁")[0],
+        }
+        assert ids == {"cat-magnesium"}
+
+    def test_omega3_four_languages(self):
+        ids = {
+            match_catalog("Omega-3")[0],
+            match_catalog("오메가-3")[0],
+            match_catalog("オメガ3")[0],
+            match_catalog("欧米伽3")[0],
+        }
+        assert ids == {"cat-omega-3"}
+
+    def test_zinc_four_languages(self):
+        ids = {
+            match_catalog("Zinc")[0],
+            match_catalog("아연")[0],
+            match_catalog("亜鉛")[0],
+            match_catalog("锌")[0],
+        }
+        assert ids == {"cat-zinc"}
+
+    def test_calcium_four_languages(self):
+        ids = {
+            match_catalog("Calcium")[0],
+            match_catalog("칼슘")[0],
+            match_catalog("カルシウム")[0],
+            match_catalog("钙")[0],
+        }
+        assert ids == {"cat-calcium"}
+
+    def test_iron_four_languages(self):
+        ids = {
+            match_catalog("Iron")[0],
+            match_catalog("철분")[0],
+            match_catalog("鉄")[0],
+            match_catalog("铁")[0],
+        }
+        assert ids == {"cat-iron"}
+
+    def test_vitamin_b12_four_languages(self):
+        ids = {
+            match_catalog("Vitamin B12")[0],
+            match_catalog("비타민 B12")[0],
+            match_catalog("ビタミンB12")[0],
+            match_catalog("维生素B12")[0],
+        }
+        assert ids == {"cat-vitamin-b12"}
+
+    def test_korean_with_extra_whitespace_still_matches(self):
+        catalog_id, confidence = match_catalog("비타민  D")  # double space (OCR noise)
+        assert catalog_id == "cat-vitamin-d"
+        assert confidence >= 0.90
+
+    def test_traditional_chinese_alias_matches(self):
+        # 維 is Traditional, 维 is Simplified — both should resolve
+        catalog_id, _ = match_catalog("維生素D")
+        assert catalog_id == "cat-vitamin-d"
 
 
 # ---------------------------------------------------------------------------
