@@ -112,10 +112,13 @@ def extract_lines(text: str) -> list[str]:
 # Multilingual character class: Latin + Korean (Hangul) + Japanese (Kana) + CJK
 _WORD_CHAR = r"A-Za-z가-힣぀-ヿ一-鿿"
 
-# Pattern: optional leading bullet/dash, then name, then quantity + unit
+# Pattern: optional leading bullet/dash, then name, then quantity + unit.
+# Single CJK characters (e.g. "鉄", "铁", "钙") are common ingredient names in
+# Japanese / Chinese labels, so the name body uses `*?` (zero-or-more) rather
+# than `+?` to accept a one-character name.
 _INGREDIENT_PATTERN = re.compile(
     r"^[-•·]?\s*"
-    r"(?P<name>[" + _WORD_CHAR + r"][" + _WORD_CHAR + r"""0-9 ,()\-'\.]+?)"""
+    r"(?P<name>[" + _WORD_CHAR + r"][" + _WORD_CHAR + r"""0-9 ,()\-'\.]*?)"""
     r"\s+"
     r"(?P<quantity>\d+(?:[.,]\d+)?)"
     r"\s*"
@@ -179,7 +182,7 @@ CATALOG_FIXTURE: list[dict] = [
             "en": ["Vitamin D", "Vitamin D3", "Vitamin D2", "Cholecalciferol", "Ergocalciferol", "VitD"],
             "ko": ["비타민 D", "비타민D", "비타민 D3", "비타민D3", "콜레칼시페롤"],
             "ja": ["ビタミンD", "ビタミン D", "ビタミンD3", "コレカルシフェロール"],
-            "zh": ["维生素D", "维生素 D", "维他命D", "胆钙化醇", "維生素D"],
+            "zh": ["维生素D", "维生素 D", "维生素D3", "维生素 D3", "维他命D", "胆钙化醇", "維生素D", "維生素D3"],
         },
     },
     {

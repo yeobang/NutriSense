@@ -192,15 +192,6 @@ class TestSupplementsServiceErrors:
         assert resp.status_code == 404
         _assert_error_shape(resp.json(), "NOT_FOUND")
 
-    @patch("app.api.routes.supplements.create_supplement_log")
-    @patch("app.api.routes.supplements.get_supabase")
-    def test_not_implemented_returns_501(self, mock_supabase, mock_create, auth_client):
-        """Route must return 501 when service raises NotImplementedError."""
-        mock_create.side_effect = NotImplementedError
-        resp = auth_client.post(ENDPOINT, json=_valid_body())
-        assert resp.status_code == 501
-        _assert_error_shape(resp.json(), "NOT_IMPLEMENTED")
-
 
 # ---------------------------------------------------------------------------
 # Happy path

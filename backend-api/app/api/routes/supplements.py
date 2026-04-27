@@ -4,9 +4,11 @@ GET  /v1/supplements/catalog      — list supplement catalog
 
 Route handler — thin layer. All business logic lives in the service layer.
 
-CURRENT STATE: supplement log service is deferred (NotImplementedError).
-Catalog endpoint is fully implemented.
-See app/services/supplement_service.py for the log-write unblock checklist.
+Both endpoints are active. POST /log delegates to
+create_supplement_log which executes the create_supplement_log_tx RPC
+(migration 20260411000009) for atomic multi-table writes. Live DB
+coverage is gated behind tests/test_supplement_rpc_scaffold.py — set
+SUPABASE_TEST_URL + SUPABASE_TEST_SERVICE_ROLE_KEY to unskip.
 """
 
 import logging
@@ -76,7 +78,6 @@ async def list_catalog(
         404: {"description": "ocr_session_id not found"},
         409: {"description": "Idempotency conflict or session already reviewed"},
         422: {"description": "Invalid unit or missing required field"},
-        501: {"description": "Service not yet implemented — see deferred checklist"},
     },
 )
 async def log_supplement(
@@ -102,22 +103,6 @@ async def log_supplement(
             user_id=user_id,
             request=body,
             supabase=get_supabase(),
-        )
-    except NotImplementedError:
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail={
-                "error": {
-                    "code": "NOT_IMPLEMENTED",
-                    "message": (
-                        "POST /v1/supplements/log is scaffolded but not yet active. "
-                        "The multi-table transaction (supplement_logs + nutrient_entries "
-                        "+ idempotency) is deferred. "
-                        "See app/services/supplement_service.py for the unblock checklist."
-                    ),
-                    "details": {},
-                }
-            },
         )
     except HTTPException:
         raise
