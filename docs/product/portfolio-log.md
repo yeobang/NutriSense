@@ -26,6 +26,20 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-04-28 — State files synced + autonomous core-logic loop kicked off
+- **Decision**: Move B003 to resolved (R009), narrow B002 to "DB apply + verify" only, narrow B008 to "recent-state screen only" (profile health fields shipped 2026-04-27). Begin autonomous loop targeting analysis engine + multilingual normalization + E2E pipeline.
+- **Rationale**: Commit 04d67ce (2026-04-27) shipped POST /v1/ai/explain, 3 new migrations, and profile health fields, but state files weren't updated, so future sessions would mis-prioritize. Audit also revealed `backend-api/app/analysis/rules/1.0.0.json` is missing (engine crashes), and normalization pipeline reads only an English in-memory fixture instead of the multilingual DB table — both are core blockers for the actual product flow.
+- **Owner**: claude (autonomous mode)
+- **Guardrails**: Skip B004 (deploy target), B005 (KDCA vs NIH formal pick), remote Supabase migration apply, and any user-visible health copy. Commit per unit, update session-brief each cycle, surface blockers (don't bypass).
+- **Links**: backend-api/app/api/routes/ai.py, supabase/migrations/20260427*.sql, .claude/state/session-brief.md, memory/feedback_autonomous_mode_guardrails.md
+
+### 2026-04-27 — Supabase client storage made platform-aware
+
+- **Decision**: `lib/supabase.ts` now selects auth storage by platform: AsyncStorage on native (lazy `require`), `window.localStorage` on web, no-op shim during Node prerender. AsyncStorage is no longer imported unconditionally.
+- **Rationale**: Expo Router runs static web prerender in Node when `app.json` has `web.output: "static"`. AsyncStorage 2.x reads `window` at module init, throwing `ReferenceError: window is not defined` and crashing the dev server before it could start. Platform-gated storage keeps native sessions unchanged while making prerender safe.
+- **Owner**: Claude Code
+- **Links**: `nutriSenseApp/lib/supabase.ts`, `nutriSenseApp/app.json`
+
 ### 2026-04-27 — Gemini 2.5 Flash as primary OCR VLM
 
 - **Decision**: Replaced pure Google Cloud Vision + regex OCR pipeline (Stage 1–2) with Gemini 2.5 Flash as the primary VLM extractor. Vision API + regex pipeline retained as fallback. Model: `gemini-2.5-flash` via `google-genai>=1.10.0` SDK. `gemini_api_key` added to `Settings` and `.env`.

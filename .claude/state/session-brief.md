@@ -5,13 +5,13 @@
   Update: 매 작업 완료 후 project-state.json과 함께 업데이트 (CLAUDE.md working agreement #10)
 -->
 
-## 실제 진행 상태 (2026-04-27 기준)
+## 실제 진행 상태 (2026-04-28 기준)
 
 | 패키지 | 상태 |
 |--------|------|
-| 백엔드 API (`backend-api/`) | Phase 2 진행 중 — OCR/분석 엔드포인트 구현됨. AI route 미구현 |
-| 모바일 (`nutriSenseApp/`) | Phase 3 진행 중 — 스캔 → 결과요약 → 저장 흐름 구현됨 |
-| Supabase | Phase 2 진행 중 — 기본 마이그레이션 완료, 일부 테이블 미구현 |
+| 백엔드 API (`backend-api/`) | Phase 2 진행 중 — OCR/분석/AI 라우트 모두 구현 완료 |
+| 모바일 (`nutriSenseApp/`) | Phase 3 진행 중 — 스캔→결과요약→저장 흐름 + 프로필 건강 정보 단계 구현 |
+| Supabase | Phase 2 진행 중 — 마이그레이션 파일은 모두 작성됨, DB 적용/검증 필요 |
 | QA | 미시작 |
 
 **공식 페이즈**: Phase 2 in_progress  
@@ -20,39 +20,43 @@ Phase 3 모바일 작업 일부가 Phase 2보다 선행 구현됨 — 의도적 
 
 ---
 
-## 마지막으로 완료한 작업 (2026-04-27)
+## 마지막으로 완료한 작업 (2026-04-28)
 
-**삭제된 핵심 프로젝트 파일 복구**
-- Codex 세션 로그에서 `nutriSenseApp/package.json`, `app.json`, `tsconfig.json`, Supabase pregnancy/allergies migration, backend Supabase integration helper/test 본문을 복구
-- 전체 `~/.codex/sessions/**/rollout-*.jsonl`의 `apply_patch Add/Update` 이력을 재파싱해 추가 누락 파일 `backend-api/tests/README.md` 복구
-- 본문 출력이 없던 `nutriSenseApp/.gitignore`, `eslint.config.js`는 Expo 기본 패턴으로 복구
-- lint 중 추가 누락이 확인된 `components/haptic-tab.tsx`, `components/shared/SectionHeader.tsx`, `components/shared/StatusBadge.tsx` 최소 복구
-- `npm install` 완료: `package-lock.json` 및 `node_modules/` 재생성
-- 검증: JSON/JS/Python 문법 확인 통과, `npm run lint -- --no-cache`는 에러 0개/경고 28개, Codex Add/Update 이력 기준 현재 누락 0개
+**자율 모드 사이클 1 — 상태 파일 동기화**
+- B003 → R009로 이동 (POST /v1/ai/explain은 commit 04d67ce에서 출시 완료)
+- B002 description 좁힘: 마이그레이션 파일 작성됨 → "원격/로컬 DB 적용 및 검증"만 남음
+- B008 description 좁힘: profile-setup의 건강 정보 단계는 04-27에 추가됨 → "최근 상태 캡처 화면만 미구현"
+- session-brief / current-phase / project-state 갱신
+- portfolio-log 항목 추가
+
+**바로 직전 (2026-04-27, commit 04d67ce)**
+- POST /v1/ai/explain 구현 (Claude API + prompt caching)
+- profile 테이블에 pregnancy_status / conditions / medications / allergies 추가
+- profile-setup UI에 Step 4 건강 정보 (ko/en 번역)
+- 신규 마이그레이션 3개: ingredient_aliases / ai_explanations / recent_state_logs
 
 ---
 
 ## 다음으로 해야 할 작업 (우선순위 순)
 
-### 즉시 (Phase 2 blocker)
-1. **B003 — AI 어시스턴트 라우트 미구현**  
-   `POST /v1/ai/explain` 구현 필요. 모델: Claude API (claude-sonnet-4-6).  
-   담당: ai-assistant 에이전트. 스펙: `.claude/agents/ai-assistant.md`
+### 사이클 2 — 분석 엔진 코어 (자율 모드 진행 중)
+1. **rules/1.0.0.json 작성** — 8개 핵심 영양소 (Vit D, C, Magnesium, Omega-3, Zinc, Calcium, B12, Iron) × per-life-stage RDA/UL. 출처는 KDCA bootstrap, status="provisional_bootstrap" 명시 (B005 정식 결정 전까지)
+2. **engine 시그니처 확장**: classify_entries(..., profile_context) — life_stage / pregnancy_status에 맞는 임계값 선택
+3. **테스트**: 같은 비타민D 4000IU 입력이 adult vs pregnant에서 다른 분류 나오는지 검증
 
-2. **B002 — 미구현 마이그레이션**  
-   남은 필요 테이블: `ingredient_aliases`, `ai_explanations`, `recent_state_logs`  
-   참고: `profiles.pregnancy_status`, `profiles.allergies` migration 파일은 2026-04-27 복구됨  
-   담당: supabase-data 에이전트
+### 사이클 3 — 다국어 정규화 (자율 모드 진행 중)
+4. **B006 — ingredient_aliases 시드** — 8개 영양소 × 4언어 (ko/en/ja/zh) 큐레이션
+5. **normalization.py 리팩터** — DB의 ingredient_aliases 테이블 우선 조회, fixture는 fallback
+6. **4-language 골든 테스트** — 한·일·중·영 라벨 픽스처가 모두 동일 canonical_id로 매핑
 
-### 다음 (Phase 2 진행)
-3. **B005 — 분석 규칙 데이터 소스 결정**  
-   KDCA vs NIH 기준값 결정 후 `rules/1.0.0.json` provisional_bootstrap 상태 해제  
-4. **B006 — ingredient_aliases 초기 시드**  
-   ko/en/ja/zh 별칭 50-100개 큐레이션 필요
+### 사이클 4 — End-to-end 통합
+7. **POST /v1/supplements/log 활성화** (RPC는 이미 있음, 라우트만 wire)
+8. **E2E 통합 테스트**: 4-language scan → normalize → save → analyze with profile context
 
-### 그 다음 (Phase 3)
-5. **B008 — 최근 상태 캡처 화면** + profile-setup에 conditions/medications/allergies 추가
-   (B007 해결됨 — 2026-04-23)
+### 그 다음 (사람 결정 필요 — 자율 모드 스킵)
+9. **B004** — 백엔드 배포 타겟 (Vercel / Fly / Render 등 선택)
+10. **B005** — KDCA vs NIH 정식 결정 (rules JSON의 provisional_bootstrap 해제)
+11. **B008 잔여** — recent-state 캡처 화면 (mobile-ui)
 
 ---
 
@@ -60,10 +64,11 @@ Phase 3 모바일 작업 일부가 Phase 2보다 선행 구현됨 — 의도적 
 
 | 금지 사항 | 이유 |
 |-----------|------|
-| 분석 엔진 규칙 수정 | B005 미해결 — `rules/1.0.0.json`은 provisional_bootstrap 상태 |
+| rules/1.0.0.json의 provisional_bootstrap 상태 해제 | B005 미해결 — 정식 KDCA/NIH 선택 전까지 bootstrap 유지 |
 | supplement_logs 직접 쓰기 (리뷰 게이트 우회) | pipeline-contract.md Rule 6 위반 |
-| AI 복사본 변경 | `.claude/skills/safety-copy-review/SKILL.md` 통과 전 불가 |
+| AI 사용자 노출 카피 변경 | `.claude/skills/safety-copy-review/SKILL.md` 통과 전 불가 |
 | Analysis Agent에서 LLM 호출 | pipeline-contract.md Rule 2 위반 |
+| 원격 Supabase에 migration 직접 적용 | 자율 모드 가드레일 (사람 검토 필요) |
 
 ---
 
@@ -73,12 +78,12 @@ Phase 3 모바일 작업 일부가 Phase 2보다 선행 구현됨 — 의도적 
 
 | ID | 심각도 | 설명 | 담당 |
 |----|--------|------|------|
-| B002 | blocking | 미구현 마이그레이션 | supabase-data |
-| B003 | blocking | AI 라우트 미구현 | ai-assistant |
+| B002 | blocking | 마이그레이션 파일 작성됨, DB 적용 + 검증만 남음 | supabase-data |
 | B004 | blocking | 백엔드 배포 타겟 미결정 | portfolio-ops |
-| B005 | blocking | 분석 기준값 데이터 소스 미결정 | analysis-engine |
-| B006 | blocking | ingredient_aliases 초기 시드 | normalization-agent |
-| B008 | blocking | 최근 상태 캡처 화면 미구현 | mobile-ui |
+| B005 | blocking | 분석 기준값 데이터 소스 (KDCA vs NIH) 미결정 | analysis-engine |
+| B006 | blocking | ingredient_aliases 초기 시드 (자율 모드 사이클 3에서 부분 진행) | normalization-agent |
+| B008 | blocking | 최근 상태 캡처 화면 미구현 (프로필 건강 정보 단계는 완료) | mobile-ui |
+| ~~B003~~ | ~~resolved~~ | ~~AI 라우트~~ R009 — 2026-04-27 해결 | — |
 | ~~B007~~ | ~~resolved~~ | ~~두 번 스캔 화면~~ 2026-04-23 해결 | — |
 
 ---
@@ -87,17 +92,15 @@ Phase 3 모바일 작업 일부가 Phase 2보다 선행 구현됨 — 의도적 
 
 ```
 POST /v1/ocr/normalize        → OCR + 파싱 + 정규화 (Stage 1-3)
-POST /v1/supplements/log      → 스택에 저장
+POST /v1/supplements/log      → 스택에 저장 (현재 NotImplementedError, 사이클 4에서 활성화 예정)
 POST /v1/analysis/run         → 전체 스택 결정론적 분석 (저장됨)
 GET  /v1/analysis/:id         → 분석 결과 폴링
 POST /v1/analysis/preview     → 후보 제품 미리보기 분석 (저장 안 됨)
+POST /v1/ai/explain           → AI 어시스턴트 (claude-sonnet-4-6)
 GET  /health                  → 헬스체크
 ```
 
-미구현:
-```
-POST /v1/ai/explain           → AI 어시스턴트 (B003)
-```
+⚠️ **분석 엔진 주의**: `backend-api/app/analysis/rules/1.0.0.json` 파일이 아직 없어 엔진 실행 시 FileNotFoundError. 사이클 2에서 작성 예정.
 
 ---
 

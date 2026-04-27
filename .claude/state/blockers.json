@@ -4,20 +4,11 @@
       "id": "B002",
       "phase": 2,
       "severity": "blocking",
-      "description": "Missing migrations: ingredient_aliases table, ai_explanations table, recent_state_logs table. profiles.pregnancy_status + profiles.allergies migration file was restored on 2026-04-27, but remote/local DB application still needs normal migration verification.",
+      "description": "Migration files for ingredient_aliases, ai_explanations, recent_state_logs were created on 2026-04-27 (commit 04d67ce). profiles.pregnancy_status + profiles.allergies migration was restored on 2026-04-27. Remaining work: apply migrations to remote/local Supabase and verify schema + RLS via supabase-schema-guard. ingredient_aliases initial seed is tracked separately (B006).",
       "owner": "supabase-data",
       "logged_at": "2026-04-15",
-      "source": "docs/product/domain-model.md"
-    },
-    {
-      "id": "B003",
-      "phase": 2,
-      "severity": "blocking",
-      "description": "AI assistant route not implemented. POST /v1/ai/explain does not exist. Model decision made: Claude API (claude-sonnet-4-6). Must implement route, context assembly, prompt, response parsing, and ai_explanations storage before Phase 2 can complete.",
-      "owner": "ai-assistant",
-      "logged_at": "2026-04-15",
-      "updated_at": "2026-04-21",
-      "source": "docs/product/system-architecture.md"
+      "source": "docs/product/domain-model.md",
+      "updated_at": "2026-04-28"
     },
     {
       "id": "B004",
@@ -46,15 +37,15 @@
       "logged_at": "2026-04-15",
       "source": "docs/product/domain-model.md"
     },
-
     {
       "id": "B008",
       "phase": 3,
       "severity": "blocking",
-      "description": "Recent state capture screen not implemented. The product flow specifies recent state (fatigue, poor sleep, stress, stomach discomfort) is captured at the start of the scan flow, before front scan. No such screen exists in nutriSenseApp/. The profile-setup screen does not collect conditions, medications, allergies, or pregnancy_status — these are required for Stage 4 analysis.",
+      "description": "Recent state capture screen still not implemented (fatigue/poor_sleep/stress/stomach_discomfort flags before scan flow). Profile health fields (conditions/medications/allergies/pregnancy_status) WERE added to profile-setup.tsx on 2026-04-27 (commit 04d67ce, Step 4 health info). Remaining: dedicated recent-state screen at start of scan flow.",
       "owner": "mobile-ui",
       "logged_at": "2026-04-21",
-      "source": ".claude/agents/mobile-ui.md, docs/product/product-vision.md"
+      "source": ".claude/agents/mobile-ui.md, docs/product/product-vision.md",
+      "updated_at": "2026-04-28"
     }
   ],
   "resolved_blockers": [
@@ -97,6 +88,11 @@
       "id": "R008",
       "description": "B007 — Two-scan UX flow implemented. front-scan.tsx (Step 1: product front photo + name) and updated ocr-review.tsx (Step 2: ingredient panel scan) both exist. ScanContext carries product name between steps. Navigation entry points updated.",
       "resolved_at": "2026-04-23"
+    },
+    {
+      "id": "R009",
+      "description": "B003 — POST /v1/ai/explain implemented (commit 04d67ce, 2026-04-27). Route at backend-api/app/api/routes/ai.py registered at /v1 prefix in main.py:148. Service at app/services/ai_service.py: validates analysis_run ownership/status, fetches profile/stack/extracted-ingredients/analysis-result, calls Claude API (claude-sonnet-4-6) with prompt caching, parses JSON response, persists to ai_explanations table. Disclaimer always rendered. Follow-up: integration test test_routes_ai.py not yet written.",
+      "resolved_at": "2026-04-27"
     }
   ],
   "phase_0_findings": {
