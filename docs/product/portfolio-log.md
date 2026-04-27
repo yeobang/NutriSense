@@ -34,12 +34,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
   - engine: profile_context parameter, _resolve_threshold helper, pregnancy override
   - analysis_service: fetches profile from DB and forwards to engine; preview + create_run both wired
   - normalization fixture: aliases_by_lang for 8 nutrients (~110 strings); single-CJK-char regex fix
-  - supabase/seeds/ingredient_aliases_core.sql: idempotent 8-supplement + ~110-alias seed
+  - supabase/seed/ingredient_aliases_core.sql: idempotent 8-supplement + ~110-alias seed
   - tests: 32 engine + 44 normalization + 17 E2E pipeline = 93 new/updated tests, 227 total pass
 - **Side fixes uncovered**: create_analysis_run was unpacking 4-tuple from a 6-tuple engine return (broken at runtime); preview_analysis was 3-unpacking a 2-tuple gate result; supplements/log route had stale "deferred/501" branch even though the service has been calling create_supplement_log_tx via RPC.
 - **Owner**: claude (autonomous mode, guardrails respected)
 - **Out of scope (deferred to user)**: B004 deployment target, B005 KDCA-vs-NIH formal pick, applying migrations + seed to remote Supabase, B008 mobile recent-state screen.
-- **Links**: commits a81b210, 11419b0, 2b2a8a6, 26d2a2a; backend-api/app/analysis/rules/1.0.0.json; supabase/seeds/ingredient_aliases_core.sql; backend-api/tests/test_pipeline_e2e.py
+- **Links**: commits a81b210, 11419b0, 2b2a8a6, 26d2a2a; backend-api/app/analysis/rules/1.0.0.json; supabase/seed/ingredient_aliases_core.sql; backend-api/tests/test_pipeline_e2e.py
 
 ### 2026-04-28 — State files synced + autonomous core-logic loop kicked off
 - **Decision**: Move B003 to resolved (R009), narrow B002 to "DB apply + verify" only, narrow B008 to "recent-state screen only" (profile health fields shipped 2026-04-27). Begin autonomous loop targeting analysis engine + multilingual normalization + E2E pipeline.

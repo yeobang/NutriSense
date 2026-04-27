@@ -32,7 +32,7 @@
       "id": "B006",
       "phase": 2,
       "severity": "non_blocking_for_mvp",
-      "description": "ingredient_aliases initial seed: 8 core nutrients × 4 languages (~110 aliases) were curated and committed on 2026-04-28 (commit 26d2a2a) in supabase/seeds/ingredient_aliases_core.sql and mirrored in backend-api/app/services/normalization.py CATALOG_FIXTURE. Remaining: apply the seed SQL to remote/local Supabase and curate the next 50+ supplements as catalog grows. MVP launch coverage is sufficient with the current 8 nutrients.",
+      "description": "ingredient_aliases initial seed: 8 core nutrients × 4 languages (~110 aliases) were curated and committed on 2026-04-28 (commit 26d2a2a) in supabase/seed/ingredient_aliases_core.sql and mirrored in backend-api/app/services/normalization.py CATALOG_FIXTURE. Remaining: apply the seed SQL to remote/local Supabase and curate the next 50+ supplements as catalog grows. MVP launch coverage is sufficient with the current 8 nutrients.",
       "owner": "normalization-agent",
       "logged_at": "2026-04-15",
       "source": "docs/product/domain-model.md",

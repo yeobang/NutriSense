@@ -38,7 +38,7 @@ Phase 3 모바일 일부 선행 구현 — 의도적 결정.
 **Cycle 3 — 4-language 정규화 (2b2a8a6)**
 - `CATALOG_FIXTURE` 재구조화: aliases_by_lang.{en,ko,ja,zh} — 8개 영양소
 - match_catalog: 공백 정규화 + exact-match fast path (confidence 1.0)
-- `supabase/seeds/ingredient_aliases_core.sql` 신규: 8개 supplements_catalog row + ~110개 ingredient_aliases row (idempotent)
+- `supabase/seed/ingredient_aliases_core.sql` 신규: 8개 supplements_catalog row + ~110개 ingredient_aliases row (idempotent)
 - 44개 정규화 테스트 통과 (10개 신규 다국어)
 
 **Cycle 4 — E2E 파이프라인 통합 (26d2a2a)**
@@ -65,7 +65,7 @@ Phase 3 모바일 일부 선행 구현 — 의도적 결정.
 3. **B002 잔여** — 마이그레이션 + 시드 SQL 적용 + supabase-schema-guard 검증
    ```bash
    supabase db push --linked
-   psql "$DATABASE_URL" -f supabase/seeds/ingredient_aliases_core.sql
+   psql "$DATABASE_URL" -f supabase/seed/ingredient_aliases_core.sql
    ```
 
 ### 모바일 (Phase 3)
@@ -138,7 +138,7 @@ GET  /health                  → 헬스체크
   backend-api/app/services/normalization.py    ← 4-language CATALOG_FIXTURE
   backend-api/app/services/analysis_service.py ← profile fetch + 엔진 호출
   backend-api/tests/test_pipeline_e2e.py       ← 4-language E2E 통합 테스트
-  supabase/seeds/ingredient_aliases_core.sql   ← DB 시드 (8 영양소 × ~110 aliases)
+  supabase/seed/ingredient_aliases_core.sql   ← DB 시드 (8 영양소 × ~110 aliases)
 
 계약
   docs/product/pipeline-contract.md ← 절대 규칙 + 각 스테이지 I/O
