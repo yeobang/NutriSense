@@ -26,6 +26,14 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-04-28 — Seed directory consolidation (seeds/ → seed/) before remote DB apply
+- **Decision**: Move `supabase/seeds/ingredient_aliases_core.sql` into `supabase/seed/` (singular — Supabase CLI default). Drop the supplements_catalog INSERT block from that file and rebind every ingredient_aliases row to UUIDs already inserted by the existing `supplements_catalog_seed.sql`.
+- **Rationale**: Two seed dirs (`seed/` and `seeds/`) coexisted, and my new file would have inserted a parallel set of supplements_catalog rows with different UUIDs from the ones the existing seed already provisions. `supabase db reset` only auto-runs files in `seed/`, so the multilingual aliases would have been silently skipped on the standard path. Consolidation also means a single apply order: `supplements_catalog_seed.sql` → `ingredient_aliases_core.sql`, both idempotent.
+- **UUID rebind**: Vit C 0002, Vit D3 0003, B12 0010, Calcium 0013, Magnesium 0014, Iron 0015, Zinc 0016, Omega-3 0020.
+- **Out of scope**: Actual remote DB apply still pending (user installing Supabase CLI tonight).
+- **Owner**: claude
+- **Links**: commit d93e395; supabase/seed/ingredient_aliases_core.sql; supabase/seed/supplements_catalog_seed.sql
+
 ### 2026-04-28 — Autonomous core-logic loop: cycles 2-4 (analysis engine + multilingual + E2E)
 - **Decision**: Ship per-life-stage analysis thresholds, multilingual ingredient resolution, and end-to-end pipeline test in three back-to-back commits without per-task user gating.
 - **Rationale**: User's product is photo-first label scanning across ko/en/ja/zh — the engine had no rules file (would crash) and the normalization fixture was English-only, so neither feature was operational. With these in place, the same Korean prenatal vitamin gives different classifications for an adult vs pregnant adult user, which is the actual product promise.
