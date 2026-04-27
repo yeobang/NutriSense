@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -14,6 +15,8 @@ import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/
 import { Button } from '@/components/shared/Button';
 import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/lib/supabase';
 
 const { width } = Dimensions.get('window');
 
@@ -30,9 +33,17 @@ const GOAL_ICONS: Record<string, any> = {
 
 const ACTIVITY_IDS = ['sedentary', 'light', 'moderate', 'active'] as const;
 
+type PregnancyStatus = 'not_applicable' | 'pregnant' | 'breastfeeding' | 'prefer_not_to_say';
+const PREGNANCY_IDS: PregnancyStatus[] = ['not_applicable', 'pregnant', 'breastfeeding', 'prefer_not_to_say'];
+
+function parseLines(text: string): string[] {
+  return text.split('\n').map(s => s.trim()).filter(Boolean);
+}
+
 export default function ProfileSetupScreen() {
   const { t } = useLanguage();
-  const STEPS = [t.profileSetup.stepBasic, t.profileSetup.stepGoals, t.profileSetup.stepLifestyle];
+  const { session } = useAuth();
+  const STEPS = [t.profileSetup.stepBasic, t.profileSetup.stepGoals, t.profileSetup.stepLifestyle, t.profileSetup.stepHealth];
   const GOAL_IDS = ['energy', 'immunity', 'sleep', 'fitness', 'stress', 'cognitive', 'weight', 'heart'];
 
   const [step, setStep] = useState(0);
@@ -42,6 +53,11 @@ export default function ProfileSetupScreen() {
   const [gender, setGender] = useState<'male' | 'female' | 'other' | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
+  const [pregnancyStatus, setPregnancyStatus] = useState<PregnancyStatus>('not_applicable');
+  const [conditionsText, setConditionsText] = useState('');
+  const [medicationsText, setMedicationsText] = useState('');
+  const [allergiesText, setAllergiesText] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const toggleGoal = (id: string) => {
     setGoals(prev =>
@@ -49,10 +65,32 @@ export default function ProfileSetupScreen() {
     );
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < STEPS.length - 1) {
       setStep(s => s + 1);
-    } else {
+      return;
+    }
+    // Final step — save to Supabase
+    if (!session?.user?.id) {
+      router.replace('/(tabs)');
+      return;
+    }
+    setSaving(true);
+    try {
+      const updates: Record<string, unknown> = {
+        pregnancy_status: pregnancyStatus,
+        conditions: parseLines(conditionsText),
+        medications: parseLines(medicationsText),
+        allergies: parseLines(allergiesText),
+        goals,
+        gender,
+      };
+      if (age) updates.date_of_birth = null; // age is stored separately if needed
+      await supabase.from('profiles').update(updates).eq('id', session.user.id);
+    } catch {
+      Alert.alert('저장 실패', '프로필 저장 중 오류가 발생했습니다. 나중에 설정에서 다시 시도하세요.');
+    } finally {
+      setSaving(false);
       router.replace('/(tabs)');
     }
   };
@@ -190,6 +228,54 @@ export default function ProfileSetupScreen() {
             </View>
           </View>
         )}
+        {step === 3 && (
+          <View>
+            <Text style={styles.sectionTitle}>{t.profileSetup.healthTitle}</Text>
+            <Text style={styles.sectionSubtitle}>{t.profileSetup.healthSubtitle}</Text>
+
+            <Text style={styles.fieldLabel}>{t.profileSetup.pregnancyStatus}</Text>
+            <View style={styles.pregnancyGrid}>
+              {PREGNANCY_IDS.map(id => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.pregnancyBtn, pregnancyStatus === id && styles.pregnancyBtnActive]}
+                  onPress={() => setPregnancyStatus(id)}
+                >
+                  <Text style={[styles.pregnancyText, pregnancyStatus === id && styles.pregnancyTextActive]}>
+                    {t.profileSetup[`pregnancy_${id}` as keyof typeof t.profileSetup] as string}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Input
+              label={t.profileSetup.conditions}
+              placeholder={t.profileSetup.conditionsPlaceholder}
+              value={conditionsText}
+              onChangeText={setConditionsText}
+              multiline
+            />
+            <Input
+              label={t.profileSetup.medications}
+              placeholder={t.profileSetup.medicationsPlaceholder}
+              value={medicationsText}
+              onChangeText={setMedicationsText}
+              multiline
+            />
+            <Input
+              label={t.profileSetup.allergies}
+              placeholder={t.profileSetup.allergiesPlaceholder}
+              value={allergiesText}
+              onChangeText={setAllergiesText}
+              multiline
+            />
+
+            <View style={styles.healthNote}>
+              <Ionicons name="information-circle-outline" size={16} color={Colors.textSecondary} />
+              <Text style={styles.healthNoteText}>{t.profileSetup.healthNote}</Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* Footer */}
@@ -197,6 +283,7 @@ export default function ProfileSetupScreen() {
         <Button
           title={step === STEPS.length - 1 ? t.profileSetup.completeSetup : t.profileSetup.continue}
           onPress={handleNext}
+          disabled={saving}
           icon={<Ionicons name={step === STEPS.length - 1 ? 'checkmark' : 'arrow-forward'} size={18} color="#fff" />}
           iconPosition="right"
         />
@@ -324,4 +411,28 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
+  pregnancyGrid: { gap: Spacing.sm, marginBottom: Spacing.lg },
+  pregnancyBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  pregnancyBtnActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
+  pregnancyText: { ...Typography.bodyMedium, color: Colors.textSecondary },
+  pregnancyTextActive: { color: Colors.primary },
+  healthNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  healthNoteText: { ...Typography.caption, color: Colors.textSecondary, flex: 1 },
 });

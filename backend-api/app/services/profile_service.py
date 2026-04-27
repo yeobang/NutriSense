@@ -36,6 +36,7 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
             supabase.table("profiles")
             .select(
                 "id, life_stage, goals, timezone, preferred_language, "
+                "pregnancy_status, conditions, medications, allergies, "
                 "created_at, updated_at"
             )
             .eq("id", user_id)
@@ -56,6 +57,10 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
         goals=row.get("goals") or [],
         timezone=row.get("timezone") or "UTC",
         preferred_language=row.get("preferred_language") or "en",
+        pregnancy_status=row.get("pregnancy_status") or "not_applicable",
+        conditions=row.get("conditions") or [],
+        medications=row.get("medications") or [],
+        allergies=row.get("allergies") or [],
         created_at=str(row["created_at"]),
         updated_at=str(row["updated_at"]) if row.get("updated_at") else None,
     )
@@ -86,6 +91,14 @@ async def update_profile(
         updates["timezone"] = request.timezone
     if request.preferred_language is not None:
         updates["preferred_language"] = request.preferred_language
+    if request.pregnancy_status is not None:
+        updates["pregnancy_status"] = request.pregnancy_status
+    if request.conditions is not None:
+        updates["conditions"] = request.conditions
+    if request.medications is not None:
+        updates["medications"] = request.medications
+    if request.allergies is not None:
+        updates["allergies"] = request.allergies
 
     if not updates:
         # Nothing to update — return current state without a DB write.
@@ -98,6 +111,7 @@ async def update_profile(
             .eq("id", user_id)
             .select(
                 "id, life_stage, goals, timezone, preferred_language, "
+                "pregnancy_status, conditions, medications, allergies, "
                 "created_at, updated_at"
             )
             .single()
@@ -117,6 +131,10 @@ async def update_profile(
         goals=row.get("goals") or [],
         timezone=row.get("timezone") or "UTC",
         preferred_language=row.get("preferred_language") or "en",
+        pregnancy_status=row.get("pregnancy_status") or "not_applicable",
+        conditions=row.get("conditions") or [],
+        medications=row.get("medications") or [],
+        allergies=row.get("allergies") or [],
         created_at=str(row["created_at"]),
         updated_at=str(row["updated_at"]) if row.get("updated_at") else None,
     )

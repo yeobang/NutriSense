@@ -16,6 +16,9 @@ LifeStage = Literal["child", "teen", "adult", "pregnant", "postpartum", "senior"
 PreferredLanguage = Literal["en", "ko"]
 
 
+PregnancyStatus = Literal["not_applicable", "pregnant", "breastfeeding", "prefer_not_to_say"]
+
+
 class ProfileResponse(BaseModel):
     """
     GET /v1/profile — current profile state.
@@ -44,6 +47,10 @@ class ProfileResponse(BaseModel):
     preferred_language: PreferredLanguage = Field(
         description="UI language preference. Included in consultation report exports."
     )
+    pregnancy_status: PregnancyStatus = "not_applicable"
+    conditions: list[str] = Field(default_factory=list)
+    medications: list[str] = Field(default_factory=list)
+    allergies: list[str] = Field(default_factory=list)
     created_at: str
     updated_at: str | None = None
 
@@ -56,19 +63,11 @@ class ProfileUpdateRequest(BaseModel):
     Omitting a field leaves it unchanged.
     """
 
-    life_stage: LifeStage | None = Field(
-        None,
-        description="Update life-stage context. Affects report framing on next analysis.",
-    )
-    goals: list[str] | None = Field(
-        None,
-        description="Replace the full goals array. Pass [] to clear.",
-    )
-    timezone: str | None = Field(
-        None,
-        description="IANA timezone string. Pass 'UTC' to reset.",
-    )
-    preferred_language: PreferredLanguage | None = Field(
-        None,
-        description="UI language preference: en | ko.",
-    )
+    life_stage: LifeStage | None = Field(None)
+    goals: list[str] | None = Field(None, description="Replace the full goals array. Pass [] to clear.")
+    timezone: str | None = Field(None)
+    preferred_language: PreferredLanguage | None = Field(None)
+    pregnancy_status: PregnancyStatus | None = Field(None)
+    conditions: list[str] | None = Field(None, description="Replace the full conditions array. Pass [] to clear.")
+    medications: list[str] | None = Field(None, description="Replace the full medications array. Pass [] to clear.")
+    allergies: list[str] | None = Field(None, description="Replace the full allergies array. Pass [] to clear.")
