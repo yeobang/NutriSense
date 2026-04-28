@@ -99,8 +99,11 @@ class InteractionWarning(BaseModel):
     warning_key: str = Field(
         description="Locale key for the interaction warning. Mobile maps to localized copy."
     )
-    severity: Literal["high", "caution"] = Field(
-        description="'high' = potential harm; 'caution' = worth discussing with a clinician."
+    severity: Literal["high", "caution", "info"] = Field(
+        description=(
+            "'high' = potential harm; 'caution' = worth discussing with a clinician; "
+            "'info' = informational competition (e.g. magnesium-calcium absorption competition)."
+        )
     )
     nutrient_a: str = Field(description="First nutrient involved in the interaction.")
     nutrient_b: str | None = Field(

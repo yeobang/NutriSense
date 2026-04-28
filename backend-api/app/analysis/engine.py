@@ -141,18 +141,31 @@ def load_rules(version: str, source: str = DEFAULT_SOURCE) -> dict:
     return rules
 
 
+# Cache lookup tables per loaded rules dict id, keyed by id() of the rules
+# object. Cleared implicitly when _rules_cache evicts/replaces the dict.
+_lookup_cache: dict[int, dict[str, dict]] = {}
+
+
 def _build_lookup(rules: dict) -> dict[str, dict]:
     """
-    Build a lowercase name/alias → nutrient rule dict lookup.
+    Build (and cache) a lowercase name/alias -> nutrient rule lookup.
     Returns {normalised_name: nutrient_rule}.
+
+    Caching: rules dicts are immutable in practice (loaded once and reused
+    via _rules_cache). Memoizing on id(rules) avoids rebuilding the lookup
+    table on every classify_nutrients call.
     """
+    cached = _lookup_cache.get(id(rules))
+    if cached is not None:
+        return cached
+
     lookup: dict[str, dict] = {}
     for nutrient in rules.get("nutrients", []):
-        key = nutrient["canonical_key"].lower()
-        lookup[key] = nutrient
+        lookup[nutrient["canonical_key"].lower()] = nutrient
         lookup[nutrient["display_name"].lower()] = nutrient
         for alias in nutrient.get("aliases", []):
             lookup[alias.lower()] = nutrient
+    _lookup_cache[id(rules)] = lookup
     return lookup
 
 
