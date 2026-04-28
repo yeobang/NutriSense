@@ -24,8 +24,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
-      if (saved === 'en' || saved === 'ko') {
-        setLanguageState(saved);
+      if (saved === 'en' || saved === 'ko' || saved === 'ja' || saved === 'zh') {
+        setLanguageState(saved as Language);
       }
     });
   }, []);

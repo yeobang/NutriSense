@@ -63,24 +63,31 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.settings.language}</Text>
           <Card style={styles.langCard} padding={0}>
-            <TouchableOpacity
-              style={[styles.langRow, language === 'ko' && styles.langRowActive, styles.rowBorder]}
-              onPress={() => setLanguage('ko')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.langFlag}>🇰🇷</Text>
-              <Text style={[styles.langLabel, language === 'ko' && styles.langLabelActive]}>한국어</Text>
-              {language === 'ko' && <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.langRow, language === 'en' && styles.langRowActive]}
-              onPress={() => setLanguage('en')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.langFlag}>🇺🇸</Text>
-              <Text style={[styles.langLabel, language === 'en' && styles.langLabelActive]}>English</Text>
-              {language === 'en' && <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />}
-            </TouchableOpacity>
+            {([
+              { id: 'ko', flag: '🇰🇷', label: '한국어' },
+              { id: 'en', flag: '🇺🇸', label: 'English' },
+              { id: 'ja', flag: '🇯🇵', label: '日本語' },
+              { id: 'zh', flag: '🇨🇳', label: '中文 (简体)' },
+            ] as const).map((lang, idx, arr) => (
+              <TouchableOpacity
+                key={lang.id}
+                style={[
+                  styles.langRow,
+                  language === lang.id && styles.langRowActive,
+                  idx < arr.length - 1 && styles.rowBorder,
+                ]}
+                onPress={() => setLanguage(lang.id)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.langFlag}>{lang.flag}</Text>
+                <Text style={[styles.langLabel, language === lang.id && styles.langLabelActive]}>
+                  {lang.label}
+                </Text>
+                {language === lang.id && (
+                  <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
+                )}
+              </TouchableOpacity>
+            ))}
           </Card>
         </View>
 
