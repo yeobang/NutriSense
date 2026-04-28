@@ -2,10 +2,14 @@
 AI assistant service — POST /v1/ai/explain.
 
 Assembles context from Supabase, builds a safety-grounded prompt,
-calls the Claude API, parses the response, and persists to ai_explanations.
+calls the Gemini API, parses the JSON response, and persists to
+ai_explanations.
 
-Prompt caching: user_profile + current_stack are cached via Anthropic's
-cache_control breakpoints — these are large, session-stable payloads.
+Provider: Google Gemini 2.5 Flash. Same SDK + key as the OCR extractor
+(`gemini_extractor.py`), so there is no extra dependency or secret to
+manage. Free tier: 1,500 requests/day for Flash. We rely on Gemini's
+`response_mime_type='application/json'` mode for stable JSON output and
+strip markdown fences as a defensive fallback.
 
 Safety rules enforced in the prompt (see ai-assistant.md):
   - Never diagnose, prescribe, or guarantee outcomes.
@@ -20,10 +24,7 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
 
-import anthropic
-from fastapi import HTTPException, status
 from supabase import Client
 
 from app.config import settings
@@ -33,7 +34,7 @@ from app.schemas.ai import AIExplainRequest, AIExplainResponse, AIResponseBody
 logger = logging.getLogger(__name__)
 
 DISCLAIMER = "이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요."
-MODEL = "claude-sonnet-4-6"
+MODEL = "gemini-2.5-flash"
 
 SYSTEM_PROMPT = """\
 당신은 NutriSense의 AI 영양제 어시스턴트입니다.
@@ -133,13 +134,23 @@ def _hash_context(context_text: str) -> str:
     return hashlib.sha256(context_text.encode()).hexdigest()
 
 
+def _strip_markdown_fences(text: str) -> str:
+    """Defensive: Gemini occasionally wraps JSON in ```json ... ``` even with
+    response_mime_type set. Keep only the JSON body."""
+    text = text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        text = "\n".join(l for l in lines if not l.startswith("```")).strip()
+    return text
+
+
 async def explain_analysis(
     request: AIExplainRequest,
     user_id: str,
     supabase: Client,
 ) -> AIExplainResponse:
-    if not settings.anthropic_api_key:
-        logger.error("ANTHROPIC_API_KEY is not set")
+    if not settings.gemini_api_key:
+        logger.error("GEMINI_API_KEY is not set")
         raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
 
     # ---- 1. Fetch and validate the analysis run ----
@@ -226,7 +237,7 @@ async def explain_analysis(
     except Exception:
         pass  # non-critical — AI can still run with analysis result only
 
-    # ---- 6. Build context and call Claude ----
+    # ---- 6. Build context and call Gemini ----
     recent_state_dict = request.recent_state.model_dump() if request.recent_state else None
     context_text = _build_context_text(
         profile=profile,
@@ -238,40 +249,32 @@ async def explain_analysis(
     )
     context_hash = _hash_context(context_text)
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError:
+        logger.error("google-genai SDK not installed")
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI SDK not installed")
+
+    client = genai.Client(api_key=settings.gemini_api_key)
+    full_prompt = f"{SYSTEM_PROMPT}\n\n{context_text}"
 
     try:
-        message = client.messages.create(
+        response = client.models.generate_content(
             model=MODEL,
-            max_tokens=1024,
-            system=[
-                {
-                    "type": "text",
-                    "text": SYSTEM_PROMPT,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ],
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": context_text,
-                            "cache_control": {"type": "ephemeral"},
-                        }
-                    ],
-                }
-            ],
+            contents=[types.Part.from_text(text=full_prompt)],
+            config=types.GenerateContentConfig(
+                temperature=0.3,
+                max_output_tokens=1024,
+                response_mime_type="application/json",
+            ),
         )
-    except anthropic.APIError as exc:
-        logger.error("Anthropic API error for run %s: %s", request.analysis_run_id, exc)
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
     except Exception as exc:
-        logger.error("Unexpected error calling Anthropic for run %s: %s", request.analysis_run_id, exc)
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI service unavailable")
+        logger.error("Gemini API error for run %s: %s", request.analysis_run_id, exc)
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
 
-    raw_text = message.content[0].text if message.content else ""
+    raw_text = response.text or ""
+    raw_text = _strip_markdown_fences(raw_text)
 
     # ---- 7. Parse response ----
     try:
@@ -284,7 +287,12 @@ async def explain_analysis(
             model_version=MODEL,
         )
     except (json.JSONDecodeError, KeyError) as exc:
-        logger.error("Failed to parse AI response for run %s: %s | raw=%s", request.analysis_run_id, exc, raw_text[:200])
+        logger.error(
+            "Failed to parse AI response for run %s: %s | raw=%s",
+            request.analysis_run_id,
+            exc,
+            raw_text[:200],
+        )
         raise internal_error("AI response parsing failed")
 
     # ---- 8. Persist to ai_explanations ----

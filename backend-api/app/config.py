@@ -33,15 +33,11 @@ class Settings(BaseSettings):
     analysis_rules_version: str = "1.0.0"
 
     # ---------------------------------------------------------------------------
-    # Anthropic — Claude API for POST /v1/ai/explain (Stage 5).
-    # Get key: https://console.anthropic.com/settings/keys
-    # ---------------------------------------------------------------------------
-    anthropic_api_key: str = ""
-
-    # ---------------------------------------------------------------------------
-    # Gemini — primary VLM for OCR extraction (Stage 1+2 combined).
+    # Gemini — primary VLM for OCR extraction (Stage 1+2 combined) AND the
+    # AI assistant (Stage 5, /v1/ai/explain). Same key is reused for both.
     # Free tier: 1,500 req/day. Get key: https://aistudio.google.com/apikey
-    # If not set, falls back to Google Cloud Vision + regex pipeline.
+    # If not set, OCR falls back to Google Cloud Vision + regex pipeline; the
+    # AI assistant route returns 502 AI_PROVIDER_ERROR.
     # ---------------------------------------------------------------------------
     gemini_api_key: str = ""
 
