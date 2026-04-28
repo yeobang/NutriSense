@@ -19,12 +19,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useScanContext } from '@/contexts/ScanContext';
 import {
   createSupplementLog,
+  previewAiExplain,
   previewAnalysis,
+  type AIResponseBody,
   type AnalysisClassificationItem,
   type AnalysisPreviewResponse,
 } from '@/lib/backend-api';
 import { createUuid } from '@/lib/ids';
-import { Colors, Spacing, Typography } from '@/constants/theme';
+import { BorderRadius, Colors, Spacing, Typography } from '@/constants/theme';
 
 type UiState = 'loading' | 'ready' | 'saving' | 'error';
 
@@ -39,6 +41,9 @@ export default function ResultSummaryScreen() {
   const [uiState, setUiState] = useState<UiState>('loading');
   const [preview, setPreview] = useState<AnalysisPreviewResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [aiResponse, setAiResponse] = useState<AIResponseBody | null>(null);
+  const [aiState, setAiState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pendingCandidate || !session) {
@@ -98,6 +103,30 @@ export default function ResultSummaryScreen() {
   const handleDiscard = () => {
     setPendingCandidate(null);
     router.replace('/(tabs)');
+  };
+
+  const handleFetchAi = async () => {
+    if (!pendingCandidate || !session) return;
+    setAiState('loading');
+    setAiError(null);
+    try {
+      const result = await previewAiExplain(
+        {
+          product_name: pendingCandidate.productName,
+          candidate_ingredients: pendingCandidate.ingredients.map((ing) => ({
+            name: ing.name.trim(),
+            quantity: parseQuantity(ing.quantityText),
+            unit: ing.unit ?? null,
+          })),
+        },
+        session
+      );
+      setAiResponse(result.response);
+      setAiState('idle');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI 설명을 불러오지 못했습니다.');
+      setAiState('error');
+    }
   };
 
   const candidateClassifications = preview
@@ -246,6 +275,19 @@ export default function ResultSummaryScreen() {
               <NextStepsCard
                 overallStatus={preview?.overall_status}
                 candidateClassifications={candidateClassifications}
+              />
+
+              {/* ── Section 6: AI 어시스턴트 ── */}
+              <SectionHeader
+                section="06"
+                title="AI 어시스턴트 설명"
+                subtitle="규칙 기반 분석을 보완하는 부드러운 자연어 안내입니다."
+              />
+              <AiAssistantCard
+                state={aiState}
+                response={aiResponse}
+                errorMessage={aiError}
+                onFetch={handleFetchAi}
               />
             </View>
           </ScrollView>
@@ -459,6 +501,102 @@ function NextStepsCard({
         </Text>
       </Card>
     </>
+  );
+}
+
+function AiAssistantCard({
+  state,
+  response,
+  errorMessage,
+  onFetch,
+}: {
+  state: 'idle' | 'loading' | 'error';
+  response: AIResponseBody | null;
+  errorMessage: string | null;
+  onFetch: () => void;
+}) {
+  if (response) {
+    return (
+      <>
+        <Card style={styles.sectionCard} variant="soft">
+          <View style={styles.aiHeaderRow}>
+            <Ionicons name="sparkles-outline" size={18} color={Colors.primary} />
+            <Text style={styles.aiSectionTitle}>요약</Text>
+          </View>
+          <Text style={styles.aiBodyText}>{response.summary}</Text>
+
+          {response.caution_notes.length > 0 ? (
+            <>
+              <View style={[styles.aiHeaderRow, styles.aiSectionGap]}>
+                <Ionicons name="warning-outline" size={18} color={Colors.warning} />
+                <Text style={styles.aiSectionTitle}>주의사항</Text>
+              </View>
+              {response.caution_notes.map((note, i) => (
+                <View key={i} style={styles.aiBulletRow}>
+                  <Text style={styles.aiBulletDot}>•</Text>
+                  <Text style={styles.aiBulletText}>{note}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+
+          {response.suggested_actions.length > 0 ? (
+            <>
+              <View style={[styles.aiHeaderRow, styles.aiSectionGap]}>
+                <Ionicons name="bulb-outline" size={18} color={Colors.success} />
+                <Text style={styles.aiSectionTitle}>권장 행동</Text>
+              </View>
+              {response.suggested_actions.map((step, i) => (
+                <View key={i} style={styles.aiBulletRow}>
+                  <Text style={styles.aiBulletDot}>•</Text>
+                  <Text style={styles.aiBulletText}>{step}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+
+          <Text style={styles.aiModelNote}>모델: {response.model_version}</Text>
+        </Card>
+        <Card style={styles.disclaimerCard} variant="soft">
+          <Text style={styles.disclaimerText}>{response.disclaimer}</Text>
+        </Card>
+      </>
+    );
+  }
+
+  if (state === 'loading') {
+    return (
+      <Card style={styles.sectionCard} variant="soft">
+        <View style={styles.aiLoadingRow}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.aiLoadingText}>AI 어시스턴트가 분석 결과를 정리 중입니다…</Text>
+        </View>
+      </Card>
+    );
+  }
+
+  if (state === 'error') {
+    return (
+      <Card style={styles.sectionCard} variant="soft">
+        <Text style={styles.aiErrorText}>{errorMessage}</Text>
+        <TouchableOpacity onPress={onFetch} style={styles.aiRetryBtn}>
+          <Ionicons name="refresh-outline" size={16} color={Colors.primary} />
+          <Text style={styles.aiRetryText}>다시 시도</Text>
+        </TouchableOpacity>
+      </Card>
+    );
+  }
+
+  return (
+    <Card style={styles.sectionCard} variant="soft">
+      <Text style={styles.aiPromptText}>
+        AI에게 이 결과에 대한 부드러운 설명을 요청하세요. 분석 엔진의 판단을 보완하는 안내를 받아볼 수 있습니다.
+      </Text>
+      <TouchableOpacity onPress={onFetch} style={styles.aiCtaBtn}>
+        <Ionicons name="sparkles-outline" size={18} color={Colors.textInverse} />
+        <Text style={styles.aiCtaText}>AI 설명 보기</Text>
+      </TouchableOpacity>
+    </Card>
   );
 }
 
@@ -758,6 +896,68 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 20,
   },
+  aiHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  aiSectionGap: { marginTop: Spacing.md },
+  aiSectionTitle: {
+    ...Typography.headingSmall,
+    color: Colors.textPrimary,
+  },
+  aiBodyText: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+    lineHeight: 22,
+    marginTop: Spacing.xs,
+  },
+  aiBulletRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  aiBulletDot: {
+    ...Typography.body,
+    color: Colors.primary,
+  },
+  aiBulletText: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+    flex: 1,
+    lineHeight: 22,
+  },
+  aiModelNote: {
+    ...Typography.caption,
+    color: Colors.textTertiary,
+    marginTop: Spacing.md,
+  },
+  aiLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  aiLoadingText: { ...Typography.body, color: Colors.textSecondary },
+  aiErrorText: { ...Typography.body, color: Colors.error },
+  aiRetryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: Spacing.sm,
+  },
+  aiRetryText: { ...Typography.labelMedium, color: Colors.primary },
+  aiPromptText: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    lineHeight: 22,
+    marginBottom: Spacing.sm,
+  },
+  aiCtaBtn: {
+    backgroundColor: Colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.md,
+  },
+  aiCtaText: { ...Typography.labelLarge, color: Colors.textInverse },
   // Sticky action bar
   stickyBar: {
     backgroundColor: Colors.surface,

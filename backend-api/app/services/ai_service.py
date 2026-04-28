@@ -29,7 +29,13 @@ from supabase import Client
 
 from app.config import settings
 from app.core.errors import bad_gateway, forbidden, internal_error, not_found, unprocessable
-from app.schemas.ai import AIExplainRequest, AIExplainResponse, AIResponseBody
+from app.schemas.ai import (
+    AIExplainPreviewRequest,
+    AIExplainPreviewResponse,
+    AIExplainRequest,
+    AIExplainResponse,
+    AIResponseBody,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -330,3 +336,139 @@ async def explain_analysis(
         analysis_run_id=request.analysis_run_id,
         response=response_body,
     )
+
+
+# ---------------------------------------------------------------------------
+# Preview variant — pre-save flow on the mobile result-summary screen.
+# Does NOT require an analysis_run_id and does NOT persist to ai_explanations.
+# Internally reuses the analysis preview engine + the same Gemini call path.
+# ---------------------------------------------------------------------------
+
+
+async def explain_analysis_preview(
+    request: AIExplainPreviewRequest,
+    user_id: str,
+    supabase: Client,
+) -> AIExplainPreviewResponse:
+    if not settings.gemini_api_key:
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
+
+    # Local import keeps engine + service decoupled from the analysis_service
+    # call site (no circular dependency at module load).
+    from app.analysis.engine import classify_nutrients
+    from app.services.analysis_service import (
+        _fetch_profile_context,
+        _fetch_supplement_logs,
+        _gate_logs_by_product_type,
+    )
+
+    profile_context = _fetch_profile_context(supabase, user_id) or {}
+
+    # Profile fetch (richer fields than the analysis context — for the prompt).
+    try:
+        profile_resp = (
+            supabase.table("profiles")
+            .select("life_stage, gender, pregnancy_status, conditions, medications, allergies")
+            .eq("id", user_id)
+            .single()
+            .execute()
+        )
+        profile = profile_resp.data or {}
+    except Exception:
+        profile = {}
+
+    # Existing supplement stack
+    logs = _fetch_supplement_logs(supabase, user_id)
+    supplement_entries, _ = _gate_logs_by_product_type(logs)
+
+    # Build engine input: existing entries + candidate
+    candidate_entries: list[dict] = []
+    candidate_ids: list[str] = []
+    for i, ci in enumerate(request.candidate_ingredients):
+        eid = f"candidate_{i}"
+        candidate_ids.append(eid)
+        candidate_entries.append({
+            "nutrient_entry_id": eid,
+            "name": ci.name,
+            "quantity": ci.quantity,
+            "unit": ci.unit or "mg",
+            "catalog_id": None,
+        })
+
+    all_entries = supplement_entries + candidate_entries
+
+    classifications, summary_counts, _, overall_status, interaction_warnings, _ = classify_nutrients(
+        all_entries,
+        settings.analysis_rules_version,
+        profile_context,
+    )
+
+    # Slice classifications to just the candidate so the AI focuses on the new product
+    candidate_class = [
+        c.model_dump() for c in classifications if c.nutrient_entry_id in candidate_ids
+    ]
+    analysis_result_for_prompt = {
+        "overall_status": overall_status,
+        "classifications": candidate_class,
+        "interaction_warnings": [w.model_dump() for w in interaction_warnings],
+    }
+
+    extracted_for_prompt = [
+        {"name": ci.name, "quantity": ci.quantity, "unit": ci.unit}
+        for ci in request.candidate_ingredients
+    ]
+
+    # The current_stack passed to the prompt should mirror what the user sees;
+    # use logs (with their nutrient_entries already joined) directly.
+    recent_state_dict = request.recent_state.model_dump() if request.recent_state else None
+    context_text = _build_context_text(
+        profile=profile,
+        current_stack=logs,
+        extracted_ingredients=extracted_for_prompt,
+        comparison_results=analysis_result_for_prompt,
+        recent_state=recent_state_dict,
+        user_question=request.user_question,
+    )
+    if request.product_name:
+        context_text = f"=== 스캔한 제품 ===\n제품명: {request.product_name}\n\n" + context_text
+
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError:
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI SDK not installed")
+
+    client = genai.Client(api_key=settings.gemini_api_key)
+    full_prompt = f"{SYSTEM_PROMPT}\n\n{context_text}"
+
+    try:
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=[types.Part.from_text(text=full_prompt)],
+            config=types.GenerateContentConfig(
+                temperature=0.3,
+                max_output_tokens=1024,
+                response_mime_type="application/json",
+            ),
+        )
+    except Exception as exc:
+        logger.error("Gemini preview error for user %s: %s", user_id, exc)
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
+
+    raw_text = _strip_markdown_fences(response.text or "")
+    try:
+        parsed = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        logger.error("Preview AI response parse failed: %s | raw=%s", exc, raw_text[:200])
+        raise internal_error("AI response parsing failed")
+
+    response_body = AIResponseBody(
+        summary=parsed.get("summary", ""),
+        caution_notes=parsed.get("caution_notes", []) or [],
+        suggested_actions=parsed.get("suggested_actions", []) or [],
+        disclaimer=DISCLAIMER,
+        model_version=MODEL,
+    )
+
+    logger.info("AI preview explanation generated for user=%s candidates=%d", user_id, len(candidate_entries))
+    return AIExplainPreviewResponse(response=response_body)

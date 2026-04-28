@@ -229,3 +229,44 @@ export function previewAnalysis(
     body: JSON.stringify(body),
   });
 }
+
+export interface RecentStateInput {
+  fatigue?: boolean;
+  poor_sleep?: boolean;
+  stress?: boolean;
+  stomach_discomfort?: boolean;
+  custom_note?: string | null;
+}
+
+export interface AIExplainPreviewRequest {
+  product_name?: string | null;
+  candidate_ingredients: Array<{
+    name: string;
+    quantity: number | null;
+    unit: 'mg' | 'mcg' | 'IU' | 'g' | null;
+  }>;
+  recent_state?: RecentStateInput | null;
+  user_question?: string | null;
+}
+
+export interface AIResponseBody {
+  summary: string;
+  caution_notes: string[];
+  suggested_actions: string[];
+  disclaimer: string;
+  model_version: string;
+}
+
+export interface AIExplainPreviewResponse {
+  response: AIResponseBody;
+}
+
+export function previewAiExplain(
+  body: AIExplainPreviewRequest,
+  session: Session | null
+) {
+  return backendFetch<AIExplainPreviewResponse>('/v1/ai/explain-preview', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

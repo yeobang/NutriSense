@@ -12,8 +12,13 @@ from fastapi import APIRouter, status
 from app.core.auth import CurrentUserId
 from app.core.errors import internal_error
 from app.core.supabase import get_supabase
-from app.schemas.ai import AIExplainRequest, AIExplainResponse
-from app.services.ai_service import explain_analysis
+from app.schemas.ai import (
+    AIExplainPreviewRequest,
+    AIExplainPreviewResponse,
+    AIExplainRequest,
+    AIExplainResponse,
+)
+from app.services.ai_service import explain_analysis, explain_analysis_preview
 
 logger = logging.getLogger(__name__)
 
@@ -55,3 +60,36 @@ async def ai_explain(
         )
     except Exception:
         raise
+
+
+@router.post(
+    "/explain-preview",
+    response_model=AIExplainPreviewResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Pre-save AI explanation for a candidate product (no analysis_run_id required)",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+        502: {"description": "AI provider error"},
+        500: {"description": "Unexpected server error"},
+    },
+)
+async def ai_explain_preview(
+    body: AIExplainPreviewRequest,
+    user_id: CurrentUserId,
+) -> AIExplainPreviewResponse:
+    """
+    Used by the mobile result-summary screen before the user has saved the
+    candidate to their stack. Backend internally re-runs the analysis preview
+    (so the AI sees a consistent classification) and asks Gemini for a
+    safety-oriented explanation. Nothing is persisted.
+    """
+    logger.info(
+        "POST /v1/ai/explain-preview user=%s candidates=%d",
+        user_id,
+        len(body.candidate_ingredients),
+    )
+    return await explain_analysis_preview(
+        request=body,
+        user_id=user_id,
+        supabase=get_supabase(),
+    )

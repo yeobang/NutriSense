@@ -34,3 +34,26 @@ class AIResponseBody(BaseModel):
     suggested_actions: list[str]
     disclaimer: str
     model_version: str
+
+
+# ---------------------------------------------------------------------------
+# Pre-save / preview variant — used from result-summary screen before the
+# user has committed the candidate to their stack. No analysis_run_id yet.
+# ---------------------------------------------------------------------------
+
+
+class CandidateIngredientInput(BaseModel):
+    name: str
+    quantity: float | None = None
+    unit: str | None = None
+
+
+class AIExplainPreviewRequest(BaseModel):
+    product_name: str | None = Field(None, max_length=120)
+    candidate_ingredients: list[CandidateIngredientInput]
+    recent_state: RecentStateInput | None = None
+    user_question: str | None = Field(None, max_length=500)
+
+
+class AIExplainPreviewResponse(BaseModel):
+    response: AIResponseBody
