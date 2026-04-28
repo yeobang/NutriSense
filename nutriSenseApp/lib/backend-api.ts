@@ -116,6 +116,35 @@ export interface AnalysisRunDetail {
   error_message: string | null;
 }
 
+export interface CostInsight {
+  insight_key: string;
+  insight_params?: Record<string, string | number> | null;
+  affected_nutrients: string[];
+}
+
+export interface AnalysisPreviewResponse {
+  overall_status: 'on_track' | 'attention_needed' | 'incomplete';
+  summary_counts: AnalysisSummaryCounts;
+  summary_display: AnalysisSummaryDisplay;
+  classifications: AnalysisClassificationItem[];
+  candidate_nutrient_ids: string[];
+  interaction_warnings: Array<{
+    warning_key: string;
+    severity: 'high' | 'caution' | 'info';
+    nutrient_a: string;
+    nutrient_b: string | null;
+  }>;
+  cost_insights: CostInsight[];
+}
+
+export interface PreviewAnalysisRequest {
+  candidate_ingredients: Array<{
+    name: string;
+    quantity: number | null;
+    unit: 'mg' | 'mcg' | 'IU' | 'g' | null;
+  }>;
+}
+
 function requireBackendApiUrl(): string {
   if (!backendApiUrl) {
     throw new Error(
@@ -186,6 +215,16 @@ export function createSupplementLog(
   session: Session | null
 ) {
   return backendFetch<SupplementLogResponse>('/v1/supplements/log', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function previewAnalysis(
+  body: PreviewAnalysisRequest,
+  session: Session | null
+) {
+  return backendFetch<AnalysisPreviewResponse>('/v1/analysis/preview', session, {
     method: 'POST',
     body: JSON.stringify(body),
   });

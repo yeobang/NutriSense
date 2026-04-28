@@ -6,36 +6,44 @@ import {
   ScrollView,
   TouchableOpacity,
   Animated,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
+import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { Card } from '@/components/shared/Card';
 import { Input } from '@/components/shared/Input';
 import { Button } from '@/components/shared/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useScanContext, type CandidateIngredient } from '@/contexts/ScanContext';
+import { supabase } from '@/lib/supabase';
+import { uploadSupplementLabelImage } from '@/lib/storage';
+import { normalizeOcrSession, type OCRNormalizedIngredient } from '@/lib/backend-api';
+import { createUuid } from '@/lib/ids';
 
-const EXTRACTED_NUTRIENTS = [
-  { name: 'Vitamin D3', amount: '2000', unit: 'IU', dailyValue: 125 },
-  { name: 'Calcium', amount: '220', unit: 'mg', dailyValue: 17 },
-  { name: 'Phosphorus', amount: '170', unit: 'mg', dailyValue: 14 },
-];
+type UiState = 'processing' | 'ready' | 'error';
 
 export default function OCRReviewScreen() {
   const { t } = useLanguage();
-  const [isProcessing, setIsProcessing] = useState(true);
-  const [supplementName, setSupplementName] = useState('Vitamin D3 + Calcium');
-  const [brand, setBrand] = useState('Nature Made');
-  const [servingSize, setServingSize] = useState('2 softgels');
-  const [nutrients, setNutrients] = useState(EXTRACTED_NUTRIENTS);
+  const { user, session } = useAuth();
+  const { frontScan, setPendingCandidate } = useScanContext();
+
+  const [uiState, setUiState] = useState<UiState>('processing');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [supplementName, setSupplementName] = useState(frontScan?.productName ?? '');
+  const [notes, setNotes] = useState('');
+  const [confidencePct, setConfidencePct] = useState<number | null>(null);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [ingredients, setIngredients] = useState<CandidateIngredient[]>([]);
+  const [ocrSessionId, setOcrSessionId] = useState<string | null>(null);
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const scanLineAnim = useRef(new Animated.Value(0)).current;
   const successAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Pulse animation
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 1.05, duration: 800, useNativeDriver: true }),
@@ -43,22 +51,121 @@ export default function OCRReviewScreen() {
       ])
     ).start();
 
-    // Scan line
     Animated.loop(
       Animated.sequence([
         Animated.timing(scanLineAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
         Animated.timing(scanLineAnim, { toValue: 0, duration: 0, useNativeDriver: true }),
       ])
     ).start();
+  }, [pulseAnim, scanLineAnim]);
 
-    // Simulate processing
-    setTimeout(() => {
-      setIsProcessing(false);
-      Animated.spring(successAnim, { toValue: 1, tension: 60, friction: 8, useNativeDriver: true }).start();
-    }, 2000);
+  useEffect(() => {
+    void runRealOcr();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (isProcessing) {
+  const runRealOcr = async () => {
+    if (!frontScan) {
+      setUiState('error');
+      setErrorMessage('스캔할 이미지를 찾을 수 없습니다. 앞면부터 다시 촬영해주세요.');
+      return;
+    }
+    if (!user || !session) {
+      setUiState('error');
+      setErrorMessage('로그인이 필요합니다.');
+      return;
+    }
+
+    try {
+      const newSessionId = createUuid();
+
+      const { storagePath, signedUrl } = await uploadSupplementLabelImage(
+        user.id,
+        newSessionId,
+        frontScan.imageUri
+      );
+
+      // supabase-js types aren't generated for this project's schema, so cast.
+      const { error: insertError } = await (supabase.from('ocr_sessions') as any).insert({
+        id: newSessionId,
+        user_id: user.id,
+        image_storage_path: storagePath,
+        status: 'pending',
+      });
+      if (insertError) {
+        throw new Error(`ocr_sessions insert 실패: ${insertError.message}`);
+      }
+
+      const result = await normalizeOcrSession(
+        { image_url: signedUrl, ocr_session_id: newSessionId },
+        session
+      );
+
+      setOcrSessionId(newSessionId);
+      setConfidencePct(Math.round(result.overall_confidence * 100));
+      setNeedsReview(result.needs_review);
+      setIngredients(result.ingredients.map(toCandidate));
+      setUiState('ready');
+      Animated.spring(successAnim, {
+        toValue: 1,
+        tension: 60,
+        friction: 8,
+        useNativeDriver: true,
+      }).start();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '이미지 처리 중 오류가 발생했습니다.';
+      setUiState('error');
+      setErrorMessage(message);
+    }
+  };
+
+  const updateIngredient = (id: string, patch: Partial<CandidateIngredient>) => {
+    setIngredients((prev) => prev.map((ing) => (ing.id === id ? { ...ing, ...patch } : ing)));
+  };
+
+  const removeIngredient = (id: string) => {
+    setIngredients((prev) => prev.filter((ing) => ing.id !== id));
+  };
+
+  const addIngredient = () => {
+    setIngredients((prev) => [
+      ...prev,
+      {
+        id: createUuid(),
+        original_text: '',
+        name: '',
+        quantity: null,
+        quantityText: '',
+        unit: 'mg',
+        catalog_id: null,
+        match_confidence: 0,
+        needs_review: true,
+      },
+    ]);
+  };
+
+  const handleConfirm = () => {
+    if (!ocrSessionId) return;
+    if (!supplementName.trim()) {
+      Alert.alert('제품명을 입력해주세요');
+      return;
+    }
+    const validIngredients = ingredients.filter((ing) => ing.name.trim().length > 0);
+    if (validIngredients.length === 0) {
+      Alert.alert('성분을 한 개 이상 추가해주세요');
+      return;
+    }
+
+    setPendingCandidate({
+      productName: supplementName.trim(),
+      notes: notes.trim(),
+      ocrSessionId,
+      ingredients: validIngredients,
+    });
+    router.push('/result-summary' as never);
+  };
+
+  if (uiState === 'processing') {
     return (
       <View style={styles.container}>
         <View style={styles.handleBar} />
@@ -69,20 +176,26 @@ export default function OCRReviewScreen() {
               style={styles.scanBoxGradient}
             >
               <Ionicons name="medical-outline" size={64} color={Colors.primary} />
-              {/* Simulated scan image placeholder */}
               <View style={styles.scanImagePlaceholder}>
                 <View style={styles.scanCornerTL} />
                 <View style={styles.scanCornerTR} />
                 <View style={styles.scanCornerBL} />
                 <View style={styles.scanCornerBR} />
-                <Animated.View style={[styles.scanLine, {
-                  transform: [{
-                    translateY: scanLineAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-80, 80],
-                    })
-                  }]
-                }]} />
+                <Animated.View
+                  style={[
+                    styles.scanLine,
+                    {
+                      transform: [
+                        {
+                          translateY: scanLineAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [-80, 80],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                />
               </View>
             </LinearGradient>
           </Animated.View>
@@ -98,11 +211,27 @@ export default function OCRReviewScreen() {
     );
   }
 
+  if (uiState === 'error') {
+    return (
+      <View style={styles.container}>
+        <View style={styles.handleBar} />
+        <View style={styles.processingContainer}>
+          <Ionicons name="alert-circle-outline" size={64} color={Colors.error ?? Colors.primary} />
+          <Text style={styles.processingTitle}>스캔 실패</Text>
+          <Text style={styles.processingText}>{errorMessage}</Text>
+          <View style={styles.errorButtons}>
+            <Button title="다시 촬영" onPress={() => router.back()} variant="outline" />
+            <Button title="다시 시도" onPress={() => { setUiState('processing'); setErrorMessage(null); void runRealOcr(); }} />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.handleBar} />
 
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="close" size={22} color={Colors.textSecondary} />
@@ -116,57 +245,111 @@ export default function OCRReviewScreen() {
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* Confidence indicator */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <Card style={styles.confidenceCard} variant="filled">
           <View style={styles.confidenceRow}>
-            <Ionicons name="shield-checkmark-outline" size={20} color={Colors.success} />
+            <Ionicons
+              name={needsReview ? 'warning-outline' : 'shield-checkmark-outline'}
+              size={20}
+              color={needsReview ? Colors.warning ?? Colors.primary : Colors.success}
+            />
             <View style={styles.confidenceText}>
-              <Text style={styles.confidenceTitle}>{t.ocr.confidenceTitle}</Text>
-              <Text style={styles.confidenceDesc}>{t.ocr.confidenceDesc}</Text>
+              <Text style={styles.confidenceTitle}>
+                {needsReview ? '확인이 필요해요' : t.ocr.confidenceTitle}
+              </Text>
+              <Text style={styles.confidenceDesc}>
+                {needsReview
+                  ? '추출된 성분 정보를 확인하고 필요하면 수정해주세요.'
+                  : t.ocr.confidenceDesc}
+              </Text>
             </View>
-            <Text style={styles.confidencePct}>95%</Text>
+            <Text style={styles.confidencePct}>{confidencePct ?? '--'}%</Text>
           </View>
         </Card>
 
-        {/* Basic info */}
         <Text style={styles.sectionTitle}>{t.ocr.supplementDetails}</Text>
-        <Input label={t.ocr.productName} value={supplementName} onChangeText={setSupplementName} leftIcon="medical-outline" />
-        <Input label={t.ocr.brand} value={brand} onChangeText={setBrand} leftIcon="business-outline" />
-        <Input label={t.ocr.servingSize} value={servingSize} onChangeText={setServingSize} leftIcon="flask-outline" />
+        <Input
+          label={t.ocr.productName}
+          value={supplementName}
+          onChangeText={setSupplementName}
+          leftIcon="medical-outline"
+        />
+        <Input
+          label="메모 (선택)"
+          value={notes}
+          onChangeText={setNotes}
+          leftIcon="document-text-outline"
+          placeholder="복용 시점이나 기록할 사항"
+        />
 
-        {/* Extracted nutrients */}
         <View style={styles.nutrientsHeader}>
           <Text style={styles.sectionTitle}>{t.ocr.extractedNutrients}</Text>
-          <TouchableOpacity style={styles.addNutrientBtn}>
+          <TouchableOpacity style={styles.addNutrientBtn} onPress={addIngredient}>
             <Ionicons name="add" size={16} color={Colors.primary} />
             <Text style={styles.addNutrientText}>{t.ocr.addNutrient}</Text>
           </TouchableOpacity>
         </View>
 
         <Card style={styles.nutrientsCard} padding={0}>
-          {nutrients.map((n, idx) => (
-            <View key={idx} style={[styles.nutrientRow, idx < nutrients.length - 1 && styles.rowBorder]}>
-              <View style={styles.nutrientDot} />
-              <View style={styles.nutrientInfo}>
-                <Text style={styles.nutrientName}>{n.name}</Text>
-                <Text style={styles.nutrientAmount}>{n.amount} {n.unit}</Text>
-              </View>
-              <View style={styles.nutrientDV}>
-                <Text style={styles.dvText}>{n.dailyValue}% {t.ocr.dailyValue}</Text>
-              </View>
-              <TouchableOpacity style={styles.editNutrientBtn}>
-                <Ionicons name="pencil-outline" size={14} color={Colors.textTertiary} />
-              </TouchableOpacity>
+          {ingredients.length === 0 ? (
+            <View style={styles.emptyRow}>
+              <Text style={styles.emptyText}>
+                추출된 성분이 없습니다. 직접 추가하거나 다시 촬영해주세요.
+              </Text>
             </View>
-          ))}
+          ) : (
+            ingredients.map((ing, idx) => (
+              <View
+                key={ing.id}
+                style={[
+                  styles.nutrientRow,
+                  idx < ingredients.length - 1 && styles.rowBorder,
+                ]}
+              >
+                <View style={[styles.nutrientDot, ing.needs_review && styles.nutrientDotWarn]} />
+                <View style={styles.nutrientInfo}>
+                  <Input
+                    value={ing.name}
+                    onChangeText={(v) => updateIngredient(ing.id, { name: v })}
+                    placeholder="성분명"
+                    autoCapitalize="none"
+                  />
+                  <View style={styles.qtyRow}>
+                    <Input
+                      value={ing.quantityText}
+                      onChangeText={(v) => updateIngredient(ing.id, { quantityText: v })}
+                      placeholder="수치"
+                      keyboardType="numeric"
+                      autoCapitalize="none"
+                      style={styles.qtyInput}
+                    />
+                    <UnitSelector
+                      value={ing.unit ?? 'mg'}
+                      onChange={(u) => updateIngredient(ing.id, { unit: u })}
+                    />
+                  </View>
+                </View>
+                <TouchableOpacity
+                  style={styles.editNutrientBtn}
+                  onPress={() => removeIngredient(ing.id)}
+                  accessibilityLabel="성분 제거"
+                >
+                  <Ionicons name="trash-outline" size={16} color={Colors.textTertiary} />
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
         </Card>
 
         <View style={styles.buttons}>
           <Button
             title={t.ocr.confirmSave}
-            onPress={() => router.replace('/(tabs)/supplements')}
-            icon={<Ionicons name="checkmark" size={18} color="#fff" />}
+            onPress={handleConfirm}
+            icon={<Ionicons name="arrow-forward-outline" size={18} color="#fff" />}
             iconPosition="right"
           />
           <Button
@@ -177,6 +360,37 @@ export default function OCRReviewScreen() {
           />
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+function toCandidate(ing: OCRNormalizedIngredient): CandidateIngredient {
+  return {
+    ...ing,
+    id: createUuid(),
+    quantityText: ing.quantity != null ? String(ing.quantity) : '',
+  };
+}
+
+function UnitSelector({
+  value,
+  onChange,
+}: {
+  value: 'mg' | 'mcg' | 'IU' | 'g';
+  onChange: (u: 'mg' | 'mcg' | 'IU' | 'g') => void;
+}) {
+  const units: Array<'mg' | 'mcg' | 'IU' | 'g'> = ['mg', 'mcg', 'IU', 'g'];
+  return (
+    <View style={styles.unitSelector}>
+      {units.map((u) => (
+        <TouchableOpacity
+          key={u}
+          onPress={() => onChange(u)}
+          style={[styles.unitChip, value === u && styles.unitChipActive]}
+        >
+          <Text style={[styles.unitChipText, value === u && styles.unitChipTextActive]}>{u}</Text>
+        </TouchableOpacity>
+      ))}
     </View>
   );
 }
@@ -193,7 +407,7 @@ function ProcessingStep({ label, done, active }: { label: string; done?: boolean
         ])
       ).start();
     }
-  }, [active]);
+  }, [active, dotAnim]);
 
   return (
     <View style={styles.processingStep}>
@@ -284,6 +498,7 @@ const styles = StyleSheet.create({
   stepLabel: { ...Typography.bodyMedium, color: Colors.textTertiary },
   stepLabelDone: { color: Colors.success },
   stepLabelActive: { color: Colors.primary, fontWeight: '600' },
+  errorButtons: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -327,7 +542,7 @@ const styles = StyleSheet.create({
   nutrientsCard: { marginBottom: Spacing.lg },
   nutrientRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     padding: Spacing.md,
     gap: Spacing.sm,
   },
@@ -337,17 +552,26 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: Colors.primary,
+    marginTop: 8,
   },
-  nutrientInfo: { flex: 1 },
-  nutrientName: { ...Typography.labelLarge, color: Colors.textPrimary },
-  nutrientAmount: { ...Typography.bodySmall, color: Colors.textSecondary, marginTop: 2 },
-  nutrientDV: {
-    backgroundColor: Colors.primaryMuted,
+  nutrientDotWarn: { backgroundColor: Colors.warning ?? Colors.primary },
+  nutrientInfo: { flex: 1, gap: Spacing.xs },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  qtyInput: { width: 90 },
+  unitSelector: { flexDirection: 'row', gap: 4 },
+  unitChip: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: BorderRadius.full,
+    backgroundColor: Colors.background,
   },
-  dvText: { ...Typography.labelSmall, color: Colors.primary },
-  editNutrientBtn: { padding: 4 },
+  unitChipActive: {
+    backgroundColor: Colors.primary,
+  },
+  unitChipText: { ...Typography.labelSmall, color: Colors.textSecondary },
+  unitChipTextActive: { color: Colors.textInverse },
+  editNutrientBtn: { padding: 6, marginTop: 4 },
+  emptyRow: { padding: Spacing.lg, alignItems: 'center' },
+  emptyText: { ...Typography.bodyMedium, color: Colors.textTertiary, textAlign: 'center' },
   buttons: { gap: Spacing.sm, marginTop: Spacing.sm },
 });
