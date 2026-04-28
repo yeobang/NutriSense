@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Typography } from '@/constants/theme';
 
-type Tone = 'keep' | 'reduce' | 'warning' | 'info';
+type Tone = 'keep' | 'reduce' | 'warning' | 'info' | 'timing' | 'savings';
 
 interface StatusBadgeProps {
   label: string;
@@ -17,10 +17,15 @@ const toneStyles: Record<Tone, { bg: string; fg: string }> = {
   reduce: { bg: Colors.errorLight, fg: Colors.error },
   warning: { bg: Colors.warningLight, fg: Colors.warning },
   info: { bg: Colors.accentLight, fg: Colors.primary },
+  // 'timing' and 'savings' are surface tones used in the report preview's
+  // summary blocks (mockReportStory). Without them StatusBadge would
+  // dereference an undefined palette and crash the screen.
+  timing: { bg: Colors.accentLight, fg: Colors.primary },
+  savings: { bg: Colors.successLight, fg: Colors.success },
 };
 
 export function StatusBadge({ label, tone = 'info', size = 'md', icon }: StatusBadgeProps) {
-  const palette = toneStyles[tone];
+  const palette = toneStyles[tone] ?? toneStyles.info;
   const isSmall = size === 'sm';
 
   return (
