@@ -83,10 +83,11 @@ class TestRulesLoading:
             load_rules("99.9.9")
 
     def test_second_load_uses_cache(self):
-        """Loading the same version twice returns the same cached dict."""
-        _rules_cache.pop(RULES_VERSION, None)
+        """Loading the same (version, source) twice returns the same cached dict."""
+        cache_key = (RULES_VERSION, "kdca")
+        _rules_cache.pop(cache_key, None)
         first = load_rules(RULES_VERSION)
-        assert RULES_VERSION in _rules_cache
+        assert cache_key in _rules_cache
         second = load_rules(RULES_VERSION)
         assert first is second  # same dict object from cache
 
@@ -334,6 +335,71 @@ class TestInteractionWarnings:
 # ---------------------------------------------------------------------------
 # Section 8: Cost insights
 # ---------------------------------------------------------------------------
+
+
+class TestReferenceSourceSwitching:
+    """
+    Each user picks one of four national reference tables (KDCA/NIH/CNS/MHLW).
+    Same nutrient + same profile must produce different classifications when
+    the underlying RDA / UL differ between sources.
+    """
+
+    def test_iron_adult_differs_kdca_vs_cns(self):
+        """KDCA adult Iron RDA = 14, CNS = 16. Intake of 14 mg → keep on KDCA, below on CNS."""
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        kdca, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult", "reference_source": "kdca"}
+        )
+        cns, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult", "reference_source": "cns"}
+        )
+        assert kdca[0].reason_code == "WITHIN_RANGE"
+        assert cns[0].reason_code == "BELOW_REFERENCE_INTAKE"
+
+    def test_vitamin_d_child_ul_stricter_in_cns_than_nih(self):
+        """Vitamin D child UL: KDCA 2500, NIH 3000, CNS 1200, MHLW 1500. 1500 IU intake
+        crosses the UL only on CNS (and is exactly at the MHLW boundary)."""
+        entries = [_entry("Vitamin D", quantity=1500.0, unit="IU")]
+        cns, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "child", "reference_source": "cns"}
+        )
+        nih, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "child", "reference_source": "nih"}
+        )
+        assert cns[0].reason_code == "ABOVE_UPPER_LIMIT"
+        assert nih[0].reason_code != "ABOVE_UPPER_LIMIT"
+
+    def test_omega3_pregnant_higher_on_mhlw(self):
+        """MHLW pregnant Omega-3 reference is 1800 mg; KDCA is 1400.
+        1500 mg intake passes KDCA but is below MHLW."""
+        entries = [_entry("Omega-3", quantity=1500.0, unit="mg")]
+        kdca, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION,
+            {"life_stage": "adult", "pregnancy_status": "pregnant", "reference_source": "kdca"},
+        )
+        mhlw, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION,
+            {"life_stage": "adult", "pregnancy_status": "pregnant", "reference_source": "mhlw"},
+        )
+        assert kdca[0].reason_code == "WITHIN_RANGE"
+        assert mhlw[0].reason_code == "BELOW_REFERENCE_INTAKE"
+
+    def test_unknown_source_falls_back_to_kdca(self):
+        """An unknown reference_source value must not crash; it falls back to kdca."""
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        result, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult", "reference_source": "alien"}
+        )
+        # KDCA adult Iron RDA = 14 → keep
+        assert result[0].classification == "keep"
+
+    def test_default_source_is_kdca_when_field_missing(self):
+        """profile_context without a reference_source key still works (kdca default)."""
+        entries = [_entry("Iron", quantity=14.0, unit="mg")]
+        result, _, _, _, _, _ = classify_nutrients(
+            entries, RULES_VERSION, {"life_stage": "adult"}
+        )
+        assert result[0].classification == "keep"
 
 
 class TestCostInsights:

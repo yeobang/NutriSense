@@ -93,13 +93,14 @@ def _fetch_supplement_logs(supabase: Client, user_id: str) -> list[dict]:
 
 def _fetch_profile_context(supabase: Client, user_id: str) -> dict | None:
     """
-    Fetch life_stage + pregnancy_status for the analysis engine.
-    Returns None when the profile row is missing (engine defaults to adult).
+    Fetch life_stage + pregnancy_status + reference_source for the analysis
+    engine. Returns None when the profile row is missing (engine defaults to
+    adult life_stage and 'kdca' reference source).
     """
     try:
         resp = (
             supabase.table("profiles")
-            .select("life_stage, pregnancy_status")
+            .select("life_stage, pregnancy_status, reference_source")
             .eq("id", user_id)
             .maybe_single()
             .execute()

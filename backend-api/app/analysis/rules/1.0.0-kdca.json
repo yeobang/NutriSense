@@ -2,7 +2,7 @@
   "_meta": {
     "rules_version": "1.0.0",
     "status": "provisional_bootstrap",
-    "data_source": "KDCA bootstrap (Korean Dietary Reference Intakes 2020). Provisional values for 8 core nutrients across 6 life stages. Awaiting B005 formal decision (KDCA vs NIH).",
+    "data_source": "Korean Dietary Reference Intakes (KDRI 2020) — Ministry of Health and Welfare, Korea Disease Control and Prevention Agency.",
     "default_life_stage": "adult",
     "life_stages": [
       "child",
@@ -12,7 +12,8 @@
       "pregnant",
       "lactating"
     ],
-    "notes": "When profile_context is supplied, per_life_stage values are selected. Otherwise the top-level value (adult default) applies. UL of null means no established upper limit — never triggers ABOVE_UPPER_LIMIT. aliases[] for each nutrient include ko/en/ja/zh strings so the engine lookup matches multilingual ingredient names without a separate translation step."
+    "notes": "When profile_context is supplied, per_life_stage values are selected. Otherwise the top-level value (adult default) applies. UL of null means no established upper limit — never triggers ABOVE_UPPER_LIMIT. aliases[] for each nutrient include ko/en/ja/zh strings so the engine lookup matches multilingual ingredient names without a separate translation step.",
+    "source": "kdca"
   },
   "nutrients": [
     {

@@ -36,6 +36,14 @@ const ACTIVITY_IDS = ['sedentary', 'light', 'moderate', 'active'] as const;
 type PregnancyStatus = 'not_applicable' | 'pregnant' | 'breastfeeding' | 'prefer_not_to_say';
 const PREGNANCY_IDS: PregnancyStatus[] = ['not_applicable', 'pregnant', 'breastfeeding', 'prefer_not_to_say'];
 
+type ReferenceSource = 'kdca' | 'nih' | 'cns' | 'mhlw';
+const REFERENCE_SOURCES: { id: ReferenceSource; label: string; sub: string }[] = [
+  { id: 'kdca', label: '한국 (KDCA)', sub: '한국영양학회 · 보건복지부 KDRI 2020' },
+  { id: 'nih',  label: '미국 (NIH)',  sub: 'NIH Office of Dietary Supplements · IOM DRI' },
+  { id: 'cns',  label: '중국 (CNS)',  sub: '중국영양학회 DRIs 2023' },
+  { id: 'mhlw', label: '일본 (MHLW)', sub: '후생노동성 식사섭취기준 2025' },
+];
+
 function parseLines(text: string): string[] {
   return text.split('\n').map(s => s.trim()).filter(Boolean);
 }
@@ -54,6 +62,7 @@ export default function ProfileSetupScreen() {
   const [goals, setGoals] = useState<string[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
   const [pregnancyStatus, setPregnancyStatus] = useState<PregnancyStatus>('not_applicable');
+  const [referenceSource, setReferenceSource] = useState<ReferenceSource>('kdca');
   const [conditionsText, setConditionsText] = useState('');
   const [medicationsText, setMedicationsText] = useState('');
   const [allergiesText, setAllergiesText] = useState('');
@@ -79,6 +88,7 @@ export default function ProfileSetupScreen() {
     try {
       const updates: Record<string, unknown> = {
         pregnancy_status: pregnancyStatus,
+        reference_source: referenceSource,
         conditions: parseLines(conditionsText),
         medications: parseLines(medicationsText),
         allergies: parseLines(allergiesText),
@@ -244,6 +254,27 @@ export default function ProfileSetupScreen() {
                 >
                   <Text style={[styles.pregnancyText, pregnancyStatus === id && styles.pregnancyTextActive]}>
                     {t.profileSetup[`pregnancy_${id}` as keyof typeof t.profileSetup] as string}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>건강 정보 기준</Text>
+            <Text style={styles.fieldHint}>
+              영양제 분석에 사용할 권장 섭취 기준입니다. 언제든 변경할 수 있습니다.
+            </Text>
+            <View style={styles.referenceGrid}>
+              {REFERENCE_SOURCES.map(({ id, label, sub }) => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.referenceBtn, referenceSource === id && styles.referenceBtnActive]}
+                  onPress={() => setReferenceSource(id)}
+                >
+                  <Text style={[styles.referenceLabel, referenceSource === id && styles.referenceLabelActive]}>
+                    {label}
+                  </Text>
+                  <Text style={[styles.referenceSub, referenceSource === id && styles.referenceSubActive]}>
+                    {sub}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -424,6 +455,33 @@ const styles = StyleSheet.create({
   pregnancyBtnActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
   pregnancyText: { ...Typography.bodyMedium, color: Colors.textSecondary },
   pregnancyTextActive: { color: Colors.primary },
+  fieldHint: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginBottom: Spacing.sm,
+    marginTop: -2,
+  },
+  referenceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  referenceBtn: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  referenceBtnActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
+  referenceLabel: { ...Typography.labelLarge, color: Colors.textPrimary },
+  referenceLabelActive: { color: Colors.primary },
+  referenceSub: { ...Typography.bodySmall, color: Colors.textTertiary, marginTop: 2 },
+  referenceSubActive: { color: Colors.primary },
   healthNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',

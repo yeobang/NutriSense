@@ -1,0 +1,425 @@
+{
+  "_meta": {
+    "rules_version": "1.0.0",
+    "source": "nih",
+    "status": "provisional_bootstrap",
+    "data_source": "US NIH Office of Dietary Supplements + IOM Dietary Reference Intakes (2010, latest factsheet revisions). https://ods.od.nih.gov/factsheets/",
+    "default_life_stage": "adult",
+    "life_stages": [
+      "child",
+      "teen",
+      "adult",
+      "senior",
+      "pregnant",
+      "lactating"
+    ],
+    "notes": "Adult RDA = midpoint of male/female where they differ. Omega-3 reference is AI for ALA (no formal EPA+DHA RDA). UL of null means no established upper limit. Awaiting B005 formal review."
+  },
+  "nutrients": [
+    {
+      "canonical_key": "vitamin_d",
+      "display_name": "Vitamin D",
+      "aliases": [
+        "Vitamin D3",
+        "Vitamin D2",
+        "Cholecalciferol",
+        "Ergocalciferol",
+        "VitD",
+        "비타민 D",
+        "비타민D",
+        "비타민 D3",
+        "비타민D3",
+        "콜레칼시페롤",
+        "ビタミンD",
+        "ビタミン D",
+        "ビタミンD3",
+        "コレカルシフェロール",
+        "维生素D",
+        "维生素 D",
+        "维他命D",
+        "胆钙化醇",
+        "維生素D",
+        "维生素D3",
+        "维生素 D3",
+        "維生素D3"
+      ],
+      "unit": "IU",
+      "duplicate_group": "vitamin_d",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 600,
+        "per_life_stage": {
+          "child": 600,
+          "teen": 600,
+          "adult": 600,
+          "senior": 800,
+          "pregnant": 600,
+          "lactating": 600
+        }
+      },
+      "upper_limit": {
+        "value": 4000,
+        "per_life_stage": {
+          "child": 3000,
+          "teen": 4000,
+          "adult": 4000,
+          "senior": 4000,
+          "pregnant": 4000,
+          "lactating": 4000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_c",
+      "display_name": "Vitamin C",
+      "aliases": [
+        "Ascorbic Acid",
+        "L-Ascorbic Acid",
+        "VitC",
+        "비타민 C",
+        "비타민C",
+        "아스코르브산",
+        "아스코르빈산",
+        "ビタミンC",
+        "ビタミン C",
+        "アスコルビン酸",
+        "维生素C",
+        "维生素 C",
+        "抗坏血酸",
+        "維生素C"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_c",
+      "timing_key": "timing.any",
+      "reference_intake": {
+        "value": 80,
+        "per_life_stage": {
+          "child": 25,
+          "teen": 70,
+          "adult": 80,
+          "senior": 80,
+          "pregnant": 85,
+          "lactating": 120
+        }
+      },
+      "upper_limit": {
+        "value": 2000,
+        "per_life_stage": {
+          "child": 650,
+          "teen": 1800,
+          "adult": 2000,
+          "senior": 2000,
+          "pregnant": 2000,
+          "lactating": 2000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "magnesium",
+      "display_name": "Magnesium",
+      "aliases": [
+        "Magnesium Oxide",
+        "Magnesium Citrate",
+        "Magnesium Glycinate",
+        "Mg",
+        "마그네슘",
+        "산화마그네슘",
+        "구연산마그네슘",
+        "マグネシウム",
+        "酸化マグネシウム",
+        "クエン酸マグネシウム",
+        "镁",
+        "氧化镁",
+        "柠檬酸镁",
+        "鎂"
+      ],
+      "unit": "mg",
+      "duplicate_group": "magnesium",
+      "timing_key": "timing.evening",
+      "reference_intake": {
+        "value": 370,
+        "per_life_stage": {
+          "child": 100,
+          "teen": 380,
+          "adult": 370,
+          "senior": 370,
+          "pregnant": 360,
+          "lactating": 320
+        }
+      },
+      "upper_limit": {
+        "value": 350,
+        "per_life_stage": {
+          "child": 110,
+          "teen": 350,
+          "adult": 350,
+          "senior": 350,
+          "pregnant": 350,
+          "lactating": 350
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.magnesium_calcium_competition",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "canonical_key": "omega_3",
+      "display_name": "Omega-3",
+      "aliases": [
+        "Fish Oil",
+        "EPA",
+        "DHA",
+        "EPA+DHA",
+        "Omega 3",
+        "n-3 Fatty Acids",
+        "오메가-3",
+        "오메가3",
+        "오메가 3",
+        "어유",
+        "オメガ3",
+        "オメガスリー",
+        "魚油",
+        "欧米伽3",
+        "欧米伽-3",
+        "鱼油"
+      ],
+      "unit": "mg",
+      "duplicate_group": "omega_3",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1400,
+        "per_life_stage": {
+          "child": 700,
+          "teen": 1300,
+          "adult": 1400,
+          "senior": 1400,
+          "pregnant": 1400,
+          "lactating": 1300
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "zinc",
+      "display_name": "Zinc",
+      "aliases": [
+        "Zn",
+        "Zinc Picolinate",
+        "Zinc Gluconate",
+        "Zinc Oxide",
+        "아연",
+        "글루콘산아연",
+        "亜鉛",
+        "ジンク",
+        "锌",
+        "葡萄糖酸锌",
+        "鋅"
+      ],
+      "unit": "mg",
+      "duplicate_group": "zinc",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 9,
+        "per_life_stage": {
+          "child": 4,
+          "teen": 10,
+          "adult": 9,
+          "senior": 9,
+          "pregnant": 11,
+          "lactating": 12
+        }
+      },
+      "upper_limit": {
+        "value": 40,
+        "per_life_stage": {
+          "child": 12,
+          "teen": 34,
+          "adult": 40,
+          "senior": 40,
+          "pregnant": 40,
+          "lactating": 40
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "iron",
+          "warning_key": "interaction.zinc_iron_competition",
+          "severity": "info"
+        },
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.zinc_calcium_competition",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "canonical_key": "calcium",
+      "display_name": "Calcium",
+      "aliases": [
+        "Ca",
+        "Calcium Carbonate",
+        "Calcium Citrate",
+        "칼슘",
+        "탄산칼슘",
+        "구연산칼슘",
+        "カルシウム",
+        "炭酸カルシウム",
+        "钙",
+        "碳酸钙",
+        "鈣"
+      ],
+      "unit": "mg",
+      "duplicate_group": "calcium",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1000,
+        "per_life_stage": {
+          "child": 850,
+          "teen": 1300,
+          "adult": 1000,
+          "senior": 1200,
+          "pregnant": 1000,
+          "lactating": 1000
+        }
+      },
+      "upper_limit": {
+        "value": 2500,
+        "per_life_stage": {
+          "child": 2500,
+          "teen": 3000,
+          "adult": 2500,
+          "senior": 2000,
+          "pregnant": 2500,
+          "lactating": 2500
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "iron",
+          "warning_key": "interaction.calcium_iron_absorption",
+          "severity": "caution"
+        }
+      ]
+    },
+    {
+      "canonical_key": "vitamin_b12",
+      "display_name": "Vitamin B12",
+      "aliases": [
+        "Cobalamin",
+        "Methylcobalamin",
+        "Cyanocobalamin",
+        "B12",
+        "VitB12",
+        "비타민 B12",
+        "비타민B12",
+        "코발라민",
+        "메틸코발라민",
+        "시아노코발라민",
+        "ビタミンB12",
+        "ビタミン B12",
+        "コバラミン",
+        "维生素B12",
+        "维生素 B12",
+        "钴胺素",
+        "鈷胺素"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "vitamin_b12",
+      "timing_key": "timing.morning",
+      "reference_intake": {
+        "value": 2.4,
+        "per_life_stage": {
+          "child": 1.0,
+          "teen": 2.4,
+          "adult": 2.4,
+          "senior": 2.4,
+          "pregnant": 2.6,
+          "lactating": 2.8
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "iron",
+      "display_name": "Iron",
+      "aliases": [
+        "Fe",
+        "Ferrous Sulfate",
+        "Ferrous Fumarate",
+        "Iron Bisglycinate",
+        "철",
+        "철분",
+        "황산제일철",
+        "푸마르산제일철",
+        "鉄",
+        "鉄分",
+        "アイアン",
+        "硫酸第一鉄",
+        "铁",
+        "硫酸亚铁",
+        "鐵"
+      ],
+      "unit": "mg",
+      "duplicate_group": "iron",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 13,
+        "per_life_stage": {
+          "child": 8,
+          "teen": 13,
+          "adult": 13,
+          "senior": 8,
+          "pregnant": 27,
+          "lactating": 10
+        }
+      },
+      "upper_limit": {
+        "value": 45,
+        "per_life_stage": {
+          "child": 40,
+          "teen": 45,
+          "adult": 45,
+          "senior": 45,
+          "pregnant": 45,
+          "lactating": 45
+        }
+      },
+      "interactions": [
+        {
+          "with_nutrient": "calcium",
+          "warning_key": "interaction.iron_calcium_absorption",
+          "severity": "caution"
+        }
+      ]
+    }
+  ]
+}

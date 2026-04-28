@@ -85,18 +85,26 @@ from app.schemas.analysis import (
 
 logger = logging.getLogger(__name__)
 
-# Cache loaded rules dicts: version → rules dict
-_rules_cache: dict[str, dict] = {}
+# Cache loaded rules dicts: (version, source) → rules dict
+_rules_cache: dict[tuple[str, str], dict] = {}
 
 _RULES_DIR = Path(__file__).parent / "rules"
 
+# Supported national reference sources. Keep in sync with the
+# profiles.reference_source CHECK constraint and the rules JSON filenames
+# in app/analysis/rules/.
+SUPPORTED_SOURCES = ("kdca", "nih", "cns", "mhlw")
+DEFAULT_SOURCE = "kdca"
 
-def load_rules(version: str) -> dict:
+
+def load_rules(version: str, source: str = DEFAULT_SOURCE) -> dict:
     """
-    Load and cache rules from app/analysis/rules/<version>.json.
+    Load and cache rules from app/analysis/rules/<version>-<source>.json.
 
     Args:
         version: e.g. "1.0.0"
+        source : 'kdca' | 'nih' | 'cns' | 'mhlw' — which national reference
+                 table to use. Defaults to 'kdca' for the Korean market.
 
     Returns:
         Parsed rules dict.
@@ -105,21 +113,31 @@ def load_rules(version: str) -> dict:
         FileNotFoundError if the rules file doesn't exist.
         ValueError if JSON is malformed.
     """
-    if version in _rules_cache:
-        return _rules_cache[version]
+    if source not in SUPPORTED_SOURCES:
+        logger.warning("Unsupported reference source %r, falling back to %s", source, DEFAULT_SOURCE)
+        source = DEFAULT_SOURCE
 
-    path = _RULES_DIR / f"{version}.json"
+    cache_key = (version, source)
+    if cache_key in _rules_cache:
+        return _rules_cache[cache_key]
+
+    path = _RULES_DIR / f"{version}-{source}.json"
     if not path.exists():
         raise FileNotFoundError(
             f"Analysis rules file not found: {path}. "
-            f"Create backend-api/app/analysis/rules/{version}.json."
+            f"Create backend-api/app/analysis/rules/{version}-{source}.json."
         )
 
     with path.open("r", encoding="utf-8") as f:
         rules = json.load(f)
 
-    _rules_cache[version] = rules
-    logger.info("Loaded analysis rules v%s (%d nutrients)", version, len(rules.get("nutrients", [])))
+    _rules_cache[cache_key] = rules
+    logger.info(
+        "Loaded analysis rules v%s source=%s (%d nutrients)",
+        version,
+        source,
+        len(rules.get("nutrients", [])),
+    )
     return rules
 
 
@@ -201,7 +219,8 @@ def classify_nutrients(
         (classifications, summary_counts, summary_display, overall_status,
          interaction_warnings, cost_insights)
     """
-    rules = load_rules(rules_version)
+    source = (profile_context or {}).get("reference_source") or DEFAULT_SOURCE
+    rules = load_rules(rules_version, source)
     lookup = _build_lookup(rules)
     life_stage = _resolve_life_stage(profile_context)
 
