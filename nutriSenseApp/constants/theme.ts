@@ -19,11 +19,17 @@ export const Colors = {
   background: '#F4F7FC',
   surface: '#FFFFFF',
   surfaceSecondary: '#F8FAFD',
+  surfaceMuted: '#EFF3FA',
 
   textPrimary: '#0F1E3D',
   textSecondary: '#6B7280',
   textTertiary: '#9CA3AF',
   textInverse: '#FFFFFF',
+  textSoftInverse: 'rgba(255,255,255,0.78)',
+
+  // Semantic aliases used by analysis result UI
+  keep: '#22C55E',       // success-aligned: 'keep' classification
+  highlight: '#4FACDE',  // accent-aligned: highlighted candidate row
 
   border: '#E5E9F2',
   borderLight: '#F0F3FA',
@@ -62,6 +68,12 @@ export const Typography = {
   labelMedium: { fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.5 },
   labelSmall: { fontSize: 10, fontWeight: '600' as const, letterSpacing: 0.8 },
   caption: { fontSize: 11, fontWeight: '400' as const, letterSpacing: 0.3 },
+  captionStrong: { fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.4 },
+  // Semantic aliases used by hero / scan / report screens
+  titleXL: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.3 },
+  titleL: { fontSize: 22, fontWeight: '700' as const, letterSpacing: -0.1 },
+  body: { fontSize: 14, fontWeight: '400' as const, letterSpacing: 0.1 },
+  sectionHeader: { fontSize: 16, fontWeight: '700' as const, letterSpacing: 0 },
 };
 
 export const Spacing = {
@@ -71,6 +83,12 @@ export const Spacing = {
   lg: 24,
   xl: 32,
   xxl: 48,
+  // Semantic spacing aliases
+  screen: 20,   // horizontal screen padding
+  section: 24,  // gap between top-level sections
+  card: 16,     // card inner padding
+  badge: 6,     // small badge / chip padding
+  stack: 12,    // gap between stacked rows in cards
 };
 
 export const BorderRadius = {
@@ -113,6 +131,14 @@ export const Shadows = {
     android: { elevation: 8 },
     default: {},
   }),
+};
+
+// Hero / banner gradients used by front-scan, report-preview, etc.
+export const Gradients = {
+  hero: ['#1B4080', '#4FACDE'] as const,
+  heroSoft: ['#2D5BA8', '#4FACDE'] as const,
+  success: ['#22C55E', '#4ADE80'] as const,
+  caution: ['#F59E0B', '#FBBF24'] as const,
 };
 
 export const Fonts = Platform.select({

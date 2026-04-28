@@ -86,7 +86,8 @@ export default function ProfileSetupScreen() {
         gender,
       };
       if (age) updates.date_of_birth = null; // age is stored separately if needed
-      await supabase.from('profiles').update(updates).eq('id', session.user.id);
+      // supabase-js types aren't generated for this project's schema, so cast.
+      await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);
     } catch {
       Alert.alert('저장 실패', '프로필 저장 중 오류가 발생했습니다. 나중에 설정에서 다시 시도하세요.');
     } finally {

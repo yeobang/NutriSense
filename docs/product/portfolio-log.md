@@ -26,6 +26,31 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-04-29 — End-to-end audit: provider wiring, theme constants, auth status code
+- **Decision**: After user reported a runtime crash ("useScanContext must be used within ScanContextProvider"), do a full audit and fix all blocking issues for the login → scan → review → analyze → save flow.
+- **Root causes found**:
+  1. `_layout.tsx` imported `ScanContextProvider` but never wrapped the Stack in it. Any screen calling `useScanContext` (front-scan, ocr-review, result-summary) crashed at render.
+  2. `constants/theme.ts` was missing many keys that screens already referenced: `Gradients` export, `Typography.{titleL, titleXL, body, captionStrong, sectionHeader}`, `Spacing.{screen, section, card, badge, stack}`, `Colors.{surfaceMuted, textSoftInverse, keep, highlight}`. TypeScript reported them but the app silently used `undefined` styles at runtime.
+  3. `Card` component did not declare `'soft'` or `'floating'` variants although three screens used them.
+  4. `_bearer_scheme = HTTPBearer(auto_error=True)` returned 403 on missing token; tests and mobile expected 401.
+  5. `front-scan` and `result-summary` were not declared as `Stack.Screen` entries (Expo Router auto-discovers them, but listing them keeps presentation/animation explicit).
+- **Fixed**:
+  - Wrap app tree in `ScanContextProvider`; declare `front-scan` + `result-summary` Stack.Screen entries.
+  - Extend `theme.ts` with all missing keys (semantic aliases backed by the existing primary/accent palette).
+  - Add `'soft'` + `'floating'` to `Card` variant union with proper styles.
+  - Switch `HTTPBearer(auto_error=False)` and raise 401 ourselves for the missing-token branch.
+  - Cast `supabase.from('profiles').update()` for the schema-types-not-generated TS error in profile-setup.
+- **Verification**: backend `pytest --ignore=tests/integration` 234/234 pass (was 227 + 7 auth-rejection failures); mobile `tsc --noEmit` exits with 0 errors (was 60+); lint 0 errors / 24 cosmetic warnings.
+- **Owner**: claude
+- **Links**: nutriSenseApp/app/_layout.tsx, nutriSenseApp/constants/theme.ts, nutriSenseApp/components/shared/Card.tsx, nutriSenseApp/components/haptic-tab.tsx, backend-api/app/core/auth.py
+
+### 2026-04-28 - Remote DATABASE_URL switched to Supabase pooler
+- **Decision**: Replace the User-level `DATABASE_URL` direct host `db.ypbzsfkhkvcjeyxpekbt.supabase.co` with the Supabase pooler URL from `supabase/.temp/pooler-url`, preserving the existing database password and adding `sslmode=require`.
+- **Rationale**: The direct DB hostname only resolved to IPv6 in the local environment and `psql` failed before authentication. The pooler hostname resolves to IPv4 and supports the same project database credentials.
+- **Owner**: codex
+- **Result**: `psql` connectivity works with the fixed URL. `supabase/seed/supplements_catalog_seed.sql` applies idempotently and `public.supplements_catalog` contains 31 rows.
+- **Links**: `supabase/seed/supplements_catalog_seed.sql`, `supabase/.temp/pooler-url`
+
 ### 2026-04-28 — Seed directory consolidation (seeds/ → seed/) before remote DB apply
 - **Decision**: Move `supabase/seeds/ingredient_aliases_core.sql` into `supabase/seed/` (singular — Supabase CLI default). Drop the supplements_catalog INSERT block from that file and rebind every ingredient_aliases row to UUIDs already inserted by the existing `supplements_catalog_seed.sql`.
 - **Rationale**: Two seed dirs (`seed/` and `seeds/`) coexisted, and my new file would have inserted a parallel set of supplements_catalog rows with different UUIDs from the ones the existing seed already provisions. `supabase db reset` only auto-runs files in `seed/`, so the multilingual aliases would have been silently skipped on the standard path. Consolidation also means a single apply order: `supplements_catalog_seed.sql` → `ingredient_aliases_core.sql`, both idempotent.

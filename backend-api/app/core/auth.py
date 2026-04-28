@@ -35,7 +35,10 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_bearer_scheme = HTTPBearer(auto_error=True)
+# auto_error=False so we can raise 401 ourselves on missing token instead of
+# Starlette's default 403. The mobile client treats 401 as "session expired,
+# bounce to login" and 403 as "session is fine but permission denied".
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 # ---------------------------------------------------------------------------
 # JWKS cache — fetched from Supabase on first request, re-fetched on key miss.
@@ -82,7 +85,7 @@ async def _get_jwks(*, force_refresh: bool = False) -> dict:
 
 
 async def get_current_user_id(
-    credentials: Annotated[HTTPAuthorizationCredentials, Security(_bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Security(_bearer_scheme)],
 ) -> str:
     """
     FastAPI dependency — validates the Supabase JWT and returns the user's UUID.
@@ -94,6 +97,17 @@ async def get_current_user_id(
         401  UNAUTHORIZED    — missing, invalid, or expired token
         503  AUTH_UNAVAILABLE — JWKS endpoint unreachable
     """
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Missing Authorization Bearer token",
+                    "details": {},
+                }
+            },
+        )
     token = credentials.credentials
 
     # Try with cached JWKS first; if signature verification fails (e.g. key
