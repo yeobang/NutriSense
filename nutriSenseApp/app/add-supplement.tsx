@@ -53,7 +53,7 @@ export default function AddSupplementScreen() {
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={['#0A1E45', '#1B4080']}
+              colors={['#1F3329', '#3F7D58']}
               style={styles.methodGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}

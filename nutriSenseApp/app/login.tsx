@@ -83,7 +83,7 @@ export default function LoginScreen() {
       >
         {/* Top gradient header */}
         <LinearGradient
-          colors={['#0A1E45', '#1B4080']}
+          colors={['#1F3329', '#3F7D58']}
           style={styles.topSection}
         >
           <View style={styles.circle1} />

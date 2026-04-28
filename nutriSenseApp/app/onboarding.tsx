@@ -18,8 +18,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 const { width } = Dimensions.get('window');
 
 const SLIDE_ICONS = [
-  { icon: 'scan-outline' as const, iconBg: '#EEF3FB', iconColor: '#1B4080' },
-  { icon: 'bar-chart-outline' as const, iconBg: '#E8F6FD', iconColor: '#4FACDE' },
+  { icon: 'scan-outline' as const, iconBg: '#EBF3EE', iconColor: '#3F7D58' },
+  { icon: 'bar-chart-outline' as const, iconBg: '#E5EFE7', iconColor: '#7CA982' },
   { icon: 'shield-checkmark-outline' as const, iconBg: '#DCFCE7', iconColor: '#22C55E' },
   { icon: 'heart-outline' as const, iconBg: '#FEE2E2', iconColor: '#EF4444' },
 ];
@@ -119,7 +119,7 @@ export default function OnboardingScreen() {
         {/* CTA Button */}
         <TouchableOpacity onPress={handleNext} style={styles.nextButton} activeOpacity={0.88}>
           <LinearGradient
-            colors={['#1B4080', '#2D5BA8']}
+            colors={['#3F7D58', '#5C9B75']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.nextGradient}

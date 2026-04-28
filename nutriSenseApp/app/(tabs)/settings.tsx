@@ -35,7 +35,7 @@ export default function SettingsScreen() {
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Header */}
-        <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+        <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
           <Text style={styles.headerTitle}>{t.settings.title}</Text>
         </LinearGradient>
 

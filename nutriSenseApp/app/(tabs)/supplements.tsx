@@ -19,7 +19,7 @@ import { SkeletonCard } from '@/components/shared/SkeletonLoader';
 const SUPPLEMENT_COLORS = [
   { color: '#FEF3C7', iconColor: '#F59E0B' },
   { color: '#DCFCE7', iconColor: '#22C55E' },
-  { color: '#EEF3FB', iconColor: '#1B4080' },
+  { color: '#EBF3EE', iconColor: '#3F7D58' },
   { color: '#FEE2E2', iconColor: '#EF4444' },
   { color: '#F3F4F6', iconColor: '#6B7280' },
   { color: '#FDF4FF', iconColor: '#A855F7' },
@@ -50,7 +50,7 @@ export default function SupplementsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+      <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
         <View style={styles.headerTop}>
           <View>
             <Text style={styles.headerTitle}>{t.supplements.title}</Text>
@@ -177,7 +177,7 @@ export default function SupplementsScreen() {
         onPress={() => router.push('/add-supplement')}
         activeOpacity={0.88}
       >
-        <LinearGradient colors={['#1B4080', '#2D5BA8']} style={styles.fabGradient}>
+        <LinearGradient colors={['#3F7D58', '#5C9B75']} style={styles.fabGradient}>
           <Ionicons name="add" size={26} color="#fff" />
         </LinearGradient>
       </TouchableOpacity>

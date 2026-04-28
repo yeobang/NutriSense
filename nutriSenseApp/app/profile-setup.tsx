@@ -114,7 +114,7 @@ export default function ProfileSetupScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+      <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
         <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>

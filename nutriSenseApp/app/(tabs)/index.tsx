@@ -28,7 +28,7 @@ const NUTRIENTS = [
 const SUPPLEMENT_COLORS = [
   { color: '#FEF3C7', iconColor: '#F59E0B' },
   { color: '#DCFCE7', iconColor: '#22C55E' },
-  { color: '#EEF3FB', iconColor: '#1B4080' },
+  { color: '#EBF3EE', iconColor: '#3F7D58' },
   { color: '#FEE2E2', iconColor: '#EF4444' },
   { color: '#F3F4F6', iconColor: '#6B7280' },
   { color: '#FDF4FF', iconColor: '#A855F7' },
@@ -69,7 +69,7 @@ export default function DashboardScreen() {
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* Header */}
-        <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+        <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
           <View style={styles.circle1} />
           <View style={styles.circle2} />
           <View style={styles.headerTop}>
@@ -121,7 +121,7 @@ export default function DashboardScreen() {
               activeOpacity={0.85}
             >
               <LinearGradient
-                colors={['#1B4080', '#2D5BA8']}
+                colors={['#3F7D58', '#5C9B75']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.addButtonGradient}
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#EF4444',
     borderWidth: 1.5,
-    borderColor: '#1B4080',
+    borderColor: '#3F7D58',
   },
   avatarBtn: {
     width: 40,

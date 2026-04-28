@@ -29,41 +29,46 @@ export default function SplashScreen() {
   const dotsOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.sequence([
-      Animated.parallel([
-        Animated.spring(logoScale, {
-          toValue: 1,
-          tension: 60,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-      ]),
+    // All entrance animations run in parallel with staggered delays so the
+    // logo/text appear together within ~500 ms instead of cascading over 1.7 s.
+    Animated.parallel([
+      Animated.spring(logoScale, {
+        toValue: 1,
+        tension: 80,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.timing(logoOpacity, {
+        toValue: 1,
+        duration: 320,
+        useNativeDriver: true,
+      }),
       Animated.timing(textOpacity, {
         toValue: 1,
-        duration: 400,
+        duration: 280,
+        delay: 120,
         useNativeDriver: true,
       }),
       Animated.timing(taglineOpacity, {
         toValue: 1,
-        duration: 400,
+        duration: 240,
+        delay: 220,
         useNativeDriver: true,
       }),
       Animated.timing(dotsOpacity, {
         toValue: 1,
-        duration: 300,
+        duration: 180,
+        delay: 320,
         useNativeDriver: true,
       }),
     ]).start();
 
-    // Minimum splash duration — navigation waits for both this AND auth to resolve.
-    const timer = setTimeout(() => setSplashDone(true), 2800);
+    // Minimum splash duration — navigation waits for both this AND auth to
+    // resolve. Was 2800 ms; brand impression is delivered in well under 1 s
+    // and the loader keeps showing while auth is still resolving.
+    const timer = setTimeout(() => setSplashDone(true), 700);
     return () => clearTimeout(timer);
-  }, []);
+  }, [logoScale, logoOpacity, textOpacity, taglineOpacity, dotsOpacity]);
 
   // Navigate once splash animation finishes AND auth state is known.
   useEffect(() => {
@@ -77,7 +82,7 @@ export default function SplashScreen() {
 
   return (
     <LinearGradient
-      colors={['#0A1E45', '#1B4080', '#2D5BA8']}
+      colors={['#1F3329', '#3F7D58', '#5C9B75']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.container}

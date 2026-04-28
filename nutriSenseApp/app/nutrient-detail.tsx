@@ -63,7 +63,7 @@ export default function NutrientDetailScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+      <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
         <View style={styles.headerTop}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="arrow-back" size={22} color="#fff" />

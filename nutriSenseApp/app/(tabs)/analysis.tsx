@@ -50,7 +50,7 @@ export default function AnalysisScreen() {
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Header */}
-        <LinearGradient colors={['#0A1E45', '#1B4080']} style={styles.header}>
+        <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
           <Text style={styles.headerTitle}>{t.analysis.title}</Text>
           <Text style={styles.headerSub}>{t.analysis.lastUpdated}</Text>
 
