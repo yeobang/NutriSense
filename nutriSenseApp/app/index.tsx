@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Animated,
-  Dimensions,
   Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -12,8 +11,6 @@ import { router } from 'expo-router';
 import { Colors, Typography } from '@/constants/theme';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-
-const { width, height } = Dimensions.get('window');
 
 export default function SplashScreen() {
   const { t } = useLanguage();
@@ -63,10 +60,9 @@ export default function SplashScreen() {
       }),
     ]).start();
 
-    // Minimum splash duration — navigation waits for both this AND auth to
-    // resolve. Was 2800 ms; brand impression is delivered in well under 1 s
-    // and the loader keeps showing while auth is still resolving.
-    const timer = setTimeout(() => setSplashDone(true), 700);
+    // Minimum splash duration. 1400 ms gives the brand a moment to land
+    // without feeling laggy on cold start.
+    const timer = setTimeout(() => setSplashDone(true), 1400);
     return () => clearTimeout(timer);
   }, [logoScale, logoOpacity, textOpacity, taglineOpacity, dotsOpacity]);
 
@@ -87,11 +83,6 @@ export default function SplashScreen() {
       end={{ x: 1, y: 1 }}
       style={styles.container}
     >
-      {/* Background decoration circles */}
-      <View style={styles.circle1} />
-      <View style={styles.circle2} />
-      <View style={styles.circle3} />
-
       <View style={styles.content}>
         <Animated.View style={[styles.logoContainer, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
           <Image
@@ -145,33 +136,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  circle1: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    top: -80,
-    right: -60,
-  },
-  circle2: {
-    position: 'absolute',
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    bottom: 100,
-    left: -50,
-  },
-  circle3: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(79,172,222,0.1)',
-    top: height * 0.35,
-    right: 30,
   },
   content: {
     alignItems: 'center',

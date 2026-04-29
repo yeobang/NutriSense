@@ -49,7 +49,7 @@ export default function AddSupplementScreen() {
 
           <TouchableOpacity
             style={styles.methodCard}
-            onPress={() => router.push('/ocr-review')}
+            onPress={() => router.push('/front-scan')}
             activeOpacity={0.85}
           >
             <LinearGradient
