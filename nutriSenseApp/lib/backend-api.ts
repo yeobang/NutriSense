@@ -1,6 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 
-const backendApiUrl = process.env.EXPO_PUBLIC_BACKEND_API_URL?.replace(/\/$/, '');
+// trim() defensively — a leading/trailing space in .env.local would otherwise
+// produce fetch URLs like " https://...path" that fail with "Load failed".
+const backendApiUrl = process.env.EXPO_PUBLIC_BACKEND_API_URL?.trim().replace(/\/$/, '');
 
 interface BackendErrorShape {
   error?: {

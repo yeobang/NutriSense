@@ -110,15 +110,20 @@ export default function OCRReviewScreen() {
     setUiState('processing');
     setErrorMessage(null);
 
-    try {
-      const newSessionId = createUuid();
+    const newSessionId = createUuid();
+    let stage: 'upload' | 'session' | 'ocr' = 'upload';
 
+    try {
+      // 1. Upload image to Supabase Storage
+      stage = 'upload';
       const { storagePath, signedUrl } = await uploadSupplementLabelImage(
         user.id,
         newSessionId,
         panelUri
       );
 
+      // 2. Insert ocr_sessions row
+      stage = 'session';
       // supabase-js types aren't generated for this project's schema, so cast.
       const { error: insertError } = await (supabase.from('ocr_sessions') as any).insert({
         id: newSessionId,
@@ -126,10 +131,10 @@ export default function OCRReviewScreen() {
         image_storage_path: storagePath,
         status: 'pending',
       });
-      if (insertError) {
-        throw new Error(`ocr_sessions insert 실패: ${insertError.message}`);
-      }
+      if (insertError) throw new Error(insertError.message);
 
+      // 3. Call backend OCR
+      stage = 'ocr';
       const result = await normalizeOcrSession(
         { image_url: signedUrl, ocr_session_id: newSessionId },
         session
@@ -147,9 +152,15 @@ export default function OCRReviewScreen() {
         useNativeDriver: true,
       }).start();
     } catch (err) {
-      const message = err instanceof Error ? err.message : '이미지 처리 중 오류가 발생했습니다.';
+      const raw = err instanceof Error ? err.message : '알 수 없는 오류';
+      const stageLabel =
+        stage === 'upload'
+          ? '이미지 업로드 실패'
+          : stage === 'session'
+          ? '스캔 세션 생성 실패'
+          : 'OCR 분석 서버 호출 실패';
       setUiState('error');
-      setErrorMessage(message);
+      setErrorMessage(`${stageLabel}: ${raw}`);
     }
   };
 
