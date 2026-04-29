@@ -17,13 +17,8 @@ import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSup
 import { useProfile } from '@/hooks/useProfile';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
 
-// Nutrient overview remains mocked — analysis results are not yet computed.
-const NUTRIENTS = [
-  { name: 'Vitamin D', value: 78, unit: 'IU', status: 'good' as const, color: Colors.success },
-  { name: 'Vitamin C', value: 52, unit: 'mg', status: 'low' as const, color: Colors.warning },
-  { name: 'Omega-3', value: 91, unit: 'mg', status: 'good' as const, color: Colors.primary },
-  { name: 'Magnesium', value: 34, unit: 'mg', status: 'low' as const, color: Colors.error },
-];
+// Nutrient overview only renders once the user has at least one supplement
+// log — otherwise we'd be showing fabricated numbers with no source.
 
 const SUPPLEMENT_COLORS = [
   { color: '#FEF3C7', iconColor: '#F59E0B' },
@@ -164,41 +159,49 @@ export default function DashboardScreen() {
             )}
           </View>
 
-          {/* Nutrient overview */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>{t.dashboard.nutrientOverview}</Text>
-              <TouchableOpacity onPress={() => router.push('/(tabs)/analysis')}>
-                <Text style={styles.seeAll}>{t.common.fullReport}</Text>
-              </TouchableOpacity>
-            </View>
-            <Card style={styles.nutrientCard}>
-              {NUTRIENTS.map((nutrient, idx) => (
-                <NutrientBar key={nutrient.name} nutrient={nutrient} isLast={idx === NUTRIENTS.length - 1} goodLabel={t.common.good} lowLabel={t.common.low} />
-              ))}
-            </Card>
-          </View>
-
-          {/* Insight card */}
-          <View style={[styles.section, { paddingBottom: Spacing.xxl }]}>
-            <Text style={styles.sectionTitle}>{t.dashboard.todayInsight}</Text>
-            <Card style={styles.insightCard} variant="filled">
-              <View style={styles.insightIconRow}>
-                <View style={styles.insightIcon}>
-                  <Ionicons name="bulb-outline" size={20} color={Colors.primary} />
-                </View>
-                <View style={styles.insightBadge}>
-                  <Text style={styles.insightBadgeText}>{t.dashboard.aiInsight}</Text>
-                </View>
+          {/* Nutrient overview — only shown once the user has logged at least
+              one supplement. Empty state is rendered above (in the supplements
+              list) so we don't double up. */}
+          {logs.length > 0 ? (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>{t.dashboard.nutrientOverview}</Text>
+                <TouchableOpacity onPress={() => router.push('/(tabs)/analysis')}>
+                  <Text style={styles.seeAll}>{t.common.fullReport}</Text>
+                </TouchableOpacity>
               </View>
-              <Text style={styles.insightTitle}>{t.dashboard.insightTitle}</Text>
-              <Text style={styles.insightText}>{t.dashboard.insightText}</Text>
-              <TouchableOpacity style={styles.insightAction}>
-                <Text style={styles.insightActionText}>{t.dashboard.viewRecommendations}</Text>
-                <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
-              </TouchableOpacity>
-            </Card>
-          </View>
+              <Card style={styles.nutrientCard}>
+                <Text style={styles.placeholderText}>
+                  영양소 현황은 다음 분석 실행 후에 표시됩니다. 분석 탭에서 확인하세요.
+                </Text>
+              </Card>
+            </View>
+          ) : null}
+
+          {/* Insight card — hidden until there's something to talk about. */}
+          {logs.length > 0 ? (
+            <View style={[styles.section, { paddingBottom: Spacing.xxl }]}>
+              <Text style={styles.sectionTitle}>{t.dashboard.todayInsight}</Text>
+              <Card style={styles.insightCard} variant="filled">
+                <View style={styles.insightIconRow}>
+                  <View style={styles.insightIcon}>
+                    <Ionicons name="bulb-outline" size={20} color={Colors.primary} />
+                  </View>
+                  <View style={styles.insightBadge}>
+                    <Text style={styles.insightBadgeText}>{t.dashboard.aiInsight}</Text>
+                  </View>
+                </View>
+                <Text style={styles.insightTitle}>아직 인사이트가 없습니다</Text>
+                <Text style={styles.insightText}>
+                  영양제를 등록하고 분석을 실행하면 맞춤 인사이트가 여기에 표시됩니다.
+                </Text>
+                <TouchableOpacity style={styles.insightAction} onPress={() => router.push('/(tabs)/analysis')}>
+                  <Text style={styles.insightActionText}>분석 탭에서 시작하기</Text>
+                  <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
+                </TouchableOpacity>
+              </Card>
+            </View>
+          ) : null}
         </Animated.View>
       </ScrollView>
     </View>
@@ -266,49 +269,6 @@ function SupplementItem({ log }: { log: SupplementLogWithEntries }) {
         <Ionicons name="ellipse-outline" size={26} color={Colors.border} />
       </TouchableOpacity>
     </Card>
-  );
-}
-
-function NutrientBar({ nutrient, isLast, goodLabel, lowLabel }: { nutrient: typeof NUTRIENTS[0]; isLast: boolean; goodLabel: string; lowLabel: string }) {
-  const barAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(barAnim, {
-      toValue: nutrient.value / 100,
-      duration: 800,
-      delay: 300,
-      useNativeDriver: false,
-    }).start();
-  }, []);
-
-  return (
-    <View style={[styles.nutrientRow, !isLast && styles.nutrientRowBorder]}>
-      <View style={styles.nutrientLeft}>
-        <Text style={styles.nutrientName}>{nutrient.name}</Text>
-        <Text style={styles.nutrientValue}>{nutrient.value}%</Text>
-      </View>
-      <View style={styles.nutrientBarContainer}>
-        <View style={styles.nutrientBarBg}>
-          <Animated.View
-            style={[styles.nutrientBarFill, {
-              backgroundColor: nutrient.color,
-              width: barAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-            }]}
-          />
-        </View>
-        <View style={[
-          styles.nutrientStatus,
-          { backgroundColor: nutrient.status === 'good' ? Colors.successLight : Colors.warningLight }
-        ]}>
-          <Text style={[
-            styles.nutrientStatusText,
-            { color: nutrient.status === 'good' ? Colors.success : Colors.warning }
-          ]}>
-            {nutrient.status === 'good' ? goodLabel : lowLabel}
-          </Text>
-        </View>
-      </View>
-    </View>
   );
 }
 
@@ -508,7 +468,12 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   emptyText: { ...Typography.bodySmall, color: Colors.textTertiary },
-  nutrientCard: { padding: 0, overflow: 'hidden' },
+  nutrientCard: { padding: Spacing.md, overflow: 'hidden' },
+  placeholderText: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    lineHeight: 20,
+  },
   nutrientRow: {
     padding: Spacing.md,
     gap: Spacing.sm,
