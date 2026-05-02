@@ -25,7 +25,7 @@ Gating rule (product classification):
     reason_code    = "UNSUPPORTED_PRODUCT_TYPE"
 
 Not implemented in this pass:
-  - Per-profile (age/sex/conditions) threshold adjustments
+  - Conditions/medications threshold adjustments
   - Equivalence map for duplicate detection
   - Async background processing (MVP is synchronous)
   - Retry logic for transient Supabase errors
@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from fastapi import HTTPException, status
@@ -75,6 +75,59 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _parse_iso_date(value: Any) -> date | None:
+    if not value:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+def _derive_age(date_of_birth: Any, today: date | None = None) -> int | None:
+    dob = _parse_iso_date(date_of_birth)
+    if dob is None:
+        return None
+    today = today or datetime.now(timezone.utc).date()
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    return age if 0 <= age <= 130 else None
+
+
+def _age_band_for_age(age: int | None) -> str | None:
+    if age is None:
+        return None
+    if age < 13:
+        return "child"
+    if age < 18:
+        return "teen"
+    if age >= 65:
+        return "senior"
+    return "adult"
+
+
+def _build_profile_context(row: dict | None, today: date | None = None) -> dict | None:
+    if not row:
+        return None
+
+    age = _derive_age(row.get("date_of_birth"), today=today)
+    gender = row.get("gender")
+    sex = gender if gender in {"male", "female"} else None
+
+    context = {
+        "life_stage": row.get("life_stage"),
+        "pregnancy_status": row.get("pregnancy_status"),
+        "reference_source": row.get("reference_source"),
+        "date_of_birth": row.get("date_of_birth"),
+        "gender": gender,
+        "age": age,
+        "age_band": _age_band_for_age(age),
+        "sex": sex,
+    }
+    return {k: v for k, v in context.items() if v is not None}
+
+
 def _fetch_supplement_logs(supabase: Client, user_id: str) -> list[dict]:
     """
     Fetch supplement_logs + nutrient_entries for the user.
@@ -93,14 +146,13 @@ def _fetch_supplement_logs(supabase: Client, user_id: str) -> list[dict]:
 
 def _fetch_profile_context(supabase: Client, user_id: str) -> dict | None:
     """
-    Fetch life_stage + pregnancy_status + reference_source for the analysis
-    engine. Returns None when the profile row is missing (engine defaults to
-    adult life_stage and 'kdca' reference source).
+    Fetch demographic context for the analysis engine. Returns None when the
+    profile row is missing (engine defaults to adult life_stage and kdca).
     """
     try:
         resp = (
             supabase.table("profiles")
-            .select("life_stage, pregnancy_status, reference_source")
+            .select("life_stage, pregnancy_status, reference_source, date_of_birth, gender")
             .eq("id", user_id)
             .maybe_single()
             .execute()
@@ -108,7 +160,7 @@ def _fetch_profile_context(supabase: Client, user_id: str) -> dict | None:
     except Exception as exc:
         logger.warning("profile fetch failed for user=%s: %s", user_id, exc)
         return None
-    return resp.data or None
+    return _build_profile_context(resp.data)
 
 
 def _gate_logs_by_product_type(logs: list[dict]) -> tuple[list[dict], list[dict]]:

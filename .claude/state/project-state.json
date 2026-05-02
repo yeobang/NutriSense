@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-02",
     "owner": "codex",
-    "summary": "Completed T1.2: mobile profile setup now captures a validated ISO date_of_birth instead of age/null DOB and supports gender prefer_not_to_say across translations. Marked T1.2 done in the pre-launch plan. Next: T1.3 age/sex threshold selection in analysis."
+    "summary": "Completed T1.3: analysis_service derives age, age_band, and sex from profile date_of_birth/gender, and the analysis engine can resolve thresholds by per_demographic, per_sex, per_age_band, per_life_stage, then default value. Track 1 is now complete; next repo task is T4.1 OCR corpus or T2.1 Vitamin A rules while T5.2 remains external."
   }
 }

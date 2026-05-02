@@ -30,6 +30,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - Gender choices now include `prefer_not_to_say` and all four supported UI languages have DOB/gender copy.
 - `docs/product/pre-launch-strategy-plan.md` marks T1.2 as done. Next Track 1 step is T1.3 age/sex threshold selection in analysis.
 
+**T1.3 demographic threshold selection path**
+
+- `analysis_service` now derives `age`, `age_band`, and `sex` from profile `date_of_birth`/`gender`.
+- The analysis engine now resolves thresholds in this order: `per_demographic`, `per_sex`, `per_age_band`, `per_life_stage`, then top-level `value`.
+- `docs/product/pre-launch-strategy-plan.md` marks Track 1 complete. Next strategic repo task is T4.1 OCR corpus or T2.1 Vitamin A rules; T5.2 Gemini paid-tier key remains external.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -52,9 +58,9 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Continue Track 1 from `docs/product/pre-launch-strategy-plan.md`: T1.3 thread age/sex into analysis thresholds.
-2. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
-3. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
+1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
+2. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
+3. Start T2.1 Vitamin A rules across KDCA/NIH/CNS/MHLW.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
 5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 

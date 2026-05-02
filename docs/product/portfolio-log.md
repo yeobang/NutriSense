@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — T1.3 demographic threshold selection path
+
+- **Decision**: Thread demographic context into analysis and add age/sex-aware threshold resolution.
+- **Rationale**: T1.1/T1.2 made `date_of_birth` and `gender` available; the engine now derives `age`, `age_band`, and `sex` and can prefer `per_demographic`, `per_sex`, and `per_age_band` threshold values before falling back to existing `per_life_stage` values. Existing rules remain compatible, and Track 2 can now add richer demographic data without changing engine control flow.
+- **Owner**: Codex
+- **Links**: `backend-api/app/services/analysis_service.py`, `backend-api/app/analysis/engine.py`, `backend-api/tests/test_analysis_engine.py`, `backend-api/tests/test_analysis_service.py`.
+
 ### 2026-05-02 — T1.2 mobile DOB and gender capture fixed
 
 - **Decision**: Replace profile setup age capture with validated `date_of_birth` entry and add `prefer_not_to_say` to gender choices.

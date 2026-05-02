@@ -62,7 +62,6 @@ Profile-aware thresholds:
   "pregnant" or "lactating" overrides life_stage.
 
 Not implemented in this pass:
-  - Sex- and age-bin-specific adjustments within a life_stage
   - Equivalence map (Vitamin D2 ≡ Vitamin D3 for duplicate detection)
   - Conditions/medications-driven contraindication flags
 """
@@ -192,13 +191,70 @@ def _resolve_life_stage(profile_context: dict | None) -> str:
     return stage if stage in {"child", "teen", "adult", "senior", "pregnant", "lactating"} else "adult"
 
 
-def _resolve_threshold(threshold: dict | None, life_stage: str) -> float | None:
+def _resolve_age_band(profile_context: dict | None) -> str | None:
+    if not profile_context:
+        return None
+    band = (profile_context.get("age_band") or "").lower()
+    return band if band in {"child", "teen", "adult", "senior"} else None
+
+
+def _resolve_sex(profile_context: dict | None) -> str | None:
+    if not profile_context:
+        return None
+    sex = (profile_context.get("sex") or "").lower()
+    if sex in {"male", "female"}:
+        return sex
+    gender = (profile_context.get("gender") or "").lower()
+    return gender if gender in {"male", "female"} else None
+
+
+def _demographic_keys(life_stage: str, age_band: str | None, sex: str | None) -> list[str]:
+    keys: list[str] = []
+    if age_band and sex:
+        keys.append(f"{life_stage}:{age_band}:{sex}")
+        keys.append(f"{age_band}:{sex}")
+    if sex:
+        keys.append(f"{life_stage}:{sex}")
+        keys.append(sex)
+    if age_band:
+        keys.append(f"{life_stage}:{age_band}")
+        keys.append(age_band)
+    keys.append(life_stage)
+    return keys
+
+
+def _resolve_threshold(
+    threshold: dict | None,
+    life_stage: str,
+    profile_context: dict | None = None,
+) -> float | None:
     """
-    Pick per_life_stage[stage] if defined, else fall back to top-level value.
+    Pick the most specific demographic threshold available.
+
+    Supported optional rule shapes:
+      - per_demographic: {"adult:female": 18, "senior:male": 9}
+      - per_sex: {"female": 18, "male": 8}
+      - per_age_band: {"teen": 11, "senior": 8}
+      - per_life_stage: {"pregnant": 27, "adult": 14}
+
+    Existing rules only define per_life_stage today; fallbacks keep current
+    behaviour unchanged until source data is expanded.
     Returns None when no threshold is set (e.g. no UL established).
     """
     if not threshold:
         return None
+    age_band = _resolve_age_band(profile_context)
+    sex = _resolve_sex(profile_context)
+    per_demographic = threshold.get("per_demographic") or {}
+    for key in _demographic_keys(life_stage, age_band, sex):
+        if key in per_demographic:
+            return per_demographic[key]
+    per_sex = threshold.get("per_sex") or {}
+    if sex in per_sex:
+        return per_sex[sex]
+    per_age_band = threshold.get("per_age_band") or {}
+    if age_band in per_age_band:
+        return per_age_band[age_band]
     per_stage = threshold.get("per_life_stage") or {}
     if life_stage in per_stage:
         return per_stage[life_stage]
@@ -223,10 +279,10 @@ def classify_nutrients(
             nutrient_entry_id (str|None), name (str), quantity (float|None),
             unit (str|None), catalog_id (str|None)
         rules_version: e.g. "1.0.0"
-        profile_context: Optional {"life_stage": str, "pregnancy_status": str | None}.
-            When provided, RDA / UL are resolved against the rule's per_life_stage
-            block. pregnancy_status of "pregnant" / "lactating" overrides life_stage.
-            When None, the top-level (adult-default) value is used.
+        profile_context: Optional demographic context. When provided, RDA / UL
+            are resolved from demographic-specific rule values when present,
+            falling back to per_life_stage and then top-level adult defaults.
+            When None, the top-level value is used.
 
     Returns:
         (classifications, summary_counts, summary_display, overall_status,
@@ -280,8 +336,8 @@ def classify_nutrients(
             continue
 
         rule_unit = nutrient_rule.get("unit", unit)
-        ul_value = _resolve_threshold(nutrient_rule.get("upper_limit"), life_stage)
-        ref_value = _resolve_threshold(nutrient_rule.get("reference_intake"), life_stage)
+        ul_value = _resolve_threshold(nutrient_rule.get("upper_limit"), life_stage, profile_context)
+        ref_value = _resolve_threshold(nutrient_rule.get("reference_intake"), life_stage, profile_context)
 
         if ul_value is not None and quantity > ul_value:
             classification = "reduce"

@@ -23,13 +23,13 @@ Ship NUTRISENSE with:
 
 ## Track 1 — Demographic Data Exposure
 
-Schema already has `profiles.date_of_birth` and `profiles.gender`; the missing work is API exposure, mobile input correctness, and analysis engine use.
+Schema already has `profiles.date_of_birth` and `profiles.gender`; Track 1 is complete as of 2026-05-02. Broader accuracy now depends on Track 2 adding age/sex-aware values to the source rules.
 
 | Task | Description | Current status | Priority | Notes |
 |---|---|---:|---:|---|
 | T1.1 | Expose `date_of_birth` and `gender` in `ProfileResponse` / `ProfileUpdateRequest` | `done` | HIGH | Implemented in backend profile schema/service/tests on 2026-05-02. |
 | T1.2 | Add date-of-birth and gender input to mobile profile setup | `done` | HIGH | `profile-setup.tsx` now collects ISO `date_of_birth`, validates `YYYY-MM-DD`, and supports `prefer_not_to_say` gender. |
-| T1.3 | Select thresholds by `(age_band, sex, life_stage, pregnancy)` | `partial` | HIGH | Engine supports `life_stage`, `pregnancy_status`, and `reference_source`; age/sex-specific thresholds are explicitly listed as not implemented in `analysis_service.py` / `engine.py`. |
+| T1.3 | Select thresholds by `(age_band, sex, life_stage, pregnancy)` | `done` | HIGH | Profile context now derives `age`, `age_band`, and `sex`; engine resolution supports demographic, sex, age-band, life-stage, and default fallbacks. Rules still need Track 2 data expansion for broader nutrient coverage. |
 
 ## Track 2 — Rules Expansion: 8 -> 20+
 

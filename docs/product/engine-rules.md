@@ -184,6 +184,7 @@ Image (from Supabase Storage)
 - [ ] Expand the rules set beyond 8 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (Vitamin A, B-complex group, Folate, Iodine, Selenium, Copper at minimum).
 - [ ] `DUPLICATE_NUTRIENT` detection: how is "same or functionally similar" defined? (Vitamin D2 vs D3, different magnesium forms). Needs a defined equivalence map in `1.0.0.json`.
 - [ ] Per-profile threshold adjustments: do conditions or medications adjust classification thresholds? (e.g., hypothyroidism and iodine). Needs product + safety review decision.
+- [x] Age/sex threshold selection path: **implemented** — profile DOB/gender derive `age_band` and `sex`; threshold resolution supports `per_demographic`, `per_sex`, `per_age_band`, `per_life_stage`, then `value`. Current rules mostly use `per_life_stage`; Track 2 adds broader nutrient data.
 - [ ] Caution rule coverage: which condition/medication pairs are covered at MVP launch? Needs a defined MVP scope list.
 - [ ] Multilingual alias seed: initial set of canonical ingredients with ko/en/ja/zh aliases needed before launch.
 - [x] OCR confidence thresholds: **decided** — high ≥ 0.85, low < 0.70 (env-configurable defaults).

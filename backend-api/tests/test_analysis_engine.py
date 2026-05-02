@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.analysis.engine import _rules_cache, classify_nutrients, load_rules
+from app.analysis.engine import _resolve_threshold, _rules_cache, classify_nutrients, load_rules
 
 RULES_VERSION = "1.0.0"
 
@@ -309,6 +309,34 @@ class TestProfileContext:
             entries, RULES_VERSION, {"life_stage": "alien"}
         )
         assert classifications[0].classification == "keep"
+
+    def test_demographic_threshold_prefers_age_sex_override(self):
+        threshold = {
+            "value": 100,
+            "per_life_stage": {"adult": 90},
+            "per_age_band": {"adult": 80},
+            "per_sex": {"female": 70},
+            "per_demographic": {
+                "adult:female": 60,
+                "adult:adult:female": 50,
+            },
+        }
+        assert _resolve_threshold(
+            threshold,
+            "adult",
+            {"age_band": "adult", "sex": "female"},
+        ) == 50
+
+    def test_demographic_threshold_falls_back_to_life_stage(self):
+        threshold = {
+            "value": 100,
+            "per_life_stage": {"senior": 80},
+        }
+        assert _resolve_threshold(
+            threshold,
+            "senior",
+            {"age_band": "senior", "gender": "prefer_not_to_say"},
+        ) == 80
 
 
 # ---------------------------------------------------------------------------

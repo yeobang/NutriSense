@@ -19,12 +19,13 @@ Supabase client is mocked; no network calls made.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException
 
-from app.services.analysis_service import create_analysis_run, get_analysis_result
+from app.services.analysis_service import _build_profile_context, create_analysis_run, get_analysis_result
 
 RULES_VERSION = "1.0.0"
 MOCK_USER_ID = str(uuid.uuid4())
@@ -137,6 +138,42 @@ def _make_get_supabase(run_row, result_row) -> MagicMock:
 
     sb.table.side_effect = table_side_effect
     return sb
+
+
+# ---------------------------------------------------------------------------
+# Section 1: Product type gate in create_analysis_run
+# ---------------------------------------------------------------------------
+
+
+class TestProfileContextBuilder:
+    def test_derives_age_band_and_sex_from_profile(self):
+        context = _build_profile_context(
+            {
+                "life_stage": "adult",
+                "pregnancy_status": "not_applicable",
+                "reference_source": "kdca",
+                "date_of_birth": "1990-05-20",
+                "gender": "female",
+            },
+            today=date(2026, 5, 2),
+        )
+        assert context["age"] == 35
+        assert context["age_band"] == "adult"
+        assert context["sex"] == "female"
+        assert context["gender"] == "female"
+
+    def test_prefer_not_to_say_gender_has_no_sex_key(self):
+        context = _build_profile_context(
+            {
+                "life_stage": "adult",
+                "date_of_birth": "2010-01-01",
+                "gender": "prefer_not_to_say",
+            },
+            today=date(2026, 5, 2),
+        )
+        assert context["age_band"] == "teen"
+        assert context["gender"] == "prefer_not_to_say"
+        assert "sex" not in context
 
 
 # ---------------------------------------------------------------------------
