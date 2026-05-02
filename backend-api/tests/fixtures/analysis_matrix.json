@@ -1,0 +1,580 @@
+{
+  "rules_version": "1.0.0",
+  "personas": [
+    {
+      "id": "kr_30m",
+      "label": "KR 30M",
+      "profile_context": {
+        "reference_source": "kdca",
+        "life_stage": "adult",
+        "age_band": "adult",
+        "sex": "male"
+      }
+    },
+    {
+      "id": "kr_65f",
+      "label": "KR 65F",
+      "profile_context": {
+        "reference_source": "kdca",
+        "life_stage": "senior",
+        "age_band": "senior",
+        "sex": "female"
+      }
+    },
+    {
+      "id": "jp_pregnant",
+      "label": "JP pregnant adult",
+      "profile_context": {
+        "reference_source": "mhlw",
+        "life_stage": "adult",
+        "age_band": "adult",
+        "sex": "female",
+        "pregnancy_status": "pregnant"
+      }
+    },
+    {
+      "id": "us_25m",
+      "label": "US 25M",
+      "profile_context": {
+        "reference_source": "nih",
+        "life_stage": "adult",
+        "age_band": "adult",
+        "sex": "male"
+      }
+    },
+    {
+      "id": "cn_17m",
+      "label": "CN 17M",
+      "profile_context": {
+        "reference_source": "cns",
+        "life_stage": "teen",
+        "age_band": "teen",
+        "sex": "male"
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "multivitamin",
+      "label": "Multivitamin baseline",
+      "ingredients": [
+        {
+          "name": "Vitamin D",
+          "quantity": 1000,
+          "unit": "IU"
+        },
+        {
+          "name": "Vitamin C",
+          "quantity": 500,
+          "unit": "mg"
+        },
+        {
+          "name": "Vitamin B12",
+          "quantity": 25,
+          "unit": "mcg"
+        },
+        {
+          "name": "Zinc",
+          "quantity": 15,
+          "unit": "mg"
+        }
+      ]
+    },
+    {
+      "id": "omega_3_high_d",
+      "label": "Omega-3 with high vitamin D",
+      "ingredients": [
+        {
+          "name": "Fish Oil",
+          "quantity": 1200,
+          "unit": "mg"
+        },
+        {
+          "name": "Vitamin D3",
+          "quantity": 5000,
+          "unit": "IU"
+        }
+      ]
+    },
+    {
+      "id": "b_complex_high_niacin",
+      "label": "B-complex high niacin",
+      "ingredients": [
+        {
+          "name": "Thiamin",
+          "quantity": 1.2,
+          "unit": "mg"
+        },
+        {
+          "name": "Riboflavin",
+          "quantity": 1.5,
+          "unit": "mg"
+        },
+        {
+          "name": "Niacin",
+          "quantity": 60,
+          "unit": "mg"
+        },
+        {
+          "name": "Pyridoxine",
+          "quantity": 2,
+          "unit": "mg"
+        },
+        {
+          "name": "Biotin",
+          "quantity": 300,
+          "unit": "mcg"
+        }
+      ]
+    },
+    {
+      "id": "prenatal_core",
+      "label": "Prenatal core",
+      "ingredients": [
+        {
+          "name": "Folic Acid",
+          "quantity": 600,
+          "unit": "mcg"
+        },
+        {
+          "name": "Iron",
+          "quantity": 27,
+          "unit": "mg"
+        },
+        {
+          "name": "Iodine",
+          "quantity": 220,
+          "unit": "mcg"
+        },
+        {
+          "name": "Vitamin D",
+          "quantity": 600,
+          "unit": "IU"
+        }
+      ]
+    },
+    {
+      "id": "kid_vitamin_high_a",
+      "label": "Kid vitamin high vitamin A",
+      "ingredients": [
+        {
+          "name": "Vitamin A",
+          "quantity": 1500,
+          "unit": "mcg"
+        },
+        {
+          "name": "Vitamin E",
+          "quantity": 12,
+          "unit": "mg"
+        },
+        {
+          "name": "Vitamin K2",
+          "quantity": 45,
+          "unit": "mcg"
+        }
+      ]
+    }
+  ],
+  "expectations": {
+    "kr_30m": {
+      "multivitamin": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin D": "WITHIN_RANGE",
+          "Vitamin C": "WITHIN_RANGE",
+          "Vitamin B12": "WITHIN_RANGE",
+          "Zinc": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "omega_3_high_d": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 1,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Fish Oil": "WITHIN_RANGE",
+          "Vitamin D3": "ABOVE_UPPER_LIMIT"
+        },
+        "warning_keys": []
+      },
+      "b_complex_high_niacin": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Thiamin": "WITHIN_RANGE",
+          "Riboflavin": "WITHIN_RANGE",
+          "Niacin": "ABOVE_UPPER_LIMIT",
+          "Pyridoxine": "WITHIN_RANGE",
+          "Biotin": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "prenatal_core": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Folic Acid": "WITHIN_RANGE",
+          "Iron": "WITHIN_RANGE",
+          "Iodine": "WITHIN_RANGE",
+          "Vitamin D": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "kid_vitamin_high_a": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 2,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin A": "WITHIN_RANGE",
+          "Vitamin E": "WITHIN_RANGE",
+          "Vitamin K2": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      }
+    },
+    "kr_65f": {
+      "multivitamin": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin D": "WITHIN_RANGE",
+          "Vitamin C": "WITHIN_RANGE",
+          "Vitamin B12": "WITHIN_RANGE",
+          "Zinc": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "omega_3_high_d": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 1,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Fish Oil": "WITHIN_RANGE",
+          "Vitamin D3": "ABOVE_UPPER_LIMIT"
+        },
+        "warning_keys": []
+      },
+      "b_complex_high_niacin": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Thiamin": "WITHIN_RANGE",
+          "Riboflavin": "WITHIN_RANGE",
+          "Niacin": "ABOVE_UPPER_LIMIT",
+          "Pyridoxine": "WITHIN_RANGE",
+          "Biotin": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "prenatal_core": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 3,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Folic Acid": "WITHIN_RANGE",
+          "Iron": "WITHIN_RANGE",
+          "Iodine": "WITHIN_RANGE",
+          "Vitamin D": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      },
+      "kid_vitamin_high_a": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 2,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin A": "WITHIN_RANGE",
+          "Vitamin E": "WITHIN_RANGE",
+          "Vitamin K2": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      }
+    },
+    "jp_pregnant": {
+      "multivitamin": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin D": "WITHIN_RANGE",
+          "Vitamin C": "WITHIN_RANGE",
+          "Vitamin B12": "WITHIN_RANGE",
+          "Zinc": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "omega_3_high_d": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 0,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Fish Oil": "BELOW_REFERENCE_INTAKE",
+          "Vitamin D3": "ABOVE_UPPER_LIMIT"
+        },
+        "warning_keys": []
+      },
+      "b_complex_high_niacin": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Thiamin": "WITHIN_RANGE",
+          "Riboflavin": "WITHIN_RANGE",
+          "Niacin": "ABOVE_UPPER_LIMIT",
+          "Pyridoxine": "WITHIN_RANGE",
+          "Biotin": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "prenatal_core": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 3,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Folic Acid": "WITHIN_RANGE",
+          "Iron": "WITHIN_RANGE",
+          "Iodine": "BELOW_REFERENCE_INTAKE",
+          "Vitamin D": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "kid_vitamin_high_a": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 2,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin A": "WITHIN_RANGE",
+          "Vitamin E": "WITHIN_RANGE",
+          "Vitamin K2": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      }
+    },
+    "us_25m": {
+      "multivitamin": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin D": "WITHIN_RANGE",
+          "Vitamin C": "WITHIN_RANGE",
+          "Vitamin B12": "WITHIN_RANGE",
+          "Zinc": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "omega_3_high_d": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 0,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Fish Oil": "BELOW_REFERENCE_INTAKE",
+          "Vitamin D3": "ABOVE_UPPER_LIMIT"
+        },
+        "warning_keys": []
+      },
+      "b_complex_high_niacin": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Thiamin": "WITHIN_RANGE",
+          "Riboflavin": "WITHIN_RANGE",
+          "Niacin": "ABOVE_UPPER_LIMIT",
+          "Pyridoxine": "WITHIN_RANGE",
+          "Biotin": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "prenatal_core": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Folic Acid": "WITHIN_RANGE",
+          "Iron": "WITHIN_RANGE",
+          "Iodine": "WITHIN_RANGE",
+          "Vitamin D": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "kid_vitamin_high_a": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 1,
+          "consider_adding": 2,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin A": "WITHIN_RANGE",
+          "Vitamin E": "BELOW_REFERENCE_INTAKE",
+          "Vitamin K2": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      }
+    },
+    "cn_17m": {
+      "multivitamin": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin D": "WITHIN_RANGE",
+          "Vitamin C": "WITHIN_RANGE",
+          "Vitamin B12": "WITHIN_RANGE",
+          "Zinc": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "omega_3_high_d": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 1,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Fish Oil": "WITHIN_RANGE",
+          "Vitamin D3": "ABOVE_UPPER_LIMIT"
+        },
+        "warning_keys": []
+      },
+      "b_complex_high_niacin": {
+        "overall_status": "attention_needed",
+        "summary_counts": {
+          "reduce": 1,
+          "keep": 3,
+          "consider_adding": 1,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Thiamin": "BELOW_REFERENCE_INTAKE",
+          "Riboflavin": "WITHIN_RANGE",
+          "Niacin": "ABOVE_UPPER_LIMIT",
+          "Pyridoxine": "WITHIN_RANGE",
+          "Biotin": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "prenatal_core": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 4,
+          "consider_adding": 0,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Folic Acid": "WITHIN_RANGE",
+          "Iron": "WITHIN_RANGE",
+          "Iodine": "WITHIN_RANGE",
+          "Vitamin D": "WITHIN_RANGE"
+        },
+        "warning_keys": []
+      },
+      "kid_vitamin_high_a": {
+        "overall_status": "on_track",
+        "summary_counts": {
+          "reduce": 0,
+          "keep": 1,
+          "consider_adding": 2,
+          "unclassified": 0
+        },
+        "reason_codes": {
+          "Vitamin A": "WITHIN_RANGE",
+          "Vitamin E": "BELOW_REFERENCE_INTAKE",
+          "Vitamin K2": "BELOW_REFERENCE_INTAKE"
+        },
+        "warning_keys": []
+      }
+    }
+  }
+}

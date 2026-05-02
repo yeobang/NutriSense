@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-03",
     "owner": "codex",
-    "summary": "Completed T2.3: added Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 to KDCA/NIH/CNS/MHLW rules, raising deterministic coverage to 20 nutrients. Tests cover T2.3 aliases, source-file presence, and iodine UL behavior. Next repo task is T3 persona/product matrix and backend E2E validation while T2.4 and T5.2 remain external."
+    "summary": "Completed T3 backend validation: added a 5-persona x 5-product analysis matrix fixture with 25 expected outputs and a backend E2E test that verifies status, counts, reason codes, and warnings. T3.1-T3.3 are done; T3.4 remains partial until mobile Detox or equivalent Expo E2E is configured."
   }
 }

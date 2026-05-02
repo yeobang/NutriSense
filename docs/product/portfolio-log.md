@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-03 — T3 backend analysis matrix added
+
+- **Decision**: Add a canonical 5 persona x 5 product backend validation matrix.
+- **Rationale**: Launch validation needs more than isolated unit tests. The new fixture locks expected deterministic outputs for KR 30M, KR 65F, JP pregnant adult, US 25M, and CN 17M across multivitamin, omega-3/high-D, high-niacin B-complex, prenatal, and kid-vitamin cases. Backend T3 is covered; mobile Detox remains a separate harness gap.
+- **Owner**: Codex
+- **Links**: `backend-api/tests/fixtures/analysis_matrix.json`, `backend-api/tests/test_analysis_matrix_e2e.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-03 — T2.3 20+ rules baseline completed
 
 - **Decision**: Add Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 to all four deterministic rule sources.

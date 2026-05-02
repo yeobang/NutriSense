@@ -48,10 +48,10 @@ Backend unit coverage is healthy, but persona/product matrix validation is not b
 
 | Task | Description | Current status | Priority | Notes |
 |---|---|---:|---:|---|
-| T3.1 | Define 5 demographic personas: KR 30M, KR 65F, JP pregnant, US 25M, CN 17M | `not_started` | MED | No canonical persona fixture found. |
-| T3.2 | Define 5 golden products: multivitamin, omega-3, B-complex, prenatal, kid vitamin | `not_started` | MED | No product fixture matrix found. |
-| T3.3 | Define expected outputs for 25 persona × product combinations | `not_started` | MED | Existing tests cover selected engine scenarios, not the full launch matrix. |
-| T3.4 | Add backend E2E + mobile Detox automation | `not_started` | MED | Backend has pytest E2E; no Detox/mobile E2E harness found. |
+| T3.1 | Define 5 demographic personas: KR 30M, KR 65F, JP pregnant, US 25M, CN 17M | `done` | MED | Canonical persona fixture added in `backend-api/tests/fixtures/analysis_matrix.json`. |
+| T3.2 | Define 5 golden products: multivitamin, omega-3, B-complex, prenatal, kid vitamin | `done` | MED | Golden product fixture added in `backend-api/tests/fixtures/analysis_matrix.json`. |
+| T3.3 | Define expected outputs for 25 persona × product combinations | `done` | MED | Expected status/count/reason-code/warning matrix added for all 25 combinations. |
+| T3.4 | Add backend E2E + mobile Detox automation | `partial` | MED | Backend matrix E2E added in `test_analysis_matrix_e2e.py`; mobile Detox harness is not installed/configured yet. |
 
 ## Track 4 — OCR Quality Gate
 
