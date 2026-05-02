@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — T1.2 mobile DOB and gender capture fixed
+
+- **Decision**: Replace profile setup age capture with validated `date_of_birth` entry and add `prefer_not_to_say` to gender choices.
+- **Rationale**: The prior mobile flow collected age but wrote `date_of_birth = null`, so demographic-aware analysis had no durable age input. T1.3 needs a real DOB plus gender value in `profiles` before age/sex threshold selection can be implemented.
+- **Owner**: Codex
+- **Links**: `nutriSenseApp/app/profile-setup.tsx`, `nutriSenseApp/constants/translations.ts`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-02 — T1.1 profile demographics exposed in backend API
 
 - **Decision**: Expose `date_of_birth` and `gender` through `GET/PUT /v1/profile`.

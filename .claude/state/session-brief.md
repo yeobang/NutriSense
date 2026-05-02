@@ -24,6 +24,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - `ProfileResponse` and `ProfileUpdateRequest` validate `date_of_birth` as ISO date and `gender` as `male | female | other | prefer_not_to_say`.
 - `docs/product/pre-launch-strategy-plan.md` marks T1.1 as done. Next Track 1 step is T1.2 mobile DOB/gender input cleanup.
 
+**T1.2 mobile DOB/gender input cleanup**
+
+- `profile-setup.tsx` now collects `date_of_birth` as `YYYY-MM-DD`, validates it before save, and persists it instead of nulling DOB from an age field.
+- Gender choices now include `prefer_not_to_say` and all four supported UI languages have DOB/gender copy.
+- `docs/product/pre-launch-strategy-plan.md` marks T1.2 as done. Next Track 1 step is T1.3 age/sex threshold selection in analysis.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -46,7 +52,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Continue Track 1 from `docs/product/pre-launch-strategy-plan.md`: T1.2 fix mobile DOB/gender input, then T1.3 thread age/sex into analysis thresholds.
+1. Continue Track 1 from `docs/product/pre-launch-strategy-plan.md`: T1.3 thread age/sex into analysis thresholds.
 2. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
 3. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.

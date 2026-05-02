@@ -33,6 +33,9 @@ const GOAL_ICONS: Record<string, any> = {
 
 const ACTIVITY_IDS = ['sedentary', 'light', 'moderate', 'active'] as const;
 
+type Gender = 'male' | 'female' | 'other' | 'prefer_not_to_say';
+const GENDER_IDS: Gender[] = ['male', 'female', 'other', 'prefer_not_to_say'];
+
 type PregnancyStatus = 'not_applicable' | 'pregnant' | 'breastfeeding' | 'prefer_not_to_say';
 const PREGNANCY_IDS: PregnancyStatus[] = ['not_applicable', 'pregnant', 'breastfeeding', 'prefer_not_to_say'];
 
@@ -48,6 +51,17 @@ function parseLines(text: string): string[] {
   return text.split('\n').map(s => s.trim()).filter(Boolean);
 }
 
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
 export default function ProfileSetupScreen() {
   const { t } = useLanguage();
   const { session } = useAuth();
@@ -55,10 +69,10 @@ export default function ProfileSetupScreen() {
   const GOAL_IDS = ['energy', 'immunity', 'sleep', 'fitness', 'stress', 'cognitive', 'weight', 'heart'];
 
   const [step, setStep] = useState(0);
-  const [age, setAge] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
-  const [gender, setGender] = useState<'male' | 'female' | 'other' | null>(null);
+  const [gender, setGender] = useState<Gender | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
   const [pregnancyStatus, setPregnancyStatus] = useState<PregnancyStatus>('not_applicable');
@@ -84,18 +98,26 @@ export default function ProfileSetupScreen() {
       router.replace('/(tabs)');
       return;
     }
+    const trimmedDateOfBirth = dateOfBirth.trim();
+    if (trimmedDateOfBirth && !isValidIsoDate(trimmedDateOfBirth)) {
+      Alert.alert(
+        t.profileSetup.dateOfBirthInvalidTitle,
+        t.profileSetup.dateOfBirthInvalidMessage
+      );
+      return;
+    }
     setSaving(true);
     try {
       const updates: Record<string, unknown> = {
+        date_of_birth: trimmedDateOfBirth || null,
+        gender: gender ?? null,
         pregnancy_status: pregnancyStatus,
         reference_source: referenceSource,
         conditions: parseLines(conditionsText),
         medications: parseLines(medicationsText),
         allergies: parseLines(allergiesText),
         goals,
-        gender,
       };
-      if (age) updates.date_of_birth = null; // age is stored separately if needed
       // supabase-js types aren't generated for this project's schema, so cast.
       await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);
     } catch {
@@ -161,7 +183,7 @@ export default function ProfileSetupScreen() {
 
             <Text style={styles.fieldLabel}>{t.profileSetup.gender}</Text>
             <View style={styles.genderRow}>
-              {(['male', 'female', 'other'] as const).map(g => (
+              {GENDER_IDS.map(g => (
                 <TouchableOpacity
                   key={g}
                   style={[styles.genderBtn, gender === g && styles.genderBtnActive]}
@@ -174,7 +196,15 @@ export default function ProfileSetupScreen() {
               ))}
             </View>
 
-            <Input label={t.profileSetup.age} placeholder={t.profileSetup.agePlaceholder} value={age} onChangeText={setAge} keyboardType="numeric" leftIcon="calendar-outline" />
+            <Input
+              label={t.profileSetup.dateOfBirth}
+              placeholder={t.profileSetup.dateOfBirthPlaceholder}
+              value={dateOfBirth}
+              onChangeText={setDateOfBirth}
+              autoCapitalize="none"
+              leftIcon="calendar-outline"
+              hint={t.profileSetup.dateOfBirthHint}
+            />
             <Input label={t.profileSetup.weight} placeholder={t.profileSetup.weightPlaceholder} value={weight} onChangeText={setWeight} keyboardType="numeric" leftIcon="barbell-outline" />
             <Input label={t.profileSetup.height} placeholder={t.profileSetup.heightPlaceholder} value={height} onChangeText={setHeight} keyboardType="numeric" leftIcon="resize-outline" />
           </View>
@@ -378,10 +408,12 @@ const styles = StyleSheet.create({
   sectionTitle: { ...Typography.headingLarge, color: Colors.textPrimary, marginBottom: Spacing.sm },
   sectionSubtitle: { ...Typography.bodyMedium, color: Colors.textSecondary, marginBottom: Spacing.xl },
   fieldLabel: { ...Typography.labelLarge, color: Colors.textPrimary, marginBottom: Spacing.sm },
-  genderRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.lg },
+  genderRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.lg },
   genderBtn: {
-    flex: 1,
+    flexBasis: (width - Spacing.lg * 2 - Spacing.sm) / 2,
+    minHeight: 48,
     paddingVertical: 12,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 1.5,
     borderColor: Colors.border,
