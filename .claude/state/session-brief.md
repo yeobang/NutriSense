@@ -48,6 +48,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - Rule coverage is now 15 nutrients across all four sources. Tests verify B-complex aliases, niacin UL behavior, biotin no-UL behavior, and source-file presence.
 - Values remain `provisional_bootstrap`; B005 medical review is still required before any `stable` promotion. Folate DFE and niacin form-specific handling remain normalization/safety follow-ups.
 
+**T2.3 remaining 20+ baseline rules**
+
+- Added Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 to `1.0.0-{kdca,nih,cns,mhlw}.json`.
+- Rule coverage is now 20 nutrients across all four sources. Tests verify T2.3 aliases, iodine UL behavior, and source-file presence.
+- Vitamin K2 uses total Vitamin K AI as a proxy because no separate K2 RDA/UL is established. All source files remain `provisional_bootstrap`; B005 medical review is still required before stable promotion.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -72,7 +78,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
 2. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
-3. Start T2.3 Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 rules.
+3. Start T3.1-T3.4 persona/product matrix and backend E2E validation.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
 5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 

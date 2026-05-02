@@ -12,7 +12,7 @@ Covers:
   8. classify_nutrients — MISSING_QUANTITY → keep with MISSING_QUANTITY code
   9. classify_nutrients — UNMATCHED_CATALOG → unclassified
   10. overall_status derivation: attention_needed, incomplete, on_track
-  11. Alias matching across the 15 nutrient rules
+  11. Alias matching across the 20 nutrient rules
   12. Empty entry list → returns empty classifications, on_track
   13. Profile context: per_life_stage thresholds (adult / pregnant / senior / child)
   14. Interaction warnings emitted when paired nutrients co-occur
@@ -52,19 +52,20 @@ class TestRulesLoading:
     def test_rules_load_successfully(self):
         rules = load_rules(RULES_VERSION)
         assert "nutrients" in rules
-        assert len(rules["nutrients"]) == 15
+        assert len(rules["nutrients"]) == 20
 
     def test_meta_preserved(self):
         rules = load_rules(RULES_VERSION)
         assert rules["_meta"]["rules_version"] == RULES_VERSION
         assert rules["_meta"]["status"] == "provisional_bootstrap"
 
-    def test_all_fifteen_nutrients_present(self):
+    def test_all_twenty_nutrients_present(self):
         rules = load_rules(RULES_VERSION)
         keys = {n["canonical_key"] for n in rules["nutrients"]}
         assert keys == {
             "vitamin_a", "vitamin_b1", "vitamin_b2", "vitamin_b3", "vitamin_b6",
-            "folate", "biotin", "vitamin_d", "vitamin_c", "magnesium", "omega_3",
+            "folate", "biotin", "iodine", "selenium", "copper", "vitamin_e",
+            "vitamin_k2", "vitamin_d", "vitamin_c", "magnesium", "omega_3",
             "zinc", "calcium", "vitamin_b12", "iron",
         }
 
@@ -80,6 +81,11 @@ class TestRulesLoading:
             "vitamin_b6": "mg",
             "folate": "mcg",
             "biotin": "mcg",
+            "iodine": "mcg",
+            "selenium": "mcg",
+            "copper": "mcg",
+            "vitamin_e": "mg",
+            "vitamin_k2": "mcg",
         }
         for key, unit in expected_units.items():
             assert by_key[key]["unit"] == unit
@@ -182,6 +188,13 @@ class TestClassifyNutrients:
         assert classifications[0].classification == "keep"
         assert classifications[0].reason_code == "WITHIN_RANGE"
 
+    def test_iodine_above_upper_limit_returns_reduce(self):
+        entries = [_entry("Iodine", quantity=3000.0, unit="mcg")]
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
+        assert classifications[0].classification == "reduce"
+        assert counts.reduce == 1
+
     def test_empty_entries_returns_on_track(self):
         classifications, counts, _, status, _, _ = classify_nutrients([], RULES_VERSION)
         assert classifications == []
@@ -283,6 +296,18 @@ class TestAliasMatching:
         classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert {c.reason_code for c in classifications} == {"WITHIN_RANGE"}
         assert counts.keep == 6
+
+    def test_t23_aliases_match_rules(self):
+        entries = [
+            _entry("Potassium Iodide", quantity=150.0, unit="mcg"),
+            _entry("Selenomethionine", quantity=60.0, unit="mcg"),
+            _entry("Copper Gluconate", quantity=900.0, unit="mcg"),
+            _entry("Alpha-Tocopherol", quantity=15.0, unit="mg"),
+            _entry("MK-7", quantity=120.0, unit="mcg"),
+        ]
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert {c.reason_code for c in classifications} == {"WITHIN_RANGE"}
+        assert counts.keep == 5
 
 
 # ---------------------------------------------------------------------------

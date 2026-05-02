@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-03 — T2.3 20+ rules baseline completed
+
+- **Decision**: Add Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 to all four deterministic rule sources.
+- **Rationale**: These nutrients were the remaining Track 2 launch-priority rules after Vitamin A and B-complex. Coverage is now 20 nutrients across KDCA/NIH/CNS/MHLW. Vitamin K2 uses total Vitamin K AI as a proxy because no separate K2 RDA/UL is established; all files remain `provisional_bootstrap` pending B005 medical review.
+- **Owner**: Codex
+- **Links**: `backend-api/app/analysis/rules/1.0.0-kdca.json`, `backend-api/app/analysis/rules/1.0.0-nih.json`, `backend-api/app/analysis/rules/1.0.0-cns.json`, `backend-api/app/analysis/rules/1.0.0-mhlw.json`, `backend-api/tests/test_analysis_engine.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-02 — T2.2 B-complex rules added
 
 - **Decision**: Add Vitamin B1, B2, B3, B6, Folate, and Biotin to all four deterministic rule sources.

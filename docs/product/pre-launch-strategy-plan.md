@@ -31,15 +31,15 @@ Schema already has `profiles.date_of_birth` and `profiles.gender`; Track 1 is co
 | T1.2 | Add date-of-birth and gender input to mobile profile setup | `done` | HIGH | `profile-setup.tsx` now collects ISO `date_of_birth`, validates `YYYY-MM-DD`, and supports `prefer_not_to_say` gender. |
 | T1.3 | Select thresholds by `(age_band, sex, life_stage, pregnancy)` | `done` | HIGH | Profile context now derives `age`, `age_band`, and `sex`; engine resolution supports demographic, sex, age-band, life-stage, and default fallbacks. Rules still need Track 2 data expansion for broader nutrient coverage. |
 
-## Track 2 — Rules Expansion: 15 -> 20+
+## Track 2 — Rules Expansion: 20+ baseline reached
 
-The catalog has grown to ~158 canonicals, but deterministic rules still cover the core nutrient set plus Vitamin A and B-complex nutrients. Vitamin A is represented as `mcg` RAE-equivalent input; folate is represented as `mcg` DFE-equivalent input. IU/form-specific Vitamin A conversion and folic-acid-vs-DFE conversion remain normalization follow-ups.
+The catalog has grown to ~158 canonicals. Deterministic rules now cover the core nutrient set plus Vitamin A, B-complex nutrients, iodine, selenium, copper, Vitamin E, and Vitamin K2. Vitamin A is represented as `mcg` RAE-equivalent input; folate is represented as `mcg` DFE-equivalent input; Vitamin K2 uses total Vitamin K AI as a proxy because no separate K2 RDA/UL is established. Form-specific conversions remain normalization follow-ups.
 
 | Task | Description | Current status | Priority | Notes |
 |---|---|---:|---:|---|
 | T2.1 | Add Vitamin A to all 4 source files | `done` | HIGH | Added to `1.0.0-{kdca,nih,cns,mhlw}.json` with demographic thresholds and alias coverage on 2026-05-02. |
 | T2.2 | Add B-complex: B1/B2/B3/B6/Folate/Biotin | `done` | MED | Added to all four source rule files on 2026-05-02. Values remain `provisional_bootstrap` pending B005 medical review. |
-| T2.3 | Add Iodine, Selenium, Copper, Vitamin E, Vitamin K2 | `not_started` | MED | Catalog/aliases exist; deterministic RDA/UL rules missing. |
+| T2.3 | Add Iodine, Selenium, Copper, Vitamin E, Vitamin K2 | `done` | MED | Added to all four source rule files on 2026-05-03. Vitamin K2 uses total Vitamin K AI proxy and no UL. |
 | T2.4 | Medical review and promote `provisional_bootstrap` -> `stable` | `external` | LOW | Requires qualified review of KDCA/NIH/CNS/MHLW values before stable release. |
 
 ## Track 3 — Cycle E2E Validation
@@ -103,9 +103,8 @@ This track was the remaining doc/code drift queue from the prior audit.
 
 ### Week 3
 
-1. T2.3 — add Iodine, Selenium, Copper, Vitamin E, Vitamin K2.
-2. T3.4 — add backend matrix E2E and mobile Detox automation.
-3. T5.3-T5.5 — production domain, monitoring, security/RLS/dependency review.
+1. T3.4 — add backend matrix E2E and mobile Detox automation.
+2. T5.3-T5.5 — production domain, monitoring, security/RLS/dependency review.
 
 ### Week 4 / Release Candidate
 

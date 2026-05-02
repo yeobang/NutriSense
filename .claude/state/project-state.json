@@ -7,8 +7,8 @@
   "expo": "in_progress",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-02",
+    "date": "2026-05-03",
     "owner": "codex",
-    "summary": "Completed T2.2: added Vitamin B1, B2, B3, B6, Folate, and Biotin to KDCA/NIH/CNS/MHLW rules, raising deterministic coverage to 15 nutrients. Tests now cover B-complex aliases, source-file presence, niacin UL behavior, and biotin no-UL behavior. Next repo task is T2.3 minerals/vitamins or T4.1 OCR corpus while T5.2 remains external."
+    "summary": "Completed T2.3: added Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 to KDCA/NIH/CNS/MHLW rules, raising deterministic coverage to 20 nutrients. Tests cover T2.3 aliases, source-file presence, and iodine UL behavior. Next repo task is T3 persona/product matrix and backend E2E validation while T2.4 and T5.2 remain external."
   }
 }

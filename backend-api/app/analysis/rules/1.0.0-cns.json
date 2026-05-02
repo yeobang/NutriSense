@@ -362,6 +362,225 @@
       "interactions": []
     },
     {
+      "canonical_key": "iodine",
+      "display_name": "Iodine",
+      "aliases": [
+        "Iodine",
+        "Iodide",
+        "Potassium Iodide",
+        "Kelp",
+        "Sea Kelp",
+        "???",
+        "????",
+        "??????",
+        "???",
+        "???????",
+        "?",
+        "???"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "iodine",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 120,
+        "per_life_stage": {
+          "child": 90,
+          "teen": 120,
+          "adult": 120,
+          "senior": 120,
+          "pregnant": 230,
+          "lactating": 240
+        }
+      },
+      "upper_limit": {
+        "value": 600,
+        "per_life_stage": {
+          "child": 400,
+          "teen": 600,
+          "adult": 600,
+          "senior": 600,
+          "pregnant": 600,
+          "lactating": 600
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "selenium",
+      "display_name": "Selenium",
+      "aliases": [
+        "Selenium",
+        "Selenomethionine",
+        "Sodium Selenite",
+        "Selenite",
+        "Selenate",
+        "???",
+        "???",
+        "?"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "selenium",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 60,
+        "per_life_stage": {
+          "child": 40,
+          "teen": 60,
+          "adult": 60,
+          "senior": 60,
+          "pregnant": 65,
+          "lactating": 78
+        }
+      },
+      "upper_limit": {
+        "value": 400,
+        "per_life_stage": {
+          "child": 200,
+          "teen": 400,
+          "adult": 400,
+          "senior": 400,
+          "pregnant": 400,
+          "lactating": 400
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "copper",
+      "display_name": "Copper",
+      "aliases": [
+        "Copper",
+        "Cu",
+        "Copper Gluconate",
+        "Copper Bisglycinate",
+        "Copper Sulfate",
+        "??",
+        "?",
+        "?"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "copper",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 800,
+        "per_life_stage": {
+          "child": 600,
+          "teen": 800,
+          "adult": 800,
+          "senior": 800,
+          "pregnant": 900,
+          "lactating": 1400
+        }
+      },
+      "upper_limit": {
+        "value": 8000,
+        "per_life_stage": {
+          "child": 4000,
+          "teen": 7000,
+          "adult": 8000,
+          "senior": 8000,
+          "pregnant": 8000,
+          "lactating": 8000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_e",
+      "display_name": "Vitamin E",
+      "aliases": [
+        "Vitamin E",
+        "Vit E",
+        "Alpha-Tocopherol",
+        "d-alpha Tocopherol",
+        "dl-alpha Tocopherol",
+        "Tocopherol",
+        "Tocotrienol",
+        "??? E",
+        "???E",
+        "????",
+        "????E",
+        "???????",
+        "???E",
+        "???"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_e",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 14,
+        "per_life_stage": {
+          "child": 9,
+          "teen": 14,
+          "adult": 14,
+          "senior": 14,
+          "pregnant": 14,
+          "lactating": 17
+        }
+      },
+      "upper_limit": {
+        "value": 700,
+        "per_life_stage": {
+          "child": 300,
+          "teen": 700,
+          "adult": 700,
+          "senior": 700,
+          "pregnant": 700,
+          "lactating": 700
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_k2",
+      "display_name": "Vitamin K2",
+      "aliases": [
+        "Vitamin K2",
+        "Vit K2",
+        "Menaquinone",
+        "Menaquinone-7",
+        "Menaquinone-4",
+        "MK-7",
+        "MK7",
+        "MK-4",
+        "MK4",
+        "??? K2",
+        "???K2",
+        "????",
+        "????K2",
+        "?????",
+        "???K2",
+        "???"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "vitamin_k2",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 80,
+        "per_life_stage": {
+          "child": 50,
+          "teen": 75,
+          "adult": 80,
+          "senior": 80,
+          "pregnant": 80,
+          "lactating": 80
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": [],
+      "notes": "Uses total Vitamin K AI as proxy; no separate K2 RDA/UL is established."
+    },
+    {
       "canonical_key": "vitamin_d",
       "display_name": "Vitamin D",
       "aliases": [
