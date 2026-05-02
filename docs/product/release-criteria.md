@@ -60,6 +60,7 @@ If shipping with known issues, list them in release notes with: **severity**, **
 
 ## References
 
+- Pre-launch plan: `docs/product/pre-launch-strategy-plan.md`
 - Codex skill: `.codex/skills/release-readiness-check/SKILL.md`
 - Agent: `.claude/agents/qa-release.md`
 - Portfolio log: `docs/product/portfolio-log.md`

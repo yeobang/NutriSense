@@ -32,16 +32,17 @@ Update this file with `.claude/state/project-state.json` after every task so the
   - `docs/product/domain-model.md`
   - `docs/product/i18n-localization.md`
 - API docs now use actual request/response fields: `lang`, `catalog_id`, localized `name`, `gemini-2.5-flash`, `/v1/analysis/preview`, `/v1/reports/*`, and `/v1/profile`.
+- Added `docs/product/pre-launch-strategy-plan.md` as the canonical Tracks 1-6 launch plan with implementation status and 4-week execution order.
 
 ---
 
 ## Next Work
 
-1. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
-2. Run release-readiness checks: backend pytest, mobile TypeScript, mobile lint, and at least one real label E2E through the current tunnel or production backend.
-3. Decide production backend hosting (B004).
-4. Implement recent-state capture screen before scan flow (B008).
-5. Expand deterministic rules beyond the 8 core nutrients and get medical/safety review before promoting rules from `provisional_bootstrap`.
+1. Start Track 1 from `docs/product/pre-launch-strategy-plan.md`: expose `date_of_birth`/`gender`, fix mobile DOB input, and thread age/sex into analysis thresholds.
+2. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
+3. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
+4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
+5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 
 ---
 

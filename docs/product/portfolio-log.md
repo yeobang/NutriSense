@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — Pre-launch strategy plan consolidated
+
+- **Decision**: Add `docs/product/pre-launch-strategy-plan.md` as the canonical launch-readiness plan for Tracks 1-6.
+- **Rationale**: The remaining release work was spread across state files, blockers, system architecture, engine rules, and release criteria. The new plan marks each task as `done`, `partial`, `not_started`, or `external`, and preserves the recommended 4-week execution order. Current analysis shows Track 6 is done, while Tracks 1-5 still contain product and infrastructure blockers.
+- **Owner**: Codex
+- **Links**: `docs/product/pre-launch-strategy-plan.md`, `docs/product/release-criteria.md`, `.claude/state/session-brief.md`, `.claude/state/project-state.json`.
+
 ### 2026-05-02 — Contract drift cleanup + state refresh
 
 - **Decision**: Finish the remaining doc/code drift cleanup from the Claude Code audit and prepare the accumulated OCR/catalog/backend/mobile fixes for git push.
