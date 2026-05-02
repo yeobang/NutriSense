@@ -31,14 +31,14 @@ Schema already has `profiles.date_of_birth` and `profiles.gender`; Track 1 is co
 | T1.2 | Add date-of-birth and gender input to mobile profile setup | `done` | HIGH | `profile-setup.tsx` now collects ISO `date_of_birth`, validates `YYYY-MM-DD`, and supports `prefer_not_to_say` gender. |
 | T1.3 | Select thresholds by `(age_band, sex, life_stage, pregnancy)` | `done` | HIGH | Profile context now derives `age`, `age_band`, and `sex`; engine resolution supports demographic, sex, age-band, life-stage, and default fallbacks. Rules still need Track 2 data expansion for broader nutrient coverage. |
 
-## Track 2 — Rules Expansion: 9 -> 20+
+## Track 2 — Rules Expansion: 15 -> 20+
 
-The catalog has grown to ~158 canonicals, but deterministic rules still cover only the core nutrient set plus Vitamin A. Vitamin A is represented as `mcg` RAE-equivalent input; IU/form-specific conversion remains a normalization follow-up because retinol and carotenoid conversions differ by source form.
+The catalog has grown to ~158 canonicals, but deterministic rules still cover the core nutrient set plus Vitamin A and B-complex nutrients. Vitamin A is represented as `mcg` RAE-equivalent input; folate is represented as `mcg` DFE-equivalent input. IU/form-specific Vitamin A conversion and folic-acid-vs-DFE conversion remain normalization follow-ups.
 
 | Task | Description | Current status | Priority | Notes |
 |---|---|---:|---:|---|
 | T2.1 | Add Vitamin A to all 4 source files | `done` | HIGH | Added to `1.0.0-{kdca,nih,cns,mhlw}.json` with demographic thresholds and alias coverage on 2026-05-02. |
-| T2.2 | Add B-complex: B1/B2/B3/B6/Folate/Biotin | `not_started` | MED | Catalog/aliases exist for many of these; rules do not. |
+| T2.2 | Add B-complex: B1/B2/B3/B6/Folate/Biotin | `done` | MED | Added to all four source rule files on 2026-05-02. Values remain `provisional_bootstrap` pending B005 medical review. |
 | T2.3 | Add Iodine, Selenium, Copper, Vitamin E, Vitamin K2 | `not_started` | MED | Catalog/aliases exist; deterministic RDA/UL rules missing. |
 | T2.4 | Medical review and promote `provisional_bootstrap` -> `stable` | `external` | LOW | Requires qualified review of KDCA/NIH/CNS/MHLW values before stable release. |
 
@@ -97,10 +97,9 @@ This track was the remaining doc/code drift queue from the prior audit.
 
 ### Next week
 
-1. T2.2 — add B-complex rules.
-2. T4.2 — add OCR regression metrics.
-3. T3.1-T3.3 — define personas, golden products, and expected outputs.
-4. T5.1 — decide hosting provider.
+1. T4.2 — add OCR regression metrics.
+2. T3.1-T3.3 — define personas, golden products, and expected outputs.
+3. T5.1 — decide hosting provider.
 
 ### Week 3
 

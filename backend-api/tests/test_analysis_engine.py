@@ -12,7 +12,7 @@ Covers:
   8. classify_nutrients — MISSING_QUANTITY → keep with MISSING_QUANTITY code
   9. classify_nutrients — UNMATCHED_CATALOG → unclassified
   10. overall_status derivation: attention_needed, incomplete, on_track
-  11. Alias matching across the 9 nutrient rules
+  11. Alias matching across the 15 nutrient rules
   12. Empty entry list → returns empty classifications, on_track
   13. Profile context: per_life_stage thresholds (adult / pregnant / senior / child)
   14. Interaction warnings emitted when paired nutrients co-occur
@@ -52,28 +52,38 @@ class TestRulesLoading:
     def test_rules_load_successfully(self):
         rules = load_rules(RULES_VERSION)
         assert "nutrients" in rules
-        assert len(rules["nutrients"]) == 9
+        assert len(rules["nutrients"]) == 15
 
     def test_meta_preserved(self):
         rules = load_rules(RULES_VERSION)
         assert rules["_meta"]["rules_version"] == RULES_VERSION
         assert rules["_meta"]["status"] == "provisional_bootstrap"
 
-    def test_all_nine_nutrients_present(self):
+    def test_all_fifteen_nutrients_present(self):
         rules = load_rules(RULES_VERSION)
         keys = {n["canonical_key"] for n in rules["nutrients"]}
         assert keys == {
-            "vitamin_a", "vitamin_d", "vitamin_c", "magnesium", "omega_3",
+            "vitamin_a", "vitamin_b1", "vitamin_b2", "vitamin_b3", "vitamin_b6",
+            "folate", "biotin", "vitamin_d", "vitamin_c", "magnesium", "omega_3",
             "zinc", "calcium", "vitamin_b12", "iron",
         }
 
     @pytest.mark.parametrize("source", ["kdca", "nih", "cns", "mhlw"])
-    def test_vitamin_a_present_in_all_sources(self, source):
+    def test_new_track_2_nutrients_present_in_all_sources(self, source):
         rules = load_rules(RULES_VERSION, source=source)
-        vitamin_a = [n for n in rules["nutrients"] if n["canonical_key"] == "vitamin_a"]
-        assert len(vitamin_a) == 1
-        assert vitamin_a[0]["unit"] == "mcg"
-        assert vitamin_a[0]["upper_limit"]["per_life_stage"]["adult"] is not None
+        by_key = {n["canonical_key"]: n for n in rules["nutrients"]}
+        expected_units = {
+            "vitamin_a": "mcg",
+            "vitamin_b1": "mg",
+            "vitamin_b2": "mg",
+            "vitamin_b3": "mg",
+            "vitamin_b6": "mg",
+            "folate": "mcg",
+            "biotin": "mcg",
+        }
+        for key, unit in expected_units.items():
+            assert by_key[key]["unit"] == unit
+            assert by_key[key]["reference_intake"]["per_life_stage"]["adult"] is not None
 
     def test_per_life_stage_blocks_present(self):
         """Every nutrient must define per_life_stage for both reference_intake and upper_limit."""
@@ -158,6 +168,19 @@ class TestClassifyNutrients:
         assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
         assert classifications[0].classification == "reduce"
         assert counts.reduce == 1
+
+    def test_niacin_above_upper_limit_returns_reduce(self):
+        entries = [_entry("Niacin", quantity=60.0, unit="mg")]
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
+        assert classifications[0].classification == "reduce"
+        assert counts.reduce == 1
+
+    def test_biotin_no_upper_limit_keeps_high_quantity(self):
+        entries = [_entry("Biotin", quantity=5000.0, unit="mcg")]
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].classification == "keep"
+        assert classifications[0].reason_code == "WITHIN_RANGE"
 
     def test_empty_entries_returns_on_track(self):
         classifications, counts, _, status, _, _ = classify_nutrients([], RULES_VERSION)
@@ -247,6 +270,19 @@ class TestAliasMatching:
         classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code != "UNMATCHED_CATALOG"
         assert classifications[0].classification == "keep"
+
+    def test_b_complex_aliases_match_rules(self):
+        entries = [
+            _entry("Thiamin", quantity=1.2, unit="mg"),
+            _entry("Riboflavin", quantity=1.5, unit="mg"),
+            _entry("Niacinamide", quantity=16.0, unit="mg"),
+            _entry("Pyridoxine", quantity=1.5, unit="mg"),
+            _entry("Folic Acid", quantity=400.0, unit="mcg"),
+            _entry("Vitamin H", quantity=30.0, unit="mcg"),
+        ]
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert {c.reason_code for c in classifications} == {"WITHIN_RANGE"}
+        assert counts.keep == 6
 
 
 # ---------------------------------------------------------------------------

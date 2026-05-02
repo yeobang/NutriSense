@@ -42,6 +42,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - Engine tests now expect 9 covered nutrients and verify Vitamin A matching, UL classification, and sex-specific threshold behavior.
 - `docs/product/pre-launch-strategy-plan.md` marks T2.1 done. Remaining Track 2 work starts at T2.2 B-complex; Vitamin A IU/form-specific conversion remains a normalization follow-up.
 
+**T2.2 B-complex rules across source files**
+
+- Added Vitamin B1, B2, B3, B6, Folate, and Biotin to `1.0.0-{kdca,nih,cns,mhlw}.json`.
+- Rule coverage is now 15 nutrients across all four sources. Tests verify B-complex aliases, niacin UL behavior, biotin no-UL behavior, and source-file presence.
+- Values remain `provisional_bootstrap`; B005 medical review is still required before any `stable` promotion. Folate DFE and niacin form-specific handling remain normalization/safety follow-ups.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -66,7 +72,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
 2. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
-3. Start T2.2 B-complex rules across KDCA/NIH/CNS/MHLW.
+3. Start T2.3 Iodine, Selenium, Copper, Vitamin E, and Vitamin K2 rules.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
 5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 

@@ -47,9 +47,9 @@ This engine covers **supplement and medicine labels**. The OCR pipeline, ingredi
 
 ## Reference values
 
-**Current status (2026-05-02)**: Rules ship as **per-source files**: `app/analysis/rules/1.0.0-{kdca,nih,cns,mhlw}.json`. The engine picks the file based on `profiles.reference_source` (default `kdca`); a user can be assigned `nih`/`cns`/`mhlw` instead. Each file holds the same canonical set (8 core nutrients: Vitamin D, Vitamin C, Magnesium, Omega-3, Zinc, Calcium, Vitamin B12, Iron) but with regulator-specific RDA/UL values. All files remain `status: provisional_bootstrap` and need medical review before stable promotion.
+**Current status (2026-05-02)**: Rules ship as **per-source files**: `app/analysis/rules/1.0.0-{kdca,nih,cns,mhlw}.json`. The engine picks the file based on `profiles.reference_source` (default `kdca`); a user can be assigned `nih`/`cns`/`mhlw` instead. Each file holds the same canonical set (15 nutrients: Vitamin A, B1, B2, B3, B6, B12, C, D, Folate, Biotin, Magnesium, Omega-3, Zinc, Calcium, Iron) but with regulator-specific RDA/UL values. All files remain `status: provisional_bootstrap` and need medical review before stable promotion.
 
-**Catalog-vs-rules gap**: `supplements_catalog` now has ~158 canonicals (post DSLD enrichment, 2026-05-02), but the rules files cover only 8. Ingredients outside the rules set are returned as `unclassified` (no per-nutrient threshold to compare against). Expanding the rules set is a launch blocker — see Open Questions.
+**Catalog-vs-rules gap**: `supplements_catalog` now has ~158 canonicals (post DSLD enrichment, 2026-05-02), but the rules files cover 15. Ingredients outside the rules set are returned as `unclassified` (no per-nutrient threshold to compare against). Expanding the rules set is a launch blocker — see Open Questions.
 
 **Rule**: Reference value source must be documented in the rules file alongside each nutrient's threshold. Do not mix sources without explicitly noting which authority each value comes from.
 
@@ -181,7 +181,7 @@ Image (from Supabase Storage)
 ## Open questions
 
 - [ ] Per-regulator value review: `1.0.0-{kdca,nih,cns,mhlw}.json` files exist but all are still `provisional_bootstrap`. Promote to `stable` requires per-source medical sign-off.
-- [ ] Expand the rules set beyond 9 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (B-complex group, Folate, Iodine, Selenium, Copper at minimum). Vitamin A is covered in all four source files as `mcg` RAE-equivalent input; IU/form-specific conversion is still a normalization follow-up.
+- [ ] Expand the rules set beyond 15 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (Iodine, Selenium, Copper, Vitamin E, Vitamin K2 at minimum). Vitamin A is covered in all four source files as `mcg` RAE-equivalent input, and folate is covered as `mcg` DFE-equivalent input; form-specific conversions are still normalization follow-ups.
 - [ ] `DUPLICATE_NUTRIENT` detection: how is "same or functionally similar" defined? (Vitamin D2 vs D3, different magnesium forms). Needs a defined equivalence map in `1.0.0.json`.
 - [ ] Per-profile threshold adjustments: do conditions or medications adjust classification thresholds? (e.g., hypothyroidism and iodine). Needs product + safety review decision.
 - [x] Age/sex threshold selection path: **implemented** — profile DOB/gender derive `age_band` and `sex`; threshold resolution supports `per_demographic`, `per_sex`, `per_age_band`, `per_life_stage`, then `value`. Current rules mostly use `per_life_stage`; Track 2 adds broader nutrient data.

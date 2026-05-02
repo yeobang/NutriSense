@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-02",
     "owner": "codex",
-    "summary": "Completed T2.1: added Vitamin A to KDCA/NIH/CNS/MHLW rules with demographic-aware mcg RAE-equivalent thresholds and aliases, updated analysis engine tests to 9 nutrients, and documented the remaining IU/form-specific normalization caveat. Next repo task is T2.2 B-complex rules or T4.1 OCR corpus while T5.2 remains external."
+    "summary": "Completed T2.2: added Vitamin B1, B2, B3, B6, Folate, and Biotin to KDCA/NIH/CNS/MHLW rules, raising deterministic coverage to 15 nutrients. Tests now cover B-complex aliases, source-file presence, niacin UL behavior, and biotin no-UL behavior. Next repo task is T2.3 minerals/vitamins or T4.1 OCR corpus while T5.2 remains external."
   }
 }

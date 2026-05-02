@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — T2.2 B-complex rules added
+
+- **Decision**: Add Vitamin B1, B2, B3, B6, Folate, and Biotin to all four deterministic rule sources.
+- **Rationale**: B-complex ingredients are common on supplement labels and already exist in catalog/aliases, but they were previously unclassifiable by the deterministic engine. The new entries keep the ruleset source-parallel across KDCA/NIH/CNS/MHLW and preserve `provisional_bootstrap` status until B005 medical review. Folate DFE and niacin form-specific handling remain normalization/safety follow-ups.
+- **Owner**: Codex
+- **Links**: `backend-api/app/analysis/rules/1.0.0-kdca.json`, `backend-api/app/analysis/rules/1.0.0-nih.json`, `backend-api/app/analysis/rules/1.0.0-cns.json`, `backend-api/app/analysis/rules/1.0.0-mhlw.json`, `backend-api/tests/test_analysis_engine.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-02 — T2.1 Vitamin A rules added
 
 - **Decision**: Add Vitamin A to all four deterministic rule sources: KDCA, NIH, CNS, and MHLW.

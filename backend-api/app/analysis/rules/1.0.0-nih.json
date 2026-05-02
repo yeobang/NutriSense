@@ -74,6 +74,302 @@
       "interactions": []
     },
     {
+      "canonical_key": "vitamin_b1",
+      "display_name": "Vitamin B1",
+      "aliases": [
+        "Vitamin B1",
+        "B1",
+        "Thiamin",
+        "Thiamine",
+        "Thiamin Mononitrate",
+        "Thiamin HCl",
+        "??? B1",
+        "???B1",
+        "???",
+        "????",
+        "????B1",
+        "???B1",
+        "???"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_b1",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1.15,
+        "per_demographic": {
+          "teen:male": 1.2,
+          "teen:female": 1.0,
+          "adult:male": 1.2,
+          "adult:female": 1.1,
+          "senior:male": 1.2,
+          "senior:female": 1.1
+        },
+        "per_life_stage": {
+          "child": 0.6,
+          "teen": 1.15,
+          "adult": 1.15,
+          "senior": 1.15,
+          "pregnant": 1.4,
+          "lactating": 1.4
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_b2",
+      "display_name": "Vitamin B2",
+      "aliases": [
+        "Vitamin B2",
+        "B2",
+        "Riboflavin",
+        "Riboflavin-5-Phosphate",
+        "??? B2",
+        "???B2",
+        "?????",
+        "????B2",
+        "??????",
+        "???B2",
+        "???"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_b2",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1.2,
+        "per_demographic": {
+          "teen:male": 1.3,
+          "teen:female": 1.0,
+          "adult:male": 1.3,
+          "adult:female": 1.1,
+          "senior:male": 1.3,
+          "senior:female": 1.1
+        },
+        "per_life_stage": {
+          "child": 0.6,
+          "teen": 1.15,
+          "adult": 1.2,
+          "senior": 1.2,
+          "pregnant": 1.4,
+          "lactating": 1.6
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_b3",
+      "display_name": "Vitamin B3",
+      "aliases": [
+        "Vitamin B3",
+        "B3",
+        "Niacin",
+        "Niacinamide",
+        "Nicotinic Acid",
+        "Nicotinamide",
+        "??? B3",
+        "???B3",
+        "????",
+        "???",
+        "?????",
+        "????B3",
+        "???B3",
+        "??",
+        "???"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_b3",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 15,
+        "per_demographic": {
+          "teen:male": 16,
+          "teen:female": 14,
+          "adult:male": 16,
+          "adult:female": 14,
+          "senior:male": 16,
+          "senior:female": 14
+        },
+        "per_life_stage": {
+          "child": 8,
+          "teen": 15,
+          "adult": 15,
+          "senior": 15,
+          "pregnant": 18,
+          "lactating": 17
+        }
+      },
+      "upper_limit": {
+        "value": 35,
+        "per_life_stage": {
+          "child": 15,
+          "teen": 30,
+          "adult": 35,
+          "senior": 35,
+          "pregnant": 35,
+          "lactating": 35
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "vitamin_b6",
+      "display_name": "Vitamin B6",
+      "aliases": [
+        "Vitamin B6",
+        "B6",
+        "Pyridoxine",
+        "Pyridoxal 5-Phosphate",
+        "P5P",
+        "Pyridoxamine",
+        "??? B6",
+        "???B6",
+        "????",
+        "??????",
+        "????B6",
+        "???B6",
+        "???"
+      ],
+      "unit": "mg",
+      "duplicate_group": "vitamin_b6",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 1.3,
+        "per_demographic": {
+          "teen:male": 1.3,
+          "teen:female": 1.2,
+          "senior:male": 1.7,
+          "senior:female": 1.5
+        },
+        "per_life_stage": {
+          "child": 0.6,
+          "teen": 1.25,
+          "adult": 1.3,
+          "senior": 1.6,
+          "pregnant": 1.9,
+          "lactating": 2.0
+        }
+      },
+      "upper_limit": {
+        "value": 100,
+        "per_life_stage": {
+          "child": 40,
+          "teen": 80,
+          "adult": 100,
+          "senior": 100,
+          "pregnant": 100,
+          "lactating": 100
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "folate",
+      "display_name": "Folate",
+      "aliases": [
+        "Folate",
+        "Folic Acid",
+        "Vitamin B9",
+        "Methylfolate",
+        "L-Methylfolate",
+        "5-MTHF",
+        "??",
+        "??? B9",
+        "??",
+        "????B9",
+        "??",
+        "???B9"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "folate",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 400,
+        "per_life_stage": {
+          "child": 200,
+          "teen": 400,
+          "adult": 400,
+          "senior": 400,
+          "pregnant": 600,
+          "lactating": 500
+        }
+      },
+      "upper_limit": {
+        "value": 1000,
+        "per_life_stage": {
+          "child": 400,
+          "teen": 800,
+          "adult": 1000,
+          "senior": 1000,
+          "pregnant": 1000,
+          "lactating": 1000
+        }
+      },
+      "interactions": []
+    },
+    {
+      "canonical_key": "biotin",
+      "display_name": "Biotin",
+      "aliases": [
+        "Biotin",
+        "Vitamin B7",
+        "Vitamin H",
+        "D-Biotin",
+        "???",
+        "??? B7",
+        "????",
+        "????B7",
+        "???",
+        "???B7"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "biotin",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 30,
+        "per_life_stage": {
+          "child": 12,
+          "teen": 25,
+          "adult": 30,
+          "senior": 30,
+          "pregnant": 30,
+          "lactating": 35
+        }
+      },
+      "upper_limit": {
+        "value": null,
+        "per_life_stage": {
+          "child": null,
+          "teen": null,
+          "adult": null,
+          "senior": null,
+          "pregnant": null,
+          "lactating": null
+        }
+      },
+      "interactions": []
+    },
+    {
       "canonical_key": "vitamin_d",
       "display_name": "Vitamin D",
       "aliases": [
