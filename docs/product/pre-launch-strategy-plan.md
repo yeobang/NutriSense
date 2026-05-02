@@ -59,9 +59,9 @@ The OCR pipeline has unit tests and inline golden text tests, but not a real-ima
 
 | Task | Description | Current status | Priority | Notes |
 |---|---|---:|---:|---|
-| T4.1 | Build OCR golden corpus: 30 labels + ground truth JSON | `not_started` | HIGH | `backend-api/tests/fixtures/README.md` exists, but no corpus files were found. |
-| T4.2 | Add OCR regression test with precision/recall metrics | `not_started` | HIGH | No metric-based OCR regression runner found. |
-| T4.3 | Tune matcher thresholds / prompt from failed corpus cases | `partial` | MED | Prompt and matcher were improved, but no corpus-driven feedback loop exists yet. |
+| T4.1 | Build OCR golden corpus: 30 labels + ground truth JSON | `partial` | HIGH | Corpus directory, manifest contract, and schema docs exist; still needs 30 real-label cases. |
+| T4.2 | Add OCR regression test with precision/recall metrics | `partial` | HIGH | Regression harness exists and enforces metrics once cases are present; currently skips because corpus is empty. |
+| T4.3 | Tune matcher thresholds / prompt from failed corpus cases | `partial` | MED | Prompt and matcher were improved, but no corpus-driven feedback loop can run until real cases are added. |
 
 ## Track 5 — Production Infrastructure
 

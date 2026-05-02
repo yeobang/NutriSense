@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-03",
     "owner": "codex",
-    "summary": "Completed T3 backend validation: added a 5-persona x 5-product analysis matrix fixture with 25 expected outputs and a backend E2E test that verifies status, counts, reason codes, and warnings. T3.1-T3.3 are done; T3.4 remains partial until mobile Detox or equivalent Expo E2E is configured."
+    "summary": "Completed T4 OCR corpus harness: added ocr_corpus manifest/docs and a regression test that validates corpus shape and enforces precision/recall once real label cases exist. T4.1/T4.2 remain partial because the 30 real-label raw OCR + ground truth cases are not available in-repo yet."
   }
 }

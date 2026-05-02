@@ -60,6 +60,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - Added `backend-api/tests/test_analysis_matrix_e2e.py` to assert overall status, summary counts, reason codes, and warnings for every persona/product combination.
 - T3.1-T3.3 are done; T3.4 is backend-complete but remains partial because mobile Detox is not configured in `nutriSenseApp`.
 
+**T4 OCR corpus harness**
+
+- Added `backend-api/tests/fixtures/ocr_corpus/` with corpus README and `corpus_manifest.json`.
+- Added `backend-api/tests/test_ocr_corpus_regression.py` to validate the manifest and enforce precision/recall once real label cases are present.
+- T4.1/T4.2 remain partial because the 30 real-label raw OCR + ground truth cases are not available in-repo yet.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -83,7 +89,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 ## Next Work
 
 1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
-2. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
+2. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/`.
 3. Configure mobile Detox or an equivalent Expo E2E harness for T3.4.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
 5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).

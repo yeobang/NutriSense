@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-03 — T4 OCR corpus harness added
+
+- **Decision**: Add the OCR golden corpus manifest contract and regression harness before real labels are available.
+- **Rationale**: T4 cannot be completed without 30 real label cases, but the repo now has the required directory contract and a pytest harness that validates corpus shape and enforces precision/recall once cases are added. This turns the remaining OCR work into data collection plus ground-truth review instead of new test infrastructure.
+- **Owner**: Codex
+- **Links**: `backend-api/tests/fixtures/ocr_corpus/README.md`, `backend-api/tests/fixtures/ocr_corpus/corpus_manifest.json`, `backend-api/tests/test_ocr_corpus_regression.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-03 — T3 backend analysis matrix added
 
 - **Decision**: Add a canonical 5 persona x 5 product backend validation matrix.

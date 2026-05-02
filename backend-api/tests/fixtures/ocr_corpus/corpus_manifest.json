@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "target_case_count": 30,
+  "minimum_precision": 0.9,
+  "minimum_recall": 0.85,
+  "cases": []
+}
+
