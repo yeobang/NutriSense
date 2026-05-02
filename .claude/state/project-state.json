@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-02",
     "owner": "codex",
-    "summary": "Consolidated the pre-launch strategy plan into docs/product/pre-launch-strategy-plan.md. Tracks 1-6 now show current implementation status, priorities, 4-week execution order, and immediate-start recommendation. Session brief and release criteria now point to the plan."
+    "summary": "Completed T1.1: backend profile API now exposes and updates date_of_birth and gender via ProfileResponse/ProfileUpdateRequest and profile_service. Added validation/route tests and marked T1.1 done in the pre-launch plan. Next: T1.2 mobile DOB/gender input cleanup."
   }
 }

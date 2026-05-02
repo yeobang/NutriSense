@@ -18,6 +18,14 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Last Completed Work (2026-05-02)
 
+**T1.1 backend profile demographics exposure**
+
+- `GET /v1/profile` and `PUT /v1/profile` now expose/update `date_of_birth` and `gender`.
+- `ProfileResponse` and `ProfileUpdateRequest` validate `date_of_birth` as ISO date and `gender` as `male | female | other | prefer_not_to_say`.
+- `docs/product/pre-launch-strategy-plan.md` marks T1.1 as done. Next Track 1 step is T1.2 mobile DOB/gender input cleanup.
+
+---
+
 **Catalog/OCR/doc drift cleanup and push prep**
 
 - Phase 2 KR/JP/CN translation batch added 237 `ingredient_aliases` rows in Supabase, bringing the log from 891 to 1128 aliases. 47 canonicals remain for the next quota reset.
@@ -38,7 +46,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Start Track 1 from `docs/product/pre-launch-strategy-plan.md`: expose `date_of_birth`/`gender`, fix mobile DOB input, and thread age/sex into analysis thresholds.
+1. Continue Track 1 from `docs/product/pre-launch-strategy-plan.md`: T1.2 fix mobile DOB/gender input, then T1.3 thread age/sex into analysis thresholds.
 2. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
 3. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.

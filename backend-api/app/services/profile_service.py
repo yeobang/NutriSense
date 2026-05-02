@@ -23,6 +23,24 @@ from app.schemas.profile import ProfileResponse, ProfileUpdateRequest
 logger = logging.getLogger(__name__)
 
 
+def _profile_response_from_row(row: dict) -> ProfileResponse:
+    return ProfileResponse(
+        user_id=row["id"],
+        life_stage=row.get("life_stage") or "adult",
+        goals=row.get("goals") or [],
+        timezone=row.get("timezone") or "UTC",
+        preferred_language=row.get("preferred_language") or "en",
+        date_of_birth=row.get("date_of_birth"),
+        gender=row.get("gender"),
+        pregnancy_status=row.get("pregnancy_status") or "not_applicable",
+        conditions=row.get("conditions") or [],
+        medications=row.get("medications") or [],
+        allergies=row.get("allergies") or [],
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]) if row.get("updated_at") else None,
+    )
+
+
 async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
     """
     Fetch the current profile row for user_id.
@@ -38,7 +56,7 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
         resp = (
             supabase.table("profiles")
             .select(
-                "id, life_stage, goals, timezone, preferred_language, "
+                "id, life_stage, goals, timezone, preferred_language, date_of_birth, gender, "
                 "pregnancy_status, conditions, medications, allergies, "
                 "created_at, updated_at"
             )
@@ -53,20 +71,7 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
     if resp is None or not resp.data:
         raise not_found("Profile")
 
-    row = resp.data
-    return ProfileResponse(
-        user_id=row["id"],
-        life_stage=row.get("life_stage") or "adult",
-        goals=row.get("goals") or [],
-        timezone=row.get("timezone") or "UTC",
-        preferred_language=row.get("preferred_language") or "en",
-        pregnancy_status=row.get("pregnancy_status") or "not_applicable",
-        conditions=row.get("conditions") or [],
-        medications=row.get("medications") or [],
-        allergies=row.get("allergies") or [],
-        created_at=str(row["created_at"]),
-        updated_at=str(row["updated_at"]) if row.get("updated_at") else None,
-    )
+    return _profile_response_from_row(resp.data)
 
 
 async def update_profile(
@@ -94,6 +99,10 @@ async def update_profile(
         updates["timezone"] = request.timezone
     if request.preferred_language is not None:
         updates["preferred_language"] = request.preferred_language
+    if "date_of_birth" in request.model_fields_set:
+        updates["date_of_birth"] = request.date_of_birth.isoformat() if request.date_of_birth else None
+    if "gender" in request.model_fields_set:
+        updates["gender"] = request.gender
     if request.pregnancy_status is not None:
         updates["pregnancy_status"] = request.pregnancy_status
     if request.conditions is not None:
@@ -125,16 +134,4 @@ async def update_profile(
         raise not_found("Profile")
 
     row = resp.data[0] if isinstance(resp.data, list) else resp.data
-    return ProfileResponse(
-        user_id=row["id"],
-        life_stage=row.get("life_stage") or "adult",
-        goals=row.get("goals") or [],
-        timezone=row.get("timezone") or "UTC",
-        preferred_language=row.get("preferred_language") or "en",
-        pregnancy_status=row.get("pregnancy_status") or "not_applicable",
-        conditions=row.get("conditions") or [],
-        medications=row.get("medications") or [],
-        allergies=row.get("allergies") or [],
-        created_at=str(row["created_at"]),
-        updated_at=str(row["updated_at"]) if row.get("updated_at") else None,
-    )
+    return _profile_response_from_row(row)

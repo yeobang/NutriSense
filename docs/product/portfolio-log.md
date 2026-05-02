@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — T1.1 profile demographics exposed in backend API
+
+- **Decision**: Expose `date_of_birth` and `gender` through `GET/PUT /v1/profile`.
+- **Rationale**: The database already had these columns, but the FastAPI profile schema/service omitted them. Demographic-aware threshold selection in T1.3 depends on these fields being available through the backend contract before mobile fixes and engine wiring.
+- **Owner**: Codex
+- **Links**: `backend-api/app/schemas/profile.py`, `backend-api/app/services/profile_service.py`, `backend-api/tests/test_routes_profile.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-02 — Pre-launch strategy plan consolidated
 
 - **Decision**: Add `docs/product/pre-launch-strategy-plan.md` as the canonical launch-readiness plan for Tracks 1-6.

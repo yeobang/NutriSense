@@ -411,7 +411,7 @@ Returns the same inline analysis shape as a completed analysis result, plus `can
 
 **Auth**: Required.
 
-Tracked fields include `life_stage`, `goals`, `timezone`, `preferred_language`, `pregnancy_status`, `conditions`, `medications`, and `allergies`.
+Tracked fields include `date_of_birth`, `gender`, `life_stage`, `goals`, `timezone`, `preferred_language`, `pregnancy_status`, `conditions`, `medications`, and `allergies`.
 
 ---
 

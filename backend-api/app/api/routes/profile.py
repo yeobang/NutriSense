@@ -24,7 +24,7 @@ router = APIRouter(prefix="/profile", tags=["profile"])
     "",
     response_model=ProfileResponse,
     status_code=status.HTTP_200_OK,
-    summary="Get current user profile (life-stage, goals, language)",
+    summary="Get current user profile (demographics, life-stage, goals, language)",
     responses={
         401: {"description": "Missing or invalid JWT"},
         404: {"description": "Profile not found — user has not completed onboarding"},
@@ -35,7 +35,7 @@ async def read_profile(user_id: CurrentUserId) -> ProfileResponse:
     """
     Returns the authenticated user's profile row.
 
-    life_stage and goals are inputs to the analysis engine and report framing.
+    date_of_birth, gender, life_stage, and goals are inputs to analysis context.
     preferred_language is included in consultation report exports.
     """
     logger.info("GET /v1/profile user=%s", user_id)

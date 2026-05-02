@@ -41,6 +41,8 @@ def _profile_response(**overrides) -> ProfileResponse:
         goals=["bone_health", "energy"],
         timezone="Asia/Seoul",
         preferred_language="ko",
+        date_of_birth="1990-05-20",
+        gender="female",
         created_at="2026-04-13T00:00:00+00:00",
         updated_at=None,
     )
@@ -91,6 +93,8 @@ class TestGetProfile:
         assert body["goals"] == ["bone_health", "energy"]
         assert body["timezone"] == "Asia/Seoul"
         assert body["preferred_language"] == "ko"
+        assert body["date_of_birth"] == "1990-05-20"
+        assert body["gender"] == "female"
         assert "created_at" in body
 
     @patch("app.api.routes.profile.get_profile")
@@ -134,12 +138,27 @@ class TestPutProfile:
     @patch("app.api.routes.profile.update_profile")
     @patch("app.api.routes.profile.get_supabase")
     def test_returns_200_with_updated_profile(self, mock_sb, mock_update, auth_client):
-        mock_update.return_value = _profile_response(life_stage="senior", goals=["bone_health"])
-        resp = auth_client.put(PUT_ENDPOINT, json={"life_stage": "senior", "goals": ["bone_health"]})
+        mock_update.return_value = _profile_response(
+            life_stage="senior",
+            goals=["bone_health"],
+            date_of_birth="1958-01-01",
+            gender="male",
+        )
+        resp = auth_client.put(
+            PUT_ENDPOINT,
+            json={
+                "life_stage": "senior",
+                "goals": ["bone_health"],
+                "date_of_birth": "1958-01-01",
+                "gender": "male",
+            },
+        )
         assert resp.status_code == 200
         body = resp.json()
         assert body["life_stage"] == "senior"
         assert body["goals"] == ["bone_health"]
+        assert body["date_of_birth"] == "1958-01-01"
+        assert body["gender"] == "male"
 
     @patch("app.api.routes.profile.update_profile")
     @patch("app.api.routes.profile.get_supabase")
@@ -156,6 +175,16 @@ class TestPutProfile:
 
     def test_invalid_preferred_language_returns_422(self, auth_client):
         resp = auth_client.put(PUT_ENDPOINT, json={"preferred_language": "fr"})
+        assert resp.status_code == 422
+        _assert_error_shape(resp.json(), "VALIDATION_ERROR")
+
+    def test_invalid_gender_returns_422(self, auth_client):
+        resp = auth_client.put(PUT_ENDPOINT, json={"gender": "unknown"})
+        assert resp.status_code == 422
+        _assert_error_shape(resp.json(), "VALIDATION_ERROR")
+
+    def test_invalid_date_of_birth_returns_422(self, auth_client):
+        resp = auth_client.put(PUT_ENDPOINT, json={"date_of_birth": "1990/05/20"})
         assert resp.status_code == 422
         _assert_error_shape(resp.json(), "VALIDATION_ERROR")
 

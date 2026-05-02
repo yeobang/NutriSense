@@ -7,6 +7,7 @@ supabase/migrations/20260413000300_profiles_life_stage_goals.sql.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 
 LifeStage = Literal["child", "teen", "adult", "pregnant", "postpartum", "senior"]
 PreferredLanguage = Literal["en", "ko"]
+Gender = Literal["male", "female", "other", "prefer_not_to_say"]
 
 
 PregnancyStatus = Literal["not_applicable", "pregnant", "breastfeeding", "prefer_not_to_say"]
@@ -47,6 +49,14 @@ class ProfileResponse(BaseModel):
     preferred_language: PreferredLanguage = Field(
         description="UI language preference. Included in consultation report exports."
     )
+    date_of_birth: date | None = Field(
+        None,
+        description="Optional ISO date used to derive age bands for demographic-aware analysis.",
+    )
+    gender: Gender | None = Field(
+        None,
+        description="Optional user-reported gender/sex context for demographic-aware thresholds.",
+    )
     pregnancy_status: PregnancyStatus = "not_applicable"
     conditions: list[str] = Field(default_factory=list)
     medications: list[str] = Field(default_factory=list)
@@ -67,6 +77,11 @@ class ProfileUpdateRequest(BaseModel):
     goals: list[str] | None = Field(None, description="Replace the full goals array. Pass [] to clear.")
     timezone: str | None = Field(None)
     preferred_language: PreferredLanguage | None = Field(None)
+    date_of_birth: date | None = Field(
+        None,
+        description="ISO date (YYYY-MM-DD). Pass null to clear.",
+    )
+    gender: Gender | None = Field(None, description="Pass null to clear.")
     pregnancy_status: PregnancyStatus | None = Field(None)
     conditions: list[str] | None = Field(None, description="Replace the full conditions array. Pass [] to clear.")
     medications: list[str] | None = Field(None, description="Replace the full medications array. Pass [] to clear.")
