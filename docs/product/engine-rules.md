@@ -181,7 +181,7 @@ Image (from Supabase Storage)
 ## Open questions
 
 - [ ] Per-regulator value review: `1.0.0-{kdca,nih,cns,mhlw}.json` files exist but all are still `provisional_bootstrap`. Promote to `stable` requires per-source medical sign-off.
-- [ ] Expand the rules set beyond 8 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (Vitamin A, B-complex group, Folate, Iodine, Selenium, Copper at minimum).
+- [ ] Expand the rules set beyond 9 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (B-complex group, Folate, Iodine, Selenium, Copper at minimum). Vitamin A is covered in all four source files as `mcg` RAE-equivalent input; IU/form-specific conversion is still a normalization follow-up.
 - [ ] `DUPLICATE_NUTRIENT` detection: how is "same or functionally similar" defined? (Vitamin D2 vs D3, different magnesium forms). Needs a defined equivalence map in `1.0.0.json`.
 - [ ] Per-profile threshold adjustments: do conditions or medications adjust classification thresholds? (e.g., hypothyroidism and iodine). Needs product + safety review decision.
 - [x] Age/sex threshold selection path: **implemented** — profile DOB/gender derive `age_band` and `sex`; threshold resolution supports `per_demographic`, `per_sex`, `per_age_band`, `per_life_stage`, then `value`. Current rules mostly use `per_life_stage`; Track 2 adds broader nutrient data.

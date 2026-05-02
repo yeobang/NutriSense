@@ -12,7 +12,7 @@ Covers:
   8. classify_nutrients — MISSING_QUANTITY → keep with MISSING_QUANTITY code
   9. classify_nutrients — UNMATCHED_CATALOG → unclassified
   10. overall_status derivation: attention_needed, incomplete, on_track
-  11. Alias matching across the 8 nutrient rules
+  11. Alias matching across the 9 nutrient rules
   12. Empty entry list → returns empty classifications, on_track
   13. Profile context: per_life_stage thresholds (adult / pregnant / senior / child)
   14. Interaction warnings emitted when paired nutrients co-occur
@@ -52,20 +52,28 @@ class TestRulesLoading:
     def test_rules_load_successfully(self):
         rules = load_rules(RULES_VERSION)
         assert "nutrients" in rules
-        assert len(rules["nutrients"]) == 8
+        assert len(rules["nutrients"]) == 9
 
     def test_meta_preserved(self):
         rules = load_rules(RULES_VERSION)
         assert rules["_meta"]["rules_version"] == RULES_VERSION
         assert rules["_meta"]["status"] == "provisional_bootstrap"
 
-    def test_all_eight_nutrients_present(self):
+    def test_all_nine_nutrients_present(self):
         rules = load_rules(RULES_VERSION)
         keys = {n["canonical_key"] for n in rules["nutrients"]}
         assert keys == {
-            "vitamin_d", "vitamin_c", "magnesium", "omega_3",
+            "vitamin_a", "vitamin_d", "vitamin_c", "magnesium", "omega_3",
             "zinc", "calcium", "vitamin_b12", "iron",
         }
+
+    @pytest.mark.parametrize("source", ["kdca", "nih", "cns", "mhlw"])
+    def test_vitamin_a_present_in_all_sources(self, source):
+        rules = load_rules(RULES_VERSION, source=source)
+        vitamin_a = [n for n in rules["nutrients"] if n["canonical_key"] == "vitamin_a"]
+        assert len(vitamin_a) == 1
+        assert vitamin_a[0]["unit"] == "mcg"
+        assert vitamin_a[0]["upper_limit"]["per_life_stage"]["adult"] is not None
 
     def test_per_life_stage_blocks_present(self):
         """Every nutrient must define per_life_stage for both reference_intake and upper_limit."""
@@ -142,6 +150,14 @@ class TestClassifyNutrients:
         classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].classification == "keep"
         assert classifications[0].reason_code == "WITHIN_RANGE"
+
+    def test_vitamin_a_above_upper_limit_returns_reduce(self):
+        # Vitamin A is evaluated in mcg RAE-equivalent input; adult KDCA UL = 3000 mcg.
+        entries = [_entry("Vitamin A", quantity=3500.0, unit="mcg")]
+        classifications, counts, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].reason_code == "ABOVE_UPPER_LIMIT"
+        assert classifications[0].classification == "reduce"
+        assert counts.reduce == 1
 
     def test_empty_entries_returns_on_track(self):
         classifications, counts, _, status, _, _ = classify_nutrients([], RULES_VERSION)
@@ -222,6 +238,12 @@ class TestAliasMatching:
 
     def test_fish_oil_matches_omega_3_rule(self):
         entries = [_entry("Fish Oil", quantity=1100.0, unit="mg")]
+        classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
+        assert classifications[0].reason_code != "UNMATCHED_CATALOG"
+        assert classifications[0].classification == "keep"
+
+    def test_retinol_matches_vitamin_a_rule(self):
+        entries = [_entry("Retinol", quantity=800.0, unit="mcg")]
         classifications, _, _, _, _, _ = classify_nutrients(entries, RULES_VERSION)
         assert classifications[0].reason_code != "UNMATCHED_CATALOG"
         assert classifications[0].classification == "keep"
@@ -337,6 +359,23 @@ class TestProfileContext:
             "senior",
             {"age_band": "senior", "gender": "prefer_not_to_say"},
         ) == 80
+
+    def test_vitamin_a_uses_sex_specific_threshold(self):
+        entries = [_entry("Vitamin A", quantity=700.0, unit="mcg")]
+
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries,
+            RULES_VERSION,
+            {"life_stage": "adult", "age_band": "adult", "sex": "female"},
+        )
+        assert classifications[0].reason_code == "WITHIN_RANGE"
+
+        classifications, _, _, _, _, _ = classify_nutrients(
+            entries,
+            RULES_VERSION,
+            {"life_stage": "adult", "age_band": "adult", "sex": "male"},
+        )
+        assert classifications[0].reason_code == "BELOW_REFERENCE_INTAKE"
 
 
 # ---------------------------------------------------------------------------

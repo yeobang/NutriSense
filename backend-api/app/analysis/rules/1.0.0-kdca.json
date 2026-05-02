@@ -17,6 +17,63 @@
   },
   "nutrients": [
     {
+      "canonical_key": "vitamin_a",
+      "display_name": "Vitamin A",
+      "aliases": [
+        "Retinol",
+        "Retinyl Palmitate",
+        "Retinyl Acetate",
+        "Beta-Carotene",
+        "Beta Carotene",
+        "Provitamin A",
+        "비타민 A",
+        "비타민A",
+        "레티놀",
+        "베타카로틴",
+        "ビタミンA",
+        "レチノール",
+        "ベータカロテン",
+        "维生素A",
+        "维生素 A",
+        "视黄醇",
+        "β-胡萝卜素"
+      ],
+      "unit": "mcg",
+      "duplicate_group": "vitamin_a",
+      "timing_key": "timing.with_food",
+      "reference_intake": {
+        "value": 725,
+        "per_demographic": {
+          "teen:male": 850,
+          "teen:female": 650,
+          "adult:male": 800,
+          "adult:female": 650,
+          "senior:male": 700,
+          "senior:female": 600
+        },
+        "per_life_stage": {
+          "child": 450,
+          "teen": 750,
+          "adult": 725,
+          "senior": 650,
+          "pregnant": 720,
+          "lactating": 1140
+        }
+      },
+      "upper_limit": {
+        "value": 3000,
+        "per_life_stage": {
+          "child": 1100,
+          "teen": 2800,
+          "adult": 3000,
+          "senior": 3000,
+          "pregnant": 3000,
+          "lactating": 3000
+        }
+      },
+      "interactions": []
+    },
+    {
       "canonical_key": "vitamin_d",
       "display_name": "Vitamin D",
       "aliases": [

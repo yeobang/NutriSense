@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-02 — T2.1 Vitamin A rules added
+
+- **Decision**: Add Vitamin A to all four deterministic rule sources: KDCA, NIH, CNS, and MHLW.
+- **Rationale**: Vitamin A already existed in the catalog and alias set but was not classifiable by the rules engine. The new rules use `mcg` RAE-equivalent thresholds with demographic-aware sex/life-stage splits where source tables differ. IU conversion remains out of scope for this task because conversion depends on whether the label source is retinol, retinyl ester, supplemental beta-carotene, or dietary carotenoid.
+- **Owner**: Codex
+- **Links**: `backend-api/app/analysis/rules/1.0.0-kdca.json`, `backend-api/app/analysis/rules/1.0.0-nih.json`, `backend-api/app/analysis/rules/1.0.0-cns.json`, `backend-api/app/analysis/rules/1.0.0-mhlw.json`, `backend-api/tests/test_analysis_engine.py`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-02 — T1.3 demographic threshold selection path
 
 - **Decision**: Thread demographic context into analysis and add age/sex-aware threshold resolution.

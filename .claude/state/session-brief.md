@@ -36,6 +36,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - The analysis engine now resolves thresholds in this order: `per_demographic`, `per_sex`, `per_age_band`, `per_life_stage`, then top-level `value`.
 - `docs/product/pre-launch-strategy-plan.md` marks Track 1 complete. Next strategic repo task is T4.1 OCR corpus or T2.1 Vitamin A rules; T5.2 Gemini paid-tier key remains external.
 
+**T2.1 Vitamin A rules across source files**
+
+- Added `vitamin_a` to `1.0.0-{kdca,nih,cns,mhlw}.json` with aliases, duplicate grouping, `mcg` RAE-equivalent thresholds, and demographic-aware adult/teen/senior sex splits where source values differ.
+- Engine tests now expect 9 covered nutrients and verify Vitamin A matching, UL classification, and sex-specific threshold behavior.
+- `docs/product/pre-launch-strategy-plan.md` marks T2.1 done. Remaining Track 2 work starts at T2.2 B-complex; Vitamin A IU/form-specific conversion remains a normalization follow-up.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -60,7 +66,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
 2. Start T4.1 OCR corpus: 30 label images plus ground truth JSON.
-3. Start T2.1 Vitamin A rules across KDCA/NIH/CNS/MHLW.
+3. Start T2.2 B-complex rules across KDCA/NIH/CNS/MHLW.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
 5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 
