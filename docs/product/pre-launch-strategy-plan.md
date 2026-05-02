@@ -71,9 +71,9 @@ Local development works through cloudflared. Production readiness is still open.
 |---|---|---:|---:|---|
 | T5.1 | Decide backend hosting: Render / Fly.io / Cloud Run | `not_started` | CRITICAL | Docs still list hosting as TBD. |
 | T5.2 | Issue Gemini paid-tier key + monitoring | `external` | CRITICAL | Current key observed at 20 requests/day; repo can only document/env-wire the new key after issuance. |
-| T5.3 | Replace cloudflared URL with permanent production domain in mobile env | `not_started` | CRITICAL | `EXPO_PUBLIC_BACKEND_API_URL` currently points to local/tunnel during development. |
+| T5.3 | Replace cloudflared URL with permanent production domain in mobile env | `partial` | CRITICAL | `.env.example` now documents `EXPO_PUBLIC_BACKEND_API_URL`; actual permanent HTTPS domain still depends on T5.1. |
 | T5.4 | Add crash/error monitoring: Sentry / Expo EAS Insights | `not_started` | HIGH | Release criteria mentions EAS Insights or equivalent; implementation not found. |
-| T5.5 | Security review + RLS verification + dependency vulnerability scan | `partial` | HIGH | RLS scripts/tests exist, but no formal release security pass or vulnerability scan artifact found. |
+| T5.5 | Security review + RLS verification + dependency vulnerability scan | `partial` | HIGH | Dependency scan artifact added and backend vulnerabilities remediated. Formal RLS/security signoff still pending. |
 
 ## Track 6 — Documentation Consistency
 

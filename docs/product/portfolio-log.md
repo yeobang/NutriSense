@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-03 — T5 dependency scan and env readiness pass
+
+- **Decision**: Run dependency vulnerability scans and remediate backend findings before production hosting work.
+- **Rationale**: `pip-audit` found vulnerable backend packages; upgrading FastAPI/Starlette, python-dotenv, python-jose, pytest, and pytest-asyncio cleared the backend audit while the full backend suite still passes. Mobile `npm audit --audit-level=high` exits cleanly, with only moderate Expo transitive findings whose suggested fix is a breaking Expo downgrade. Env examples now expose the required Gemini and backend URL placeholders.
+- **Owner**: Codex
+- **Links**: `backend-api/requirements.txt`, `backend-api/.env.example`, `nutriSenseApp/.env.example`, `docs/product/security-scan-2026-05-03.md`, `docs/product/pre-launch-strategy-plan.md`.
+
 ### 2026-05-03 — T4 OCR corpus harness added
 
 - **Decision**: Add the OCR golden corpus manifest contract and regression harness before real labels are available.

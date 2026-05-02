@@ -66,6 +66,13 @@ Update this file with `.claude/state/project-state.json` after every task so the
 - Added `backend-api/tests/test_ocr_corpus_regression.py` to validate the manifest and enforce precision/recall once real label cases are present.
 - T4.1/T4.2 remain partial because the 30 real-label raw OCR + ground truth cases are not available in-repo yet.
 
+**T5 dependency/security readiness pass**
+
+- Ran backend `pip-audit` and mobile `npm audit --audit-level=high`.
+- Upgraded backend vulnerable dependencies in `requirements.txt`; post-fix backend `pip-audit` reports no known vulnerabilities.
+- Mobile audit reports only moderate Expo transitive issues; `npm audit fix --force` would downgrade Expo 54 to 49, so it was not applied.
+- Env examples now document `GEMINI_API_KEY` and `EXPO_PUBLIC_BACKEND_API_URL`. T5.1/T5.2/T5.3 actual production deployment/domain/key remain external decisions.
+
 ---
 
 **Catalog/OCR/doc drift cleanup and push prep**
@@ -88,7 +95,7 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Complete T5.2 outside the repo: issue Gemini paid-tier key and update environment secrets.
+1. Complete T5.1/T5.2 outside the repo: choose hosting and issue Gemini paid-tier key.
 2. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/`.
 3. Configure mobile Detox or an equivalent Expo E2E harness for T3.4.
 4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.

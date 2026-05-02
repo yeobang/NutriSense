@@ -9,6 +9,6 @@
   "last_completed_step": {
     "date": "2026-05-03",
     "owner": "codex",
-    "summary": "Completed T4 OCR corpus harness: added ocr_corpus manifest/docs and a regression test that validates corpus shape and enforces precision/recall once real label cases exist. T4.1/T4.2 remain partial because the 30 real-label raw OCR + ground truth cases are not available in-repo yet."
+    "summary": "Completed T5 dependency/security readiness pass: ran backend pip-audit and mobile npm audit, remediated backend dependency vulnerabilities in requirements.txt, documented the scan result, and updated env examples for Gemini paid key and production backend URL. Hosting, paid key issuance, production domain, monitoring, and formal RLS/security signoff remain external or decision-bound."
   }
 }

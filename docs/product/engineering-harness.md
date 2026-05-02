@@ -190,13 +190,12 @@ Create a `.env` file in `backend-api/` (not committed).
 |----------|---------|----------|
 | `SUPABASE_URL` | Supabase project URL | Yes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (private — server only) | Yes |
-| `SUPABASE_JWT_SECRET` | JWT secret for token validation | Yes |
 | `GEMINI_API_KEY` | Gemini API key for OCR extraction and AI explanation (`gemini-2.5-flash`) | Yes |
-| `GOOGLE_CLOUD_VISION_API_KEY` | Google Cloud Vision API key for OCR fallback | No in local Gemini-first flow; required only when fallback is enabled |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Google Cloud Vision service account JSON path for OCR fallback | No in local Gemini-first flow; required only when fallback is enabled |
 | `ANALYSIS_RULES_VERSION` | Active rules version (e.g. `1.0.0`) | Yes |
 | `OCR_HIGH_CONFIDENCE_THRESHOLD` | Default: `0.85` | No |
 | `OCR_LOW_CONFIDENCE_THRESHOLD` | Default: `0.70` | No |
-| `ENV` | `development` \| `staging` \| `production` | Yes |
+| `APP_ENV` | `development` \| `staging` \| `production` | Yes |
 
 **Never commit** any of these values. Use `.env.example` with placeholder values for documentation.
 
