@@ -257,57 +257,245 @@ CATALOG_FIXTURE: list[dict] = [
     },
 ]
 
-# Build a flat alias→id map for rapidfuzz. Keys are lower-cased and stripped
-# of inner whitespace variation so OCR spacing differences still match.
+# Build a flat alias→(id, canonical_name) map for rapidfuzz. Keys are
+# lower-cased and stripped of inner whitespace variation so OCR spacing
+# differences still match.
 def _normalise_for_lookup(text: str) -> str:
     """Lowercase + collapse internal whitespace. Used both at lookup time and
     when building the choices map so OCR spacing variants normalise."""
     return re.sub(r"\s+", " ", text.lower()).strip()
 
 
-_CATALOG_CHOICES: dict[str, str] = {}
-for entry in CATALOG_FIXTURE:
-    _CATALOG_CHOICES[_normalise_for_lookup(entry["name"])] = entry["id"]
-    for lang_aliases in entry.get("aliases_by_lang", {}).values():
-        for alias in lang_aliases:
-            _CATALOG_CHOICES[_normalise_for_lookup(alias)] = entry["id"]
+# Fuzzy threshold. Was 0.60, which mis-routed almost every ingredient not in
+# the curated set (e.g. Niacin -> Vitamin D, Selenium -> Magnesium) because
+# rapidfuzz.WRatio rewards partial token overlap. 0.88 keeps real OCR-noise
+# matches (typos, Unicode width variants) while rejecting unrelated names.
+_FUZZY_MATCH_THRESHOLD = 0.88
 
 
-def match_catalog(name: str) -> tuple[Optional[str], float]:
+# Per-language display name for each canonical ingredient. Keyed by the
+# English canonical name (as it appears in supplements_catalog.name) so we
+# can extend the catalog without re-checking ids. When a language is missing
+# we fall back to the English canonical so the UI never shows blank.
+#
+# Kept in code (not DB) for MVP: 39 canonicals * 4 languages = 156 strings,
+# small enough to inline and easy to keep in sync with curated aliases.
+LOCALIZED_NAMES: dict[str, dict[str, str]] = {
+    # Vitamins
+    "Vitamin A":   {"en": "Vitamin A",   "ko": "비타민 A",   "ja": "ビタミンA",   "zh": "维生素A"},
+    "Vitamin B1":  {"en": "Vitamin B1",  "ko": "비타민 B1",  "ja": "ビタミンB1",  "zh": "维生素B1"},
+    "Vitamin B2":  {"en": "Vitamin B2",  "ko": "비타민 B2",  "ja": "ビタミンB2",  "zh": "维生素B2"},
+    "Vitamin B3":  {"en": "Vitamin B3",  "ko": "비타민 B3",  "ja": "ビタミンB3",  "zh": "维生素B3"},
+    "Vitamin B6":  {"en": "Vitamin B6",  "ko": "비타민 B6",  "ja": "ビタミンB6",  "zh": "维生素B6"},
+    "Vitamin B12": {"en": "Vitamin B12", "ko": "비타민 B12", "ja": "ビタミンB12", "zh": "维生素B12"},
+    "Vitamin C":   {"en": "Vitamin C",   "ko": "비타민 C",   "ja": "ビタミンC",   "zh": "维生素C"},
+    "Vitamin D":   {"en": "Vitamin D",   "ko": "비타민 D",   "ja": "ビタミンD",   "zh": "维生素D"},
+    "Vitamin D3":  {"en": "Vitamin D3",  "ko": "비타민 D3",  "ja": "ビタミンD3",  "zh": "维生素D3"},
+    "Vitamin E":   {"en": "Vitamin E",   "ko": "비타민 E",   "ja": "ビタミンE",   "zh": "维生素E"},
+    "Vitamin K2":  {"en": "Vitamin K2",  "ko": "비타민 K2",  "ja": "ビタミンK2",  "zh": "维生素K2"},
+    "Folate":      {"en": "Folate",      "ko": "엽산",       "ja": "葉酸",       "zh": "叶酸"},
+    "Biotin":      {"en": "Biotin",      "ko": "비오틴",     "ja": "ビオチン",   "zh": "生物素"},
+    # Minerals
+    "Calcium":     {"en": "Calcium",     "ko": "칼슘",       "ja": "カルシウム", "zh": "钙"},
+    "Iron":        {"en": "Iron",        "ko": "철",         "ja": "鉄",         "zh": "铁"},
+    "Magnesium":   {"en": "Magnesium",   "ko": "마그네슘",   "ja": "マグネシウム","zh": "镁"},
+    "Zinc":        {"en": "Zinc",        "ko": "아연",       "ja": "亜鉛",       "zh": "锌"},
+    "Iodine":      {"en": "Iodine",      "ko": "요오드",     "ja": "ヨウ素",     "zh": "碘"},
+    "Potassium":   {"en": "Potassium",   "ko": "칼륨",       "ja": "カリウム",   "zh": "钾"},
+    "Selenium":    {"en": "Selenium",    "ko": "셀레늄",     "ja": "セレン",     "zh": "硒"},
+    "Copper":      {"en": "Copper",      "ko": "구리",       "ja": "銅",         "zh": "铜"},
+    "Manganese":   {"en": "Manganese",   "ko": "망간",       "ja": "マンガン",   "zh": "锰"},
+    "Chromium":    {"en": "Chromium",    "ko": "크롬",       "ja": "クロム",     "zh": "铬"},
+    "Molybdenum":  {"en": "Molybdenum",  "ko": "몰리브덴",   "ja": "モリブデン", "zh": "钼"},
+    # Other
+    "Omega-3":     {"en": "Omega-3",     "ko": "오메가-3",   "ja": "オメガ3",    "zh": "欧米伽-3"},
+    "Probiotics":  {"en": "Probiotics",  "ko": "프로바이오틱스", "ja": "プロバイオティクス", "zh": "益生菌"},
+    "Coenzyme Q10":{"en": "Coenzyme Q10","ko": "코엔자임 Q10","ja": "コエンザイムQ10","zh": "辅酶Q10"},
+    "Melatonin":   {"en": "Melatonin",   "ko": "멜라토닌",   "ja": "メラトニン", "zh": "褪黑素"},
+    "Lutein":      {"en": "Lutein",      "ko": "루테인",     "ja": "ルテイン",   "zh": "叶黄素"},
+    "Lycopene":    {"en": "Lycopene",    "ko": "라이코펜",   "ja": "リコピン",   "zh": "番茄红素"},
+    "Glucosamine": {"en": "Glucosamine", "ko": "글루코사민", "ja": "グルコサミン","zh": "葡萄糖胺"},
+    "Curcumin":    {"en": "Curcumin",    "ko": "커큐민",     "ja": "クルクミン", "zh": "姜黄素"},
+}
+
+
+def localize_canonical_name(canonical_name: str, lang: str) -> str:
+    """Resolve a canonical English name to its display form in `lang`.
+
+    Falls back to the English canonical when the language entry is missing
+    so the UI never has to handle null. Unknown canonicals (catalog grew
+    past this dict) also return the English form unchanged.
+    """
+    entry = LOCALIZED_NAMES.get(canonical_name)
+    if not entry:
+        return canonical_name
+    return entry.get(lang) or entry.get("en") or canonical_name
+
+# Module-level cache: alias_lookup_key -> (catalog_id, canonical_name).
+# Populated lazily on first call; the catalog is small (low-hundreds of rows)
+# so we keep it fully in memory and rebuild only when explicitly invalidated.
+_CATALOG_LOOKUP: dict[str, tuple[str, str]] | None = None
+
+
+def _build_lookup_from_fixture() -> dict[str, tuple[str, str]]:
+    """Cold-start fallback when the DB is unreachable.
+
+    Populates the same alias_text -> (catalog_id, canonical_name) shape so
+    callers don't care which source the data came from.
+    """
+    out: dict[str, tuple[str, str]] = {}
+    for entry in CATALOG_FIXTURE:
+        canonical_id = entry["id"]
+        canonical_name = entry["name"]
+        out[_normalise_for_lookup(canonical_name)] = (canonical_id, canonical_name)
+        for lang_aliases in entry.get("aliases_by_lang", {}).values():
+            for alias in lang_aliases:
+                out[_normalise_for_lookup(alias)] = (canonical_id, canonical_name)
+    return out
+
+
+def _build_lookup_from_db() -> dict[str, tuple[str, str]] | None:
+    """Load every alias + canonical name from supplements_catalog and
+    ingredient_aliases. Returns None if the query fails — caller should
+    then use the fixture fallback rather than crashing the OCR call."""
+    try:
+        from app.core.supabase import get_supabase
+        supabase = get_supabase()
+
+        # Pull all catalog rows so we know each canonical id -> display name.
+        catalog_rows = (
+            supabase.table("supplements_catalog")
+            .select("id, name, aliases")
+            .execute()
+            .data
+            or []
+        )
+        if not catalog_rows:
+            return None
+
+        id_to_name: dict[str, str] = {row["id"]: row["name"] for row in catalog_rows}
+        out: dict[str, tuple[str, str]] = {}
+
+        # The canonical name itself is a valid alias.
+        for row in catalog_rows:
+            key = _normalise_for_lookup(row["name"])
+            out[key] = (row["id"], row["name"])
+            # Pre-aliases column (TEXT[]) — older curated synonyms.
+            for alias in row.get("aliases") or []:
+                ak = _normalise_for_lookup(alias)
+                if ak and ak not in out:
+                    out[ak] = (row["id"], row["name"])
+
+        # Multilingual aliases (ko/en/ja/zh).
+        alias_rows = (
+            supabase.table("ingredient_aliases")
+            .select("canonical_ingredient_id, alias_text")
+            .execute()
+            .data
+            or []
+        )
+        for row in alias_rows:
+            canonical_id = row["canonical_ingredient_id"]
+            canonical_name = id_to_name.get(canonical_id)
+            if not canonical_name:
+                continue
+            ak = _normalise_for_lookup(row["alias_text"])
+            if ak and ak not in out:
+                out[ak] = (canonical_id, canonical_name)
+
+        return out
+    except Exception:
+        return None
+
+
+def _get_lookup() -> dict[str, tuple[str, str]]:
+    global _CATALOG_LOOKUP
+    if _CATALOG_LOOKUP is None:
+        _CATALOG_LOOKUP = _build_lookup_from_db() or _build_lookup_from_fixture()
+    return _CATALOG_LOOKUP
+
+
+def reload_catalog_lookup() -> int:
+    """Force a refresh of the in-memory alias map. Returns the new size.
+    Call this after the catalog changes (admin-managed data) or in tests."""
+    global _CATALOG_LOOKUP
+    _CATALOG_LOOKUP = _build_lookup_from_db() or _build_lookup_from_fixture()
+    return len(_CATALOG_LOOKUP)
+
+
+_PAREN_RE = re.compile(r"\s*\([^)]*\)")
+
+
+def _strip_parentheticals(text: str) -> str:
+    """Remove parenthetical clarifications. e.g.
+    "EPA (Eicosapentaenoic Acid)" -> "EPA"
+    "비타민 D3 (콜레칼시페롤)"        -> "비타민 D3"
+    Many supplement labels suffix the IUPAC / scientific name in parens; the
+    bare token is what we want to match against the alias table."""
+    return _PAREN_RE.sub("", text).strip()
+
+
+def match_catalog(
+    name: str,
+    lang: str = "en",
+) -> tuple[Optional[str], float, Optional[str]]:
     """
     Fuzzy-match ingredient name against the multilingual catalog.
 
-    The lookup key is the lowercased, whitespace-collapsed alias text. CJK
-    aliases (Korean, Japanese, Chinese) are matched character-by-character;
-    rapidfuzz's WRatio handles both Latin and CJK without language hints.
+    Args:
+        name: raw ingredient text (any language) extracted from OCR.
+        lang: user's preferred language for the returned canonical name.
+              One of "en" | "ko" | "ja" | "zh". Unknown values fall back to
+              the English canonical so the UI never sees a blank string.
 
     Returns:
-        (catalog_id, match_confidence)  where confidence is 0.0–1.0.
-        catalog_id is None if best match score < 60 (hard floor).
+        (catalog_id, match_confidence, canonical_name)
+        canonical_name is the catalog row's name *localized to `lang`*,
+        not the raw alias text. catalog_id and canonical_name are None when
+        the best match scores below the fuzzy threshold.
     """
-    normalised = _normalise_for_lookup(name)
+    lookup = _get_lookup()
+    if not lookup:
+        return None, 0.0, None
 
-    # Exact-match fast path — when OCR text matches a curated alias verbatim
-    # we want confidence 1.0, not whatever WRatio scores it at.
-    if normalised in _CATALOG_CHOICES:
-        return _CATALOG_CHOICES[normalised], 1.0
+    # Try the original input first, then a paren-stripped form. Many real
+    # labels write "EPA (Eicosapentaenoic Acid)" or "비타민 D3 (콜레칼시페롤)"
+    # — the parenthetical pushes WRatio just below threshold so we'd reject a
+    # match that the bare token would catch verbatim.
+    candidates = [name]
+    stripped = _strip_parentheticals(name)
+    if stripped and stripped != name:
+        candidates.append(stripped)
 
-    result = process.extractOne(
-        normalised,
-        _CATALOG_CHOICES.keys(),
-        scorer=fuzz.WRatio,
-    )
-    if result is None:
-        return None, 0.0
+    best: tuple[Optional[str], float, Optional[str]] = (None, 0.0, None)
 
-    matched_key, score, _ = result
-    confidence = score / 100.0
+    for candidate in candidates:
+        normalised = _normalise_for_lookup(candidate)
+        if not normalised:
+            continue
 
-    if confidence < 0.60:
-        return None, confidence
+        # Exact-match fast path — confidence 1.0 regardless of WRatio.
+        if normalised in lookup:
+            cat_id, canonical_en = lookup[normalised]
+            return cat_id, 1.0, localize_canonical_name(canonical_en, lang)
 
-    catalog_id = _CATALOG_CHOICES[matched_key]
-    return catalog_id, confidence
+        result = process.extractOne(
+            normalised,
+            lookup.keys(),
+            scorer=fuzz.WRatio,
+        )
+        if result is None:
+            continue
+        matched_key, score, _ = result
+        confidence = score / 100.0
+        if confidence > best[1]:
+            cat_id, canonical_en = lookup[matched_key]
+            best = (cat_id, confidence, canonical_en)
+
+    cat_id, confidence, canonical_en = best
+    if confidence < _FUZZY_MATCH_THRESHOLD:
+        return None, confidence, None
+    return cat_id, confidence, localize_canonical_name(canonical_en, lang)
 
 
 # ---------------------------------------------------------------------------
@@ -412,12 +600,12 @@ def _append_ingredient(
     raw_unit: str,
 ) -> None:
     canonical_unit = normalize_unit(raw_unit)
-    catalog_id, match_confidence = match_catalog(name)
+    catalog_id, match_confidence, canonical_name = match_catalog(name)
     needs_review = match_confidence < settings.ocr_low_confidence_threshold
     out.append(
         NormalizedIngredient(
             original_text=original_text,
-            name=name,
+            name=canonical_name or name,
             quantity=quantity,
             unit=canonical_unit,
             catalog_id=catalog_id,

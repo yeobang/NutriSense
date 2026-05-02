@@ -203,7 +203,7 @@ export function getAnalysisRun(runId: string, session: Session | null) {
 }
 
 export function normalizeOcrSession(
-  body: { image_url: string; ocr_session_id: string },
+  body: { image_url: string; ocr_session_id: string; lang?: 'en' | 'ko' | 'ja' | 'zh' },
   session: Session | null
 ) {
   return backendFetch<OCRNormalizeResponse>('/v1/ocr/normalize', session, {

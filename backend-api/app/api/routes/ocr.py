@@ -57,12 +57,32 @@ async def normalize_label(
     """
     logger.info("OCR normalize: session=%s user=%s", body.ocr_session_id, user_id)
 
+    # Language selection: explicit body field wins; otherwise read profile.preferred_language;
+    # default to "en". Failures fetching profile are non-fatal — we just stay on default.
+    lang = body.lang
+    if not lang:
+        try:
+            profile_resp = (
+                get_supabase()
+                .table("profiles")
+                .select("preferred_language")
+                .eq("id", user_id)
+                .maybe_single()
+                .execute()
+            )
+            if profile_resp and profile_resp.data:
+                lang = profile_resp.data.get("preferred_language") or "en"
+        except Exception:
+            lang = "en"
+    lang = lang or "en"
+
     try:
         return await normalize_ocr_session(
             session_id=body.ocr_session_id,
             image_url=body.image_url,
             user_id=user_id,
             supabase=get_supabase(),
+            lang=lang,
         )
     except HTTPException:
         raise  # structured errors from service layer — propagate as-is

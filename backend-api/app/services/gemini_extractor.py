@@ -42,6 +42,28 @@ _PROMPT = """\
 - 성분이 없으면 "ingredients": [] 로 반환하세요.
 - unit은 반드시 mg / mcg / g / IU 중 하나로 통일하세요.
   (밀리그램→mg, 마이크로그램→mcg, 그램→g, 국제단위→IU)
+
+알려진 성분 힌트(라벨에서 보이면 이 표기 그대로 또는 가장 가까운 명칭으로 추출):
+- Vitamins: Vitamin A, Vitamin B1, Vitamin B2, Vitamin B3 (Niacin), Vitamin B6,
+  Vitamin B12, Vitamin C, Vitamin D, Vitamin D3, Vitamin E, Vitamin K2,
+  Folate, Biotin
+- Minerals: Calcium, Iron, Magnesium, Zinc, Iodine, Potassium, Selenium,
+  Copper, Manganese, Chromium, Molybdenum, Boron
+- Omega/Fats: Omega-3, EPA, DHA, Alpha-Linolenic Acid, Linoleic Acid
+- Amino acids: L-Carnitine, L-Tryptophan, L-Cysteine, N-Acetyl L-Cysteine,
+  L-Ornithine, L-Theanine
+- Probiotics / Herbs: Probiotics, Lactobacillus, Bifidobacterium, Inulin,
+  Curcumin (Turmeric), Ginkgo biloba, Resveratrol, Bioperine, Eleutherococcus
+  senticosus, Stevia
+- Antioxidants/other: Coenzyme Q10 (CoQ10), Alpha Lipoic Acid, Lutein,
+  Lycopene, Glucosamine, Chondroitin Sulfate, Melatonin, Rutin, PABA
+
+Excipient/필러는 추출 대상이 아닙니다 (건너뛰세요): Microcrystalline Cellulose,
+Silica, Gelatin, Glycerin, Hydroxypropyl Methylcellulose, Magnesium Stearate,
+Soy Lecithin, Sunflower Lecithin, Maltodextrin, Rice Flour, Stearic Acid,
+Natural/Artificial Flavor, Coloring agents, Talc, Carrageenan, Xanthan Gum.
+영양성분 표시(Total Fat, Cholesterol, Calories, Trans Fat, Saturated Fat 등)도
+보충제가 아니므로 건너뛰세요.
 """
 
 _ACCEPTED_UNITS = {"mg", "mcg", "g", "IU"}
@@ -92,7 +114,10 @@ async def extract_with_gemini(
             ],
             config=types.GenerateContentConfig(
                 temperature=0,
-                max_output_tokens=1024,
+                # gemini-2.5-flash uses internal thinking tokens (~1k–1.5k) that
+                # count against this limit; 1024 leaves <50 tokens for the actual
+                # JSON output, truncating raw_text mid-string and breaking parsing.
+                max_output_tokens=4096,
                 response_mime_type="application/json",
             ),
         )

@@ -4,8 +4,57 @@
 import 'react-native-url-polyfill/auto';
 
 import { createClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import type { Database } from '@/types/database';
+
+// AsyncStorage 2.x web build calls `window.localStorage` on every getItem. During
+// Expo Router static web prerender (`web.output: "static"`) and typed-routes
+// evaluation, this module loads in Node — `Platform.OS` is unreliable there
+// (it's not always 'web'), so we gate on actual runtime capability: real browser
+// (window+localStorage) → web storage; Node SSR / prerender → noop; everything
+// else (real RN runtime) → AsyncStorage.
+type SupabaseStorage = {
+  getItem: (k: string) => Promise<string | null>;
+  setItem: (k: string, v: string) => Promise<void>;
+  removeItem: (k: string) => Promise<void>;
+};
+
+const noopStorage: SupabaseStorage = {
+  getItem: async () => null,
+  setItem: async () => {},
+  removeItem: async () => {},
+};
+
+const isBrowserRuntime =
+  typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+
+const isNodeRuntime =
+  typeof window === 'undefined' &&
+  typeof process !== 'undefined' &&
+  process.versions != null &&
+  typeof process.versions.node === 'string';
+
+function resolveAuthStorage(): SupabaseStorage {
+  if (isBrowserRuntime) {
+    return {
+      getItem: async (key) => window.localStorage.getItem(key),
+      setItem: async (key, value) => {
+        window.localStorage.setItem(key, value);
+      },
+      removeItem: async (key) => {
+        window.localStorage.removeItem(key);
+      },
+    };
+  }
+  if (isNodeRuntime || Platform.OS === 'web') {
+    // SSR / static prerender / build-time route evaluation — sessions can't
+    // persist here anyway; noop avoids AsyncStorage's window reference.
+    return noopStorage;
+  }
+  return require('@react-native-async-storage/async-storage').default as SupabaseStorage;
+}
+
+const authStorage = resolveAuthStorage();
 
 // ---------------------------------------------------------------------------
 // Environment variable validation
@@ -32,13 +81,14 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // Singleton Supabase client
 //
 // - Typed against the Database interface so all queries are type-safe.
-// - Uses AsyncStorage for session persistence across app restarts.
+// - Storage: AsyncStorage on native, localStorage on web, no-op during Node
+//   prerender (sessions can't persist there anyway).
 // - autoRefreshToken: the client automatically refreshes JWTs before expiry.
 // - detectSessionInUrl: disabled (not applicable in React Native; for web only).
 // ---------------------------------------------------------------------------
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: AsyncStorage,
+    storage: authStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

@@ -93,17 +93,20 @@ async def create_consultation_report(
             f"Current status: {run['status']}",
         )
 
-    # Step 3: fetch analysis_result
+    # Step 3: fetch analysis_result.
+    # rules_version lives on analysis_runs, not analysis_results — selecting it
+    # here used to crash the query and surface as a 500 "Failed to fetch
+    # analysis result" for every report request. Keep the select to columns
+    # that actually exist on analysis_results; rules_version is read from `run`.
     try:
         result_resp = (
             supabase.table("analysis_results")
             .select(
                 "id, overall_status, summary_counts, summary_display, "
-                "classifications, interaction_warnings, cost_insights, "
-                "rules_version"
+                "classifications, interaction_warnings, cost_insights"
             )
             .eq("analysis_run_id", analysis_run_id)
-            .single()
+            .maybe_single()
             .execute()
         )
     except Exception as exc:
@@ -112,7 +115,7 @@ async def create_consultation_report(
         )
         raise internal_error("Failed to fetch analysis result")
 
-    if not result_resp.data:
+    if result_resp is None or not result_resp.data:
         raise not_found("Analysis result")
 
     result_row = result_resp.data
@@ -192,12 +195,13 @@ async def create_consultation_report(
         "life_stage_at_report": life_stage,
     }
 
+    # supabase-py: .insert().select().single() is invalid (the post-insert
+    # builder has no .select). Plain .insert().execute() already returns the
+    # inserted row(s) by default, so we can just take data[0].
     try:
         insert_resp = (
             supabase.table("consultation_reports")
             .insert(insert_payload)
-            .select("id, created_at")
-            .single()
             .execute()
         )
     except Exception as exc:
@@ -209,7 +213,7 @@ async def create_consultation_report(
     if not insert_resp.data:
         raise internal_error("Consultation report insert returned no data")
 
-    created = insert_resp.data
+    created = insert_resp.data[0] if isinstance(insert_resp.data, list) else insert_resp.data
     logger.info(
         "create_report: created report=%s for run=%s user=%s",
         created["id"],

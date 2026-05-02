@@ -12,8 +12,24 @@ Does NOT perform any normalization or parsing — that is normalization.py's job
 
 import httpx
 from google.cloud import vision
+from google.oauth2 import service_account
 
 from app.config import settings
+
+
+def _build_vision_client() -> vision.ImageAnnotatorClient:
+    """
+    Build the Vision client.
+
+    Prefers an explicit service-account JSON path from settings (loaded from
+    .env via pydantic-settings, which does NOT propagate to os.environ).
+    Falls back to Application Default Credentials when the path is empty.
+    """
+    cred_path = settings.google_application_credentials
+    if cred_path:
+        creds = service_account.Credentials.from_service_account_file(cred_path)
+        return vision.ImageAnnotatorClient(credentials=creds)
+    return vision.ImageAnnotatorClient()
 
 
 async def fetch_image_bytes(url: str) -> bytes:
@@ -52,7 +68,7 @@ async def run_document_text_detection(image_url: str) -> tuple[str, float]:
     """
     image_bytes = await fetch_image_bytes(image_url)
 
-    client = vision.ImageAnnotatorClient()
+    client = _build_vision_client()
     image = vision.Image(content=image_bytes)
     response = client.document_text_detection(image=image)
 

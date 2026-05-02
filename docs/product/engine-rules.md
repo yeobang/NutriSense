@@ -47,9 +47,9 @@ This engine covers **supplement and medicine labels**. The OCR pipeline, ingredi
 
 ## Reference values
 
-**Current status**: The provisional `1.0.0.json` rules file uses **NIH ODS** (Office of Dietary Supplements) reference values for 8 nutrients: Vitamin D, Vitamin C, Magnesium, Omega-3, Zinc, Calcium, Vitamin B12, Iron. These values are marked `status: provisional_bootstrap` and must be medically reviewed before the product is publicly released.
+**Current status (2026-05-02)**: Rules ship as **per-source files**: `app/analysis/rules/1.0.0-{kdca,nih,cns,mhlw}.json`. The engine picks the file based on `profiles.reference_source` (default `kdca`); a user can be assigned `nih`/`cns`/`mhlw` instead. Each file holds the same canonical set (8 core nutrients: Vitamin D, Vitamin C, Magnesium, Omega-3, Zinc, Calcium, Vitamin B12, Iron) but with regulator-specific RDA/UL values. All files remain `status: provisional_bootstrap` and need medical review before stable promotion.
 
-**KDCA consideration**: Korean users may be better served by KDCA (Korea Disease Control and Prevention Agency) reference values for certain nutrients. The decision on whether to use NIH, EFSA, KDCA, or a combined approach must be made before `1.0.0.json` is promoted from provisional to stable. This decision must be logged in `portfolio-log.md`.
+**Catalog-vs-rules gap**: `supplements_catalog` now has ~158 canonicals (post DSLD enrichment, 2026-05-02), but the rules files cover only 8. Ingredients outside the rules set are returned as `unclassified` (no per-nutrient threshold to compare against). Expanding the rules set is a launch blocker — see Open Questions.
 
 **Rule**: Reference value source must be documented in the rules file alongside each nutrient's threshold. Do not mix sources without explicitly noting which authority each value comes from.
 
@@ -138,7 +138,7 @@ Caution codes are informational only. The mobile app must display them with "전
 
 **OCR provider (2026-04-27): Gemini 2.5 Flash (primary), Google Cloud Vision API (fallback).**
 
-Primary: `gemini-2.5-flash` via `google-genai>=1.10.0` SDK. Handles multilingual label layouts (Korean/Japanese/Chinese/English) in a single VLM call. Returns raw text + ingredients directly. `GEMINI_API_KEY` env var required. Free tier: 1,500 req/day.
+Primary: `gemini-2.5-flash` via `google-genai>=1.10.0` SDK. Handles multilingual label layouts (Korean/Japanese/Chinese/English) in a single VLM call. Returns raw text + ingredients directly. `GEMINI_API_KEY` env var required. The current key has observed free-tier quota of 20 requests/day; production needs paid quota or aggressive caching/rate limits.
 
 Fallback: Google Cloud Vision API (`document_text_detection`) + regex pipeline. Activates when `GEMINI_API_KEY` is not set or Gemini call fails. Returns per-symbol confidence scores.
 
@@ -180,7 +180,8 @@ Image (from Supabase Storage)
 
 ## Open questions
 
-- [ ] KDCA vs NIH reference values: must be decided before `1.0.0.json` is promoted from provisional_bootstrap to stable.
+- [ ] Per-regulator value review: `1.0.0-{kdca,nih,cns,mhlw}.json` files exist but all are still `provisional_bootstrap`. Promote to `stable` requires per-source medical sign-off.
+- [ ] Expand the rules set beyond 8 nutrients to cover the most-frequent ingredients in the 158-canonical catalog (Vitamin A, B-complex group, Folate, Iodine, Selenium, Copper at minimum).
 - [ ] `DUPLICATE_NUTRIENT` detection: how is "same or functionally similar" defined? (Vitamin D2 vs D3, different magnesium forms). Needs a defined equivalence map in `1.0.0.json`.
 - [ ] Per-profile threshold adjustments: do conditions or medications adjust classification thresholds? (e.g., hypothyroidism and iodine). Needs product + safety review decision.
 - [ ] Caution rule coverage: which condition/medication pairs are covered at MVP launch? Needs a defined MVP scope list.
@@ -189,7 +190,8 @@ Image (from Supabase Storage)
 - [x] `rules_version` source: **decided** — static file, env-pinned.
 - [x] `overall_status` computation: **decided** — see above.
 - [x] MVP `reason_code` vocabulary: **decided** — 6 codes defined above for `rules_version: "1.0.0"`.
-- [x] Reference value source (provisional): **decided** — NIH ODS used in `1.0.0.json`, marked `provisional_bootstrap`. KDCA review pending.
+- [x] Reference value source (provisional): **decided + implemented** — per-source files `1.0.0-{kdca,nih,cns,mhlw}.json`; engine reads `profiles.reference_source` (default `kdca`). All files still `provisional_bootstrap`.
+- [x] `UNSUPPORTED_PRODUCT_TYPE` reason code: emitted at run-level (not per-nutrient) when every supplement_log was excluded by the product-type gate (medicine/food). Stored on `analysis_results.reason_code`.
 
 ## References
 

@@ -160,19 +160,22 @@ async def explain_analysis(
         raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
 
     # ---- 1. Fetch and validate the analysis run ----
+    # analysis_runs has no result_id column — the result is found via
+    # analysis_results.analysis_run_id (1:1). maybe_single avoids the
+    # "no rows" RPC error so a missing run returns a clean 404.
     try:
         run_resp = (
             supabase.table("analysis_runs")
-            .select("id, user_id, status, result_id")
+            .select("id, user_id, status")
             .eq("id", request.analysis_run_id)
-            .single()
+            .maybe_single()
             .execute()
         )
     except Exception as exc:
         logger.error("Failed to fetch analysis_run %s: %s", request.analysis_run_id, exc)
         raise internal_error("Failed to fetch analysis run")
 
-    if not run_resp.data:
+    if run_resp is None or not run_resp.data:
         raise not_found("Analysis run")
 
     run = run_resp.data
@@ -271,7 +274,10 @@ async def explain_analysis(
             contents=[types.Part.from_text(text=full_prompt)],
             config=types.GenerateContentConfig(
                 temperature=0.3,
-                max_output_tokens=1024,
+                # gemini-2.5-flash burns ~1k–1.5k internal "thinking" tokens that
+                # count against this limit; 1024 left only ~28 tokens for the JSON
+                # body and truncated the response, breaking parsing.
+                max_output_tokens=4096,
                 response_mime_type="application/json",
             ),
         )
@@ -447,7 +453,9 @@ async def explain_analysis_preview(
             contents=[types.Part.from_text(text=full_prompt)],
             config=types.GenerateContentConfig(
                 temperature=0.3,
-                max_output_tokens=1024,
+                # See note in generate_explanation: 2.5-flash thinking tokens
+                # eat ~1k of the budget; 1024 truncates the JSON output.
+                max_output_tokens=4096,
                 response_mime_type="application/json",
             ),
         )

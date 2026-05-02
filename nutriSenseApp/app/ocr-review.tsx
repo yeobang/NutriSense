@@ -28,7 +28,7 @@ import { createUuid } from '@/lib/ids';
 type UiState = 'capture' | 'processing' | 'ready' | 'error';
 
 export default function OCRReviewScreen() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user, session } = useAuth();
   const { frontScan, setPendingCandidate } = useScanContext();
 
@@ -133,10 +133,11 @@ export default function OCRReviewScreen() {
       });
       if (insertError) throw new Error(insertError.message);
 
-      // 3. Call backend OCR
+      // 3. Call backend OCR — pass current UI language so canonical ingredient
+      // names come back already localized (e.g. "비타민 C" instead of "Vitamin C").
       stage = 'ocr';
       const result = await normalizeOcrSession(
-        { image_url: signedUrl, ocr_session_id: newSessionId },
+        { image_url: signedUrl, ocr_session_id: newSessionId, lang: language },
         session
       );
 

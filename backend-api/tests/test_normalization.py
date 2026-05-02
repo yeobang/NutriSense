@@ -133,25 +133,28 @@ class TestNormalizeUnit:
 
 class TestMatchCatalog:
     def test_exact_match(self):
-        catalog_id, confidence = match_catalog("Vitamin C")
+        catalog_id, confidence, canonical = match_catalog("Vitamin C")
         assert catalog_id == "cat-vitamin-c"
         assert confidence >= 0.95
+        assert canonical == "Vitamin C"
 
     def test_alias_match(self):
-        catalog_id, confidence = match_catalog("ascorbic acid")
+        catalog_id, confidence, canonical = match_catalog("ascorbic acid")
         assert catalog_id == "cat-vitamin-c"
         assert confidence >= 0.80
+        assert canonical == "Vitamin C"
 
     def test_fuzzy_match_vitamin_d(self):
-        catalog_id, confidence = match_catalog("Vitamin D")
+        catalog_id, confidence, _ = match_catalog("Vitamin D")
         assert catalog_id == "cat-vitamin-d"
 
     def test_low_confidence_returns_none_id(self):
-        catalog_id, confidence = match_catalog("xyzzyfoobarbaz999")
+        catalog_id, confidence, canonical = match_catalog("xyzzyfoobarbaz999")
         assert catalog_id is None
+        assert canonical is None
 
     def test_confidence_in_range(self):
-        _, confidence = match_catalog("Magnesium")
+        _, confidence, _ = match_catalog("Magnesium")
         assert 0.0 <= confidence <= 1.0
 
 
@@ -239,13 +242,13 @@ class TestMultilingualCatalogMatching:
         assert ids == {"cat-vitamin-b12"}
 
     def test_korean_with_extra_whitespace_still_matches(self):
-        catalog_id, confidence = match_catalog("비타민  D")  # double space (OCR noise)
+        catalog_id, confidence, _ = match_catalog("비타민  D")  # double space (OCR noise)
         assert catalog_id == "cat-vitamin-d"
         assert confidence >= 0.90
 
     def test_traditional_chinese_alias_matches(self):
         # 維 is Traditional, 维 is Simplified — both should resolve
-        catalog_id, _ = match_catalog("維生素D")
+        catalog_id, _, _ = match_catalog("維生素D")
         assert catalog_id == "cat-vitamin-d"
 
 

@@ -91,7 +91,7 @@ Authorization: Bearer <jwt>
 {
   "image_url": "https://<project>.supabase.co/storage/v1/object/sign/label-images/<path>?token=...",
   "ocr_session_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "language_hint": "ko"
+  "lang": "ko"
 }
 ```
 
@@ -99,7 +99,7 @@ Authorization: Bearer <jwt>
 |-------|------|----------|-------|
 | `image_url` | string (URL) | Yes | Signed Supabase Storage URL. |
 | `ocr_session_id` | string (UUID) | Yes | Must reference an existing `ocr_sessions.id` belonging to the authenticated user. |
-| `language_hint` | string | No | Primary language of the label: `"ko"` \| `"en"` \| `"ja"` \| `"zh"`. If omitted, backend uses `["ko","en","ja","zh"]` as hints. |
+| `lang` | string | No | Display language for canonical names: `"en"` \| `"ko"` \| `"ja"` \| `"zh"`. Request body wins; otherwise backend falls back to `profiles.preferred_language`, then `"en"`. Unknown values are ignored and fall back. |
 
 #### Response `200 OK`
 
@@ -113,9 +113,8 @@ Authorization: Bearer <jwt>
   "ingredients": [
     {
       "original_text": "비타민 C 500 mg",
-      "canonical_name": "Vitamin C",
-      "canonical_name_ko": "비타민 C",
-      "canonical_ingredient_id": "00000000-0002-0000-0000-000000000000",
+      "name": "Vitamin C",
+      "catalog_id": "00000000-0002-0000-0000-000000000000",
       "quantity": 500.0,
       "unit": "mg",
       "match_confidence": 0.98,
@@ -123,9 +122,8 @@ Authorization: Bearer <jwt>
     },
     {
       "original_text": "알 수 없는 성분 X",
-      "canonical_name": null,
-      "canonical_name_ko": null,
-      "canonical_ingredient_id": null,
+      "name": "Unmatched ingredient X",
+      "catalog_id": null,
       "quantity": null,
       "unit": null,
       "match_confidence": 0.0,
@@ -142,9 +140,8 @@ Authorization: Bearer <jwt>
 | `needs_review` | boolean | `true` if `confidence_level == low` OR any ingredient has `needs_review == true` |
 | `detected_language` | string | Best-guess language detected in label text |
 | `ingredients[].original_text` | string | Verbatim OCR line before normalization |
-| `ingredients[].canonical_name` | string \| null | Standardized English name; `null` if unmatched |
-| `ingredients[].canonical_name_ko` | string \| null | Standardized Korean name; `null` if unmatched |
-| `ingredients[].canonical_ingredient_id` | string (UUID) \| null | Internal canonical ingredient ID; `null` if unmatched |
+| `ingredients[].name` | string | Canonical catalog display name localized to `lang` when matched; otherwise the raw OCR ingredient text |
+| `ingredients[].catalog_id` | string (UUID) \| null | Matched `supplements_catalog.id`; `null` if unmatched |
 | `ingredients[].quantity` | float \| null | Numeric quantity after unit normalization |
 | `ingredients[].unit` | string \| null | Canonical unit (`mg \| mcg \| IU \| g`); `null` if unknown |
 | `ingredients[].match_confidence` | float [0,1] | Alias lookup confidence |
@@ -188,7 +185,7 @@ Authorization: Bearer <jwt>
   "source": "ocr",
   "nutrient_entries": [
     {
-      "canonical_ingredient_id": "00000000-0002-0000-0000-000000000000",
+      "catalog_id": "00000000-0002-0000-0000-000000000000",
       "name": "Vitamin C",
       "quantity": 500.0,
       "unit": "mg",
@@ -208,7 +205,7 @@ Authorization: Bearer <jwt>
 | `notes` | string | No | Free text |
 | `source` | enum | Yes | `ocr \| manual` |
 | `nutrient_entries` | array | Yes | At least one entry required |
-| `nutrient_entries[].canonical_ingredient_id` | string (UUID) \| null | No | If matched during OCR |
+| `nutrient_entries[].catalog_id` | string (UUID) \| null | No | Matched `supplements_catalog.id`; `null` if unmatched |
 | `nutrient_entries[].name` | string | Yes | User-confirmed ingredient name |
 | `nutrient_entries[].quantity` | float | Yes | Confirmed numeric quantity |
 | `nutrient_entries[].unit` | string | Yes | `mg \| mcg \| IU \| g` |
@@ -354,7 +351,6 @@ Authorization: Bearer <jwt>
         "nutrient_entry_id": "a1b2c3d4-...",
         "canonical_ingredient_id": "00000000-0003-0000-0000-000000000000",
         "name": "Vitamin D3",
-        "canonical_name_ko": "비타민 D3",
         "quantity": 1000.0,
         "unit": "IU",
         "classification": "keep",
@@ -366,6 +362,56 @@ Authorization: Bearer <jwt>
 ```
 
 **Mobile rendering rule**: The app must render `overall_status` and `summary_display` from the API response verbatim. It must not compute an alternative summary by counting `classifications[]` itself.
+
+---
+
+### `POST /v1/analysis/preview`
+
+**Purpose**: Run deterministic analysis for a scanned candidate product before saving it to the user's stack. This endpoint does not write `analysis_runs` or `analysis_results`.
+
+**Auth**: Required.
+
+#### Request
+
+```json
+POST /v1/analysis/preview
+Authorization: Bearer <jwt>
+
+{
+  "candidate_ingredients": [
+    {
+      "name": "Vitamin D3",
+      "quantity": 1000.0,
+      "unit": "IU"
+    }
+  ]
+}
+```
+
+#### Response `200 OK`
+
+Returns the same inline analysis shape as a completed analysis result, plus `candidate_nutrient_ids` to identify which `classifications[]` entries belong to the candidate product. Response also includes `interaction_warnings` and `cost_insights`.
+
+---
+
+### `POST /v1/reports/{analysis_run_id}` / `GET /v1/reports/{analysis_run_id}`
+
+**Purpose**: Create or fetch an immutable consultation report snapshot derived from a completed analysis run.
+
+**Auth**: Required.
+
+- `POST` is idempotent: if a report already exists for the analysis run, it returns the existing report id.
+- `GET` returns `report_snapshot`, `life_stage_at_report`, and share metadata.
+
+---
+
+### `GET /v1/profile` / `PUT /v1/profile`
+
+**Purpose**: Read or update the authenticated user's profile context used by analysis and AI explanation.
+
+**Auth**: Required.
+
+Tracked fields include `life_stage`, `goals`, `timezone`, `preferred_language`, `pregnancy_status`, `conditions`, `medications`, and `allergies`.
 
 ---
 
@@ -425,7 +471,7 @@ Authorization: Bearer <jwt>
       "피로감이 있으신 경우, 비타민 B12 수치도 함께 확인해 보세요."
     ],
     "disclaimer": "이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요.",
-    "model_version": "claude-sonnet-4-6"
+    "model_version": "gemini-2.5-flash"
   }
 }
 ```

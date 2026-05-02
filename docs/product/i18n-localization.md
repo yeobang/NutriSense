@@ -86,7 +86,7 @@ Keys use dot-separated namespaces. Examples:
 The canonical ingredient name is in **English** (internal identifier). Display names in Korean and other languages come from the `ingredient_aliases` table.
 
 When displaying ingredient names to Korean users:
-1. Use `canonical_name_ko` from the API response if available.
+1. Use the localized `name` from the API response when available.
 2. Fall back to `canonical_name` (English) if Korean alias is missing.
 3. Always show the `original_text` from OCR alongside the canonical name in review screens so users can verify the mapping.
 

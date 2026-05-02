@@ -67,10 +67,10 @@ Hooks are enforcement points that fire at defined moments in the agent or CI pip
 | Hook name | When it fires | What it enforces |
 |-----------|--------------|-----------------|
 | `pre-normalization` | Before any write to `supplement_logs` | Normalized ingredients must pass user review (OCR review screen confirmed) before any DB write |
-| `pre-analysis` | Before `POST /v1/analysis/run` | Input must include `canonical_ingredient_id` values — no raw name strings |
+| `pre-analysis` | Before `POST /v1/analysis/run` or `/v1/analysis/preview` | Saved stack entries should use `catalog_id` where available; candidate preview accepts normalized names and quantities before the user commits the scan |
 | `pre-ai-explain` | Before `POST /v1/ai/explain` | `analysis_run` must have `status: completed`; no AI call on a pending run |
 | `block-db-destructive` | Before any `DROP`, `TRUNCATE`, or schema-breaking `ALTER` | Must have explicit migration file and portfolio log entry |
-| `require-tests-parsing` | Before merging any change to `parsing_service.py` or `normalization_service.py` | Golden tests must pass for all 4 languages |
+| `require-tests-parsing` | Before merging any change to `backend-api/app/services/normalization.py` or `backend-api/app/services/ocr_service.py` | Golden tests must pass for all 4 languages |
 | `safety-copy-check` | Before merging any change to locale files (`ko.json`, `en.json`) or AI prompt templates | `.claude/skills/safety-copy-review/SKILL.md` must pass |
 | `no-infinite-loop` | In orchestrator agent cycle detection | If the same agent step has been attempted 3+ times without state change, halt and add to `blockers.json` |
 
@@ -191,9 +191,8 @@ Create a `.env` file in `backend-api/` (not committed).
 | `SUPABASE_URL` | Supabase project URL | Yes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (private — server only) | Yes |
 | `SUPABASE_JWT_SECRET` | JWT secret for token validation | Yes |
-| `GOOGLE_CLOUD_VISION_API_KEY` | Google Cloud Vision API key | Yes |
-| `AI_MODEL_API_KEY` | Anthropic API key for Claude (provider decided — see ai-assistant.md) | Yes (when AI route is implemented) |
-| `AI_MODEL_NAME` | Claude model ID (e.g. `claude-sonnet-4-6`) | Yes (when AI route is implemented) |
+| `GEMINI_API_KEY` | Gemini API key for OCR extraction and AI explanation (`gemini-2.5-flash`) | Yes |
+| `GOOGLE_CLOUD_VISION_API_KEY` | Google Cloud Vision API key for OCR fallback | No in local Gemini-first flow; required only when fallback is enabled |
 | `ANALYSIS_RULES_VERSION` | Active rules version (e.g. `1.0.0`) | Yes |
 | `OCR_HIGH_CONFIDENCE_THRESHOLD` | Default: `0.85` | No |
 | `OCR_LOW_CONFIDENCE_THRESHOLD` | Default: `0.70` | No |
@@ -203,7 +202,11 @@ Create a `.env` file in `backend-api/` (not committed).
 
 ### Route prefix
 
-All API routes must use the `/v1/` prefix before any production deploy. The current scaffold uses no prefix — this must be resolved before first mobile integration. **Blocking**.
+All production API routes are mounted under the `/v1/` prefix in `backend-api/app/main.py`. Route modules keep local prefixes such as `/ocr`, `/analysis`, `/ai`, `/profile`, `/reports`, and `/supplements`.
+
+### Local mobile tunnel
+
+For local device testing, run `backend-api/start.bat`. It starts FastAPI and a Cloudflare quick tunnel via `cloudflared tunnel --url http://localhost:8000`. Copy the printed `https://*.trycloudflare.com` URL into `nutriSenseApp/.env.local` as `EXPO_PUBLIC_BACKEND_API_URL`, then restart Metro with cache clear. The URL changes when the tunnel restarts.
 
 ---
 

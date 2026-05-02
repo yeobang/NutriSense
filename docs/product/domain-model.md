@@ -439,9 +439,9 @@ All entities have corresponding migrations:
 - [x] `ocr_session` audit field ownership: **decided** — `/backend-api` (service_role) exclusively. DB trigger enforces immutability.
 - [x] `ocr_session` RLS UPDATE tightening: **resolved** — migration 20260411000006.
 - [x] `supplement_log.ocr_session_id`: **decided** — added as nullable, immutable FK for traceability.
-- [ ] `ingredient_aliases` table: migration needed. Initial seed strategy (who curates first 50–100 ingredients with ko/en/ja/zh aliases) must be decided before MVP launch.
-- [ ] `ai_explanation` table: migration needed. Fields: `id`, `user_id`, `analysis_run_id`, `request_context_hash`, `response_json`, `model_version`, `created_at`.
-- [ ] `recent_state_log` table: migration needed. Fields: `id`, `user_id`, `fatigue`, `poor_sleep`, `stress`, `stomach_discomfort`, `custom_note`, `created_at`. Decide: persist per-session or ephemeral (passed only to AI, not stored)?
+- [x] `ingredient_aliases` table: **resolved** — migration exists and the live catalog has 1100+ ko/en/ja/zh aliases after the 2026-05-02 enrichment pass.
+- [x] `ai_explanation` table: **resolved** — migration exists and `/v1/ai/explain` persists Gemini response JSON plus model metadata.
+- [x] `recent_state_log` table: **resolved** — persisted per-session in Supabase and passed to the AI assistant context.
 - [x] `profiles.pregnancy_status` and `profiles.allergies`: **resolved** — migration `20260421000100_profiles_pregnancy_allergies.sql` adds these columns (2026-04-21).
 - [ ] `analysis_run` trigger: user-explicit action only, or also auto-triggered when `supplement_logs` change?
 - [ ] `supplement_log.quantity` deprecation: once `nutrient_entries` is widely used, deprecate or keep as summary convenience?

@@ -247,6 +247,7 @@ async def create_analysis_run(
     result_payload: dict[str, Any] = {
         "id": result_id,
         "analysis_run_id": run_id,
+        "user_id": user_id,
         "overall_status": overall_status,
         "summary_counts": summary_counts.model_dump(),
         "summary_display": summary_display.model_dump(),

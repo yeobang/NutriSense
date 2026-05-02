@@ -7,8 +7,8 @@
   "expo": "in_progress",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-04-29",
-    "owner": "claude",
-    "summary": "End-to-end audit + fixes after user reported runtime crash. Root causes: (1) ScanContextProvider was imported but never wrapped the app tree in _layout.tsx; (2) theme.ts missing exports/keys (Gradients, Typography.titleL/titleXL/body/captionStrong/sectionHeader, Spacing.screen/section/card/badge/stack, Colors.surfaceMuted/textSoftInverse/keep/highlight); (3) Card had no 'soft'/'floating' variants; (4) auth_bearer scheme returned 403 not 401 on missing token. All 234 backend tests pass; mobile TS errors 0. Login → scan → review → analyze → save flow now wired end-to-end."
+    "date": "2026-05-02",
+    "owner": "codex",
+    "summary": "Consolidated Claude Code's latest OCR/catalog/doc drift work and finished the remaining contract cleanup. Updated API/pipeline/engineering/domain/i18n docs to match actual fields and routes (lang, catalog_id, localized name, Gemini 2.5 Flash, analysis preview, reports, profile), refreshed session state, and prepared the accumulated code/doc changes for git push."
   }
 }

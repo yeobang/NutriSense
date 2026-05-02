@@ -4,118 +4,94 @@
       "id": "B002",
       "phase": 2,
       "severity": "blocking",
-      "description": "Migration files for ingredient_aliases, ai_explanations, recent_state_logs were created on 2026-04-27 (commit 04d67ce). profiles.pregnancy_status + profiles.allergies migration was restored on 2026-04-27. Remaining work: apply migrations to remote/local Supabase and verify schema + RLS via supabase-schema-guard. ingredient_aliases initial seed is tracked separately (B006).",
+      "description": "Formal Supabase verification remains: confirm remote/local migrations and content seeds are applied, including ingredient_aliases, ai_explanations, recent_state_logs, profiles health fields, and the latest catalog/alias enrichment. Schema files exist and live DB was updated during recent Claude Code work, but a reproducible seed/migration verification pass is still needed.",
       "owner": "supabase-data",
       "logged_at": "2026-04-15",
       "source": "docs/product/domain-model.md",
-      "updated_at": "2026-04-28"
+      "updated_at": "2026-05-02"
     },
     {
       "id": "B004",
       "phase": 2,
       "severity": "blocking",
-      "description": "backend-api deployment target not decided. Must be documented before first mobile integration.",
+      "description": "Production backend deployment target is not decided. Local mobile testing currently uses Cloudflare quick tunnel via backend-api/start.bat; production target must be selected and documented before release.",
       "owner": "portfolio-ops",
       "logged_at": "2026-04-11",
-      "source": "docs/product/engineering-harness.md"
+      "source": "docs/product/engineering-harness.md",
+      "updated_at": "2026-05-02"
     },
     {
       "id": "B005",
       "phase": 2,
       "severity": "blocking",
-      "description": "KDCA vs NIH reference values decision needed before 1.0.0.json is promoted from provisional_bootstrap to stable.",
+      "description": "Per-source reference files now exist for KDCA, NIH, CNS, and MHLW, selected by profiles.reference_source with kdca default. All remain status=provisional_bootstrap and require medical/safety review before stable promotion.",
       "owner": "analysis-engine",
       "logged_at": "2026-04-11",
-      "source": "docs/product/engine-rules.md"
+      "source": "docs/product/engine-rules.md",
+      "updated_at": "2026-05-02"
     },
     {
       "id": "B006",
       "phase": 2,
       "severity": "non_blocking_for_mvp",
-      "description": "ingredient_aliases initial seed: 8 core nutrients × 4 languages (~110 aliases) were curated and committed on 2026-04-28 (commit 26d2a2a) in supabase/seed/ingredient_aliases_core.sql and mirrored in backend-api/app/services/normalization.py CATALOG_FIXTURE. Remaining: apply the seed SQL to remote/local Supabase and curate the next 50+ supplements as catalog grows. MVP launch coverage is sufficient with the current 8 nutrients.",
+      "description": "Catalog alias coverage is substantially improved: ~158 canonicals and 1100+ aliases after DSLD enrichment and KR/JP/CN translation batch. Remaining work: translate the 47 canonicals left after Gemini daily quota was reached, then continue ongoing curation from real OCR corrections.",
       "owner": "normalization-agent",
       "logged_at": "2026-04-15",
       "source": "docs/product/domain-model.md",
-      "updated_at": "2026-04-28"
+      "updated_at": "2026-05-02"
     },
     {
       "id": "B008",
       "phase": 3,
       "severity": "blocking",
-      "description": "Recent state capture screen still not implemented (fatigue/poor_sleep/stress/stomach_discomfort flags before scan flow). Profile health fields (conditions/medications/allergies/pregnancy_status) WERE added to profile-setup.tsx on 2026-04-27 (commit 04d67ce, Step 4 health info). Remaining: dedicated recent-state screen at start of scan flow.",
+      "description": "Dedicated recent-state capture screen is still not implemented before the scan flow. Profile health fields exist; remaining mobile work is fatigue/poor_sleep/stress/stomach_discomfort/custom note capture and handoff to analysis/AI.",
       "owner": "mobile-ui",
       "logged_at": "2026-04-21",
       "source": ".claude/agents/mobile-ui.md, docs/product/product-vision.md",
-      "updated_at": "2026-04-28"
+      "updated_at": "2026-05-02"
     }
   ],
   "resolved_blockers": [
     {
       "id": "R001",
-      "description": "OCR provider decision: Google Cloud Vision API (document_text_detection). Free tier <= 1,000 units/month.",
+      "description": "Initial OCR provider decision: Google Cloud Vision API.",
       "resolved_at": "2026-04-11"
     },
     {
       "id": "R002",
-      "description": "analysis_rules source: static versioned JSON file, pinned via ANALYSIS_RULES_VERSION env var.",
+      "description": "analysis_rules source: static versioned JSON file pinned by ANALYSIS_RULES_VERSION.",
       "resolved_at": "2026-04-11"
     },
     {
       "id": "R003",
-      "description": "overall_status computation: decided. See engine-rules.md.",
+      "description": "overall_status computation decided in engine-rules.md.",
       "resolved_at": "2026-04-11"
     },
     {
       "id": "R004",
-      "description": "OCR confidence thresholds: high >= 0.85, low < 0.70 (env-configurable).",
+      "description": "OCR confidence thresholds decided: high >= 0.85, low < 0.70.",
       "resolved_at": "2026-04-11"
     },
     {
       "id": "R005",
-      "description": "B001 — /v1/ prefix on backend-api routes: confirmed resolved. Mobile analysis screen calls /v1/analysis/run and /v1/analysis/:id and these routes are functional (portfolio log 2026-04-12).",
-      "resolved_at": "2026-04-21"
-    },
-    {
-      "id": "R006",
-      "description": "B003 (partial) — AI model provider decision: Claude API (Anthropic), claude-sonnet-4-6. Documented in ai-assistant.md 2026-04-21. Route implementation remains as B003 open blocker.",
+      "description": "B001 /v1 route prefix resolved.",
       "resolved_at": "2026-04-21"
     },
     {
       "id": "R007",
-      "description": "B009 — OCR review screen mock-backed: resolved. ocr-review.tsx uses expo-image-picker for real image selection, uploads to Supabase Storage, calls POST /v1/ocr/normalize, and displays real normalized ingredients. The confirm action no longer saves before showing results (core loop refactor 2026-04-22).",
+      "description": "B009 OCR review mock-backed flow resolved; mobile uses real image selection, storage upload, and POST /v1/ocr/normalize.",
       "resolved_at": "2026-04-22"
     },
     {
       "id": "R008",
-      "description": "B007 — Two-scan UX flow implemented. front-scan.tsx (Step 1: product front photo + name) and updated ocr-review.tsx (Step 2: ingredient panel scan) both exist. ScanContext carries product name between steps. Navigation entry points updated.",
+      "description": "B007 two-scan UX flow implemented with front-scan and OCR review handoff.",
       "resolved_at": "2026-04-23"
     },
     {
       "id": "R009",
-      "description": "B003 — POST /v1/ai/explain implemented (commit 04d67ce, 2026-04-27). Route at backend-api/app/api/routes/ai.py registered at /v1 prefix in main.py:148. Service at app/services/ai_service.py: validates analysis_run ownership/status, fetches profile/stack/extracted-ingredients/analysis-result, calls Claude API (claude-sonnet-4-6) with prompt caching, parses JSON response, persists to ai_explanations table. Disclaimer always rendered. Follow-up: integration test test_routes_ai.py not yet written.",
-      "resolved_at": "2026-04-27"
+      "description": "B003 AI explanation route resolved. /v1/ai/explain and /v1/ai/explain-preview are implemented in backend-api with Gemini 2.5 Flash provider and ai_explanations persistence.",
+      "resolved_at": "2026-04-27",
+      "updated_at": "2026-05-02"
     }
-  ],
-  "phase_0_findings": {
-    "audit_date": "2026-04-15",
-    "outdated_sections": [
-      "engineering-harness.md: dev-env only, no harness engineering principles",
-      "project-orchestrator.md: ad-hoc execution order, no phase model",
-      "ocr-matching.md: combined OCR+Parsing+Normalization in one agent (now split into 3)"
-    ],
-    "missing_documents": [
-      "pipeline-contract.md (created 2026-04-15)",
-      "execution-phases.md (created 2026-04-15)",
-      "ocr-agent.md (created 2026-04-15)",
-      "parsing-agent.md (created 2026-04-15)",
-      "normalization-agent.md (created 2026-04-15)",
-      "skills: spec-hardening, parser-contract, normalization-mapping, phase-review (all created 2026-04-15)",
-      "state: current-phase.json, blockers.json (created 2026-04-15)",
-      "hooks system"
-    ],
-    "minor_framing_gaps": [
-      "engine-rules.md leads with reduce/keep/consider_adding vocabulary before primary output model",
-      "project-orchestrator.md uses linear priority list instead of phase-gated execution"
-    ]
-  }
+  ]
 }

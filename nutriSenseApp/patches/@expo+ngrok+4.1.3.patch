@@ -1,0 +1,39 @@
+diff --git a/node_modules/@expo/ngrok/index.js b/node_modules/@expo/ngrok/index.js
+index c9e5f8d..861f64b 100644
+--- a/node_modules/@expo/ngrok/index.js
++++ b/node_modules/@expo/ngrok/index.js
+@@ -25,15 +25,31 @@ async function connect(opts) {
+ }
+ 
+ async function connectRetry(opts, retryCount = 0) {
+-  opts.name = String(opts.name || uuid.v4());
++  // ngrok v3 records names from failed start attempts and rejects reuse with "already exists".
++  // Generate a fresh name each retry so we never collide with a stale ghost.
++  opts.name = String(uuid.v4());
++  // ngrok v3 api/tunnels rejects v2-only fields (authtoken/configPath/port).
++  // authtoken+configPath are consumed by setAuthtoken/getProcess earlier; port is folded into addr by defaults().
++  const { authtoken, configPath, port, onStatusChange, ...tunnelOpts } = opts;
+   try {
+-    const response = await ngrokClient.startTunnel(opts);
++    const response = await ngrokClient.startTunnel(tunnelOpts);
+     return response.public_url;
+   } catch (err) {
++    const detailsErr = err && err.body && err.body.details && err.body.details.err;
++    const msg = (detailsErr) || (err && err.body && err.body.msg) || (err && err.message) || '';
++    // ngrok v3 race: agent might already be running an in-flight tunnel — return its url.
++    if (/already exists/i.test(msg)) {
++      try {
++        const list = await ngrokClient.listTunnels();
++        const found = (list.tunnels || []).find((t) => t.public_url);
++        if (found) return found.public_url;
++      } catch {}
++    }
+     if (!isRetriable(err) || retryCount >= 100) {
+       throw err;
+     }
+-    await new Promise((resolve) => setTimeout(resolve, 200));
++    // ngrok v3 takes longer to establish session than v2; back off more aggressively.
++    await new Promise((resolve) => setTimeout(resolve, 500 + retryCount * 200));
+     return connectRetry(opts, ++retryCount);
+   }
+ }

@@ -49,3 +49,20 @@ def plain_client() -> TestClient:  # type: ignore[return]
     app.dependency_overrides.clear()
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def _pin_normalization_catalog_to_fixture(monkeypatch):
+    """Force the OCR normalisation matcher to use the in-repo fixture.
+
+    Without this, `match_catalog` would lazy-load the live Supabase catalog
+    on first call. Tests assert against fixture-shaped IDs (`cat-*`) and
+    canonical names, so we set the module cache explicitly each test so
+    behaviour is deterministic and offline.
+    """
+    from app.services import normalization
+    monkeypatch.setattr(
+        normalization,
+        "_CATALOG_LOOKUP",
+        normalization._build_lookup_from_fixture(),
+    )

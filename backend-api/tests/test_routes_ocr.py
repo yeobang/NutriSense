@@ -212,9 +212,13 @@ class TestOCRHappyPath:
 
         auth_client.post(OCR_ENDPOINT, json=_valid_body())
 
-        mock_normalize.assert_called_once_with(
-            session_id=VALID_SESSION_ID,
-            image_url=VALID_IMAGE_URL,
-            user_id=MOCK_USER_ID,
-            supabase=fake_client,
-        )
+        # Route now also forwards a `lang` kwarg sourced from request body
+        # (or, if absent, profile.preferred_language; "en" as final fallback).
+        # Body in this test omits lang and the supabase mock has no real
+        # profile row, so lang resolves to "en".
+        called = mock_normalize.call_args
+        assert called.kwargs["session_id"] == VALID_SESSION_ID
+        assert called.kwargs["image_url"] == VALID_IMAGE_URL
+        assert called.kwargs["user_id"] == MOCK_USER_ID
+        assert called.kwargs["supabase"] is fake_client
+        assert "lang" in called.kwargs

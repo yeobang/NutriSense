@@ -31,6 +31,9 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
         404  NOT_FOUND   — no profile row exists (should not happen post-signup)
         500  INTERNAL    — DB error
     """
+    # maybe_single() returns data=None when no row exists, instead of raising —
+    # users without a profile row (fresh signup pre-onboarding) hit this path
+    # and must get a clean 404, not a 500.
     try:
         resp = (
             supabase.table("profiles")
@@ -40,14 +43,14 @@ async def get_profile(user_id: str, supabase: Client) -> ProfileResponse:
                 "created_at, updated_at"
             )
             .eq("id", user_id)
-            .single()
+            .maybe_single()
             .execute()
         )
     except Exception as exc:
         logger.error("get_profile DB error for user=%s: %s", user_id, exc)
         raise internal_error("Failed to fetch profile")
 
-    if not resp.data:
+    if resp is None or not resp.data:
         raise not_found("Profile")
 
     row = resp.data
@@ -104,17 +107,14 @@ async def update_profile(
         # Nothing to update — return current state without a DB write.
         return await get_profile(user_id, supabase)
 
+    # supabase-py: .update().eq().execute() returns the updated row(s) by default.
+    # Chaining .select() after .eq() is invalid (SyncFilterRequestBuilder has no
+    # .select method) and used to raise AttributeError -> 500 Failed to update.
     try:
         resp = (
             supabase.table("profiles")
             .update(updates)
             .eq("id", user_id)
-            .select(
-                "id, life_stage, goals, timezone, preferred_language, "
-                "pregnancy_status, conditions, medications, allergies, "
-                "created_at, updated_at"
-            )
-            .single()
             .execute()
         )
     except Exception as exc:
@@ -124,7 +124,7 @@ async def update_profile(
     if not resp.data:
         raise not_found("Profile")
 
-    row = resp.data
+    row = resp.data[0] if isinstance(resp.data, list) else resp.data
     return ProfileResponse(
         user_id=row["id"],
         life_stage=row.get("life_stage") or "adult",

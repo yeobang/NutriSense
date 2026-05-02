@@ -5,5 +5,5 @@
   "started_at": "2026-04-22",
   "completed_at": null,
   "exit_gate_passed": false,
-  "notes": "Phase 2 백엔드 핵심 로직 거의 완료. 자율 모드 사이클 1-4 완료(2026-04-28): (1) 상태 파일 동기화, (2) rules/1.0.0.json + per-life-stage 임계값 + 엔진 profile_context, (3) ingredient_aliases 시드 + 4-language 정규화 + 골든 테스트, (4) E2E 통합 테스트 + supplement log 라우트 cleanup. 남은 차단요인: B002(원격 DB에 마이그레이션+seed 적용), B004(배포 타겟), B005(KDCA vs NIH 정식 결정), B006(별칭 추가 큐레이션). B003은 R009로 해결됨, B006은 자율 모드에서 8개 핵심 영양소 시드 완료(추가 50+ 영양소는 향후)."
+  "notes": "Phase 2 backend pipeline is mostly implemented: OCR normalize, DB-backed multilingual catalog matching, deterministic analysis, AI explanation, reports, profile routes, and per-source reference files exist. 2026-05-02 cleanup added OCR prompt hints, logged KR/JP/CN alias enrichment, and reconciled docs with actual API/code. Remaining blockers: B002 formal Supabase verification/seed reproducibility, B004 production backend hosting decision, B005 medical review before stable rules promotion, B006 remaining 47 alias translations plus ongoing curation, and B008 recent-state mobile capture."
 }

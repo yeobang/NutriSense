@@ -16,11 +16,12 @@ docs/product/            ← Product canon and engineering guidance
 
 `v0-nutrisense-ui-design/` exists to communicate design intent. Treat it as a wireframe with code, not as a production implementation. All feature work targets `nutriSenseApp/`.
 
-## Current implementation maturity
+## Current implementation maturity (refreshed 2026-05-02)
 
-- `nutriSenseApp/` has the active app shell and primary screens. The scan → OCR review → analysis flow is the development priority.
-- `backend-api/` has: OCR normalization routes, analysis engine with `1.0.0.json` rules (provisional, NIH ODS values), product classifier, supplement log endpoint, and 165+ tests. The AI assistant route is not yet implemented.
-- `supabase/` has: initial schema, RLS, and seed scaffolding for core entities (`profiles`, `supplement_logs`, `supplements_catalog`, `ocr_sessions`, `nutrient_entries`, `analysis_runs`, `analysis_results`). The multilingual alias table and recent-state log are not yet migrated.
+- `nutriSenseApp/` has the active app shell and primary screens. The full scan → OCR review → analysis → AI explain → save loop is wired end-to-end.
+- `backend-api/` has: OCR normalization routes (Gemini 2.5 Flash primary, Vision API fallback), analysis engine with **per-source rules** (`1.0.0-{kdca,nih,cns,mhlw}.json`; default `kdca`, per-profile override via `profiles.reference_source`), product classifier, supplement log endpoint, **AI assistant routes (`/v1/ai/explain`, `/v1/ai/explain-preview`)**, consultation report generation, and 239 tests passing.
+- `supabase/` has: initial schema, RLS, plus the **multilingual alias table** (`ingredient_aliases`, ~1100 rows across ko/en/ja/zh) and **recent-state log** (`recent_state_logs`) migrations applied. Catalog has ~158 canonicals after DSLD-driven enrichment (2026-05-02).
+- Dev-time backend exposure: Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:8000`) wrapped by `backend-api/start.bat`; `EXPO_PUBLIC_BACKEND_API_URL` rotates per restart. Production hosting decision is still pending.
 
 ## Component map
 
@@ -57,7 +58,7 @@ docs/product/            ← Product canon and engineering guidance
 
 ### OCR pipeline (3-stage)
 
-**Primary provider (2026-04-27): Gemini 2.5 Flash** via `google-genai>=1.10.0` SDK. Free tier: 1,500 req/day. Handles multilingual label layouts in a single VLM call.
+**Primary provider (2026-04-27): Gemini 2.5 Flash** via `google-genai>=1.10.0` SDK. Handles multilingual label layouts in a single VLM call. Current-key free-tier quota observed on 2026-05-02 is 20 requests/day, so production needs paid quota or caching/rate limits.
 
 **Fallback provider: Google Cloud Vision API** (`document_text_detection`). Free tier: 1,000 units/month. Activates when `GEMINI_API_KEY` is not set or Gemini fails.
 
@@ -158,15 +159,15 @@ This is a deliberate "service first, database grows with usage" strategy.
 
 ## Open questions
 
-- [ ] AI model provider: which LLM and API? Must be decided before AI assistant route is implemented. Candidates: Claude API (Anthropic), OpenAI. Consider prompt caching for profile/stack context.
-- [ ] Multilingual alias table: initial seed strategy — who curates the first 50–100 canonical ingredients with ko/en/ja/zh aliases before launch?
-- [ ] Recent state log: stored in Supabase (per-session rows) or ephemeral (passed only in the AI request, not persisted)?
 - [ ] Feature flag system: choose before first production deploy (LaunchDarkly, PostHog, Expo remote config, or env-based).
 - [ ] Deployment target for `backend-api`: Railway, Fly.io, Cloud Run, or other. Must be documented before first mobile integration.
 - [ ] Supabase Realtime: does the mobile app use Realtime for supplement list sync, or polling?
-- [x] OCR provider: **updated 2026-04-27** — Gemini 2.5 Flash (primary, 1,500 req/day free tier) + Google Cloud Vision API (fallback). See `backend-api/app/services/gemini_extractor.py`.
-- [x] AI explanation layer: **decided** — route within `backend-api`, not a separate service.
-- [x] Analysis rules source: **decided** — static versioned JSON file, pinned via `ANALYSIS_RULES_VERSION` env var.
+- [ ] Gemini quota strategy: free tier limit observed at **20 requests/day** for `gemini-2.5-flash` on the current key (RESOURCE_EXHAUSTED 429). Production needs paid tier or careful per-user caching/rate-limit.
+- [x] OCR provider: **updated 2026-04-27** — Gemini 2.5 Flash (primary) + Google Cloud Vision API (fallback). See `backend-api/app/services/gemini_extractor.py`.
+- [x] AI explanation layer: **decided + implemented** — `POST /v1/ai/explain` and `/v1/ai/explain-preview` in `backend-api/app/api/routes/ai.py`. Provider is **Gemini 2.5 Flash** (not Claude). `max_output_tokens=4096` because the model burns ~1k thinking tokens per call.
+- [x] Analysis rules source: **decided** — per-source versioned JSON files (`1.0.0-kdca.json`, `1.0.0-nih.json`, `1.0.0-cns.json`, `1.0.0-mhlw.json`); engine selects via `profiles.reference_source` (default `kdca`).
+- [x] Multilingual alias table: **seeded** — `ingredient_aliases` has ~1100 rows across ko/en/ja/zh; matcher reads from DB at startup with fixture fallback.
+- [x] Recent state log: **decided + implemented** — Supabase per-session rows (`recent_state_logs` migration `20260427000300`). Passed by AI service to Gemini context.
 
 ## References
 

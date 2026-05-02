@@ -22,6 +22,8 @@ echo API 문서:  http://localhost:8000/docs
 echo 종료: Ctrl+C
 echo.
 
-start "NutriSense ngrok" cmd /k "ngrok http --domain=bash-naturist-humble.ngrok-free.dev 8000"
+REM Cloudflare quick tunnel — 재시작 시마다 *.trycloudflare.com URL이 바뀝니다.
+REM 콘솔에 출력된 URL을 nutriSenseApp/.env.local 의 EXPO_PUBLIC_BACKEND_API_URL 에 붙여넣고 Metro를 --clear 로 재시작하세요.
+start "NutriSense cloudflared" cmd /k "cloudflared tunnel --url http://localhost:8000"
 
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

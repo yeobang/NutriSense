@@ -44,13 +44,13 @@ Each stage has **one upstream consumer and one downstream producer**. No stage m
 
 **Responsibility**: Extract raw text from a supplement label image. Primary extractor: Gemini 2.5 Flash (VLM, handles multilingual layouts in a single call). Fallback: Google Cloud Vision API + regex pipeline. Returns raw text and confidence metadata. Nothing more.
 
-**Provider decision (2026-04-27)**: Gemini 2.5 Flash is the primary OCR provider via `google-genai>=1.10.0` SDK. Vision API is retained as fallback. Model pinned to `gemini-2.5-flash` (`GEMINI_API_KEY` env var). Free tier: 1,500 req/day.
+**Provider decision (2026-04-27, quota note updated 2026-05-02)**: Gemini 2.5 Flash is the primary OCR provider via `google-genai>=1.10.0` SDK. Vision API is retained as fallback. Model pinned to `gemini-2.5-flash` (`GEMINI_API_KEY` env var). The current key has observed free-tier quota of 20 requests/day; production needs paid quota or aggressive caching/rate limits.
 
 **Input**:
 ```json
 {
   "image_url": "string (signed Supabase Storage URL)",
-  "language_hint": "ko | en | ja | zh | null"
+  "lang": "en | ko | ja | zh | null"
 }
 ```
 
@@ -122,9 +122,8 @@ Each stage has **one upstream consumer and one downstream producer**. No stage m
   "normalized_ingredients": [
     {
       "original_text": "string (from source_line)",
-      "canonical_ingredient_id": "uuid | null",
-      "canonical_name": "string | null",
-      "canonical_name_ko": "string | null",
+      "catalog_id": "uuid | null",
+      "name": "string (localized canonical display name when matched; raw text when unmatched)",
       "quantity": "number | null",
       "unit": "mg | mcg | IU | g | null",
       "match_confidence": "float [0,1]",
@@ -226,11 +225,11 @@ Each stage has **one upstream consumer and one downstream producer**. No stage m
 
 | Pipeline stage | Agent file | Service layer | API endpoint |
 |---------------|-----------|---------------|-------------|
-| OCR | `ocr-agent.md` | `backend-api/app/services/ocr_service.py` | Called internally by `/v1/ocr/normalize` |
-| Parsing | `parsing-agent.md` | `backend-api/app/services/parsing_service.py` | Called internally by `/v1/ocr/normalize` |
-| Normalization | `normalization-agent.md` | `backend-api/app/services/normalization_service.py` | Called internally by `/v1/ocr/normalize` |
-| Analysis | `analysis-engine.md` | `backend-api/app/analysis/engine.py` | `POST /v1/analysis/run`, `GET /v1/analysis/:id` |
-| AI Assistant | `ai-assistant.md` | `backend-api/app/services/ai_service.py` | `POST /v1/ai/explain` |
+| OCR | `ocr-agent.md` | `backend-api/app/services/ocr_service.py` + `gemini_extractor.py` | Called internally by `/v1/ocr/normalize` |
+| Parsing | `parsing-agent.md` | Integrated in `backend-api/app/services/normalization.py` for MVP OCR row extraction | Called internally by `/v1/ocr/normalize` |
+| Normalization | `normalization-agent.md` | `backend-api/app/services/normalization.py` | Called internally by `/v1/ocr/normalize` |
+| Analysis | `analysis-engine.md` | `backend-api/app/analysis/engine.py` + `backend-api/app/services/analysis_service.py` | `POST /v1/analysis/run`, `POST /v1/analysis/preview`, `GET /v1/analysis/:id` |
+| AI Assistant | `ai-assistant.md` | `backend-api/app/services/ai_service.py` | `POST /v1/ai/explain`, `POST /v1/ai/explain-preview` |
 
 ---
 

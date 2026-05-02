@@ -27,6 +27,14 @@ class NormalizedIngredient(BaseModel):
 class OCRNormalizeRequest(BaseModel):
     image_url: str = Field(description="Signed Supabase Storage URL for the supplement label image")
     ocr_session_id: str = Field(description="ocr_sessions.id (UUID) — used to update status after processing")
+    # Optional: which language to render canonical ingredient names in.
+    # Mobile passes its current LanguageContext value so users see "비타민 C"
+    # (ko) vs "Vitamin C" (en). Backend falls back to profile.preferred_language
+    # then to "en" when not provided.
+    lang: Optional[str] = Field(
+        None,
+        description="Display language for canonical names: en | ko | ja | zh",
+    )
 
     @field_validator("ocr_session_id")
     @classmethod
@@ -45,6 +53,18 @@ class OCRNormalizeRequest(BaseModel):
             raise ValueError("image_url must not be empty")
         if not (v.startswith("https://") or v.startswith("http://")):
             raise ValueError("image_url must be an http/https URL")
+        return v
+
+    @field_validator("lang")
+    @classmethod
+    def validate_lang(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = v.strip().lower()
+        if v not in {"en", "ko", "ja", "zh"}:
+            # Be permissive — unknown lang silently falls back to default
+            # rather than 422-ing the whole OCR call.
+            return None
         return v
 
 

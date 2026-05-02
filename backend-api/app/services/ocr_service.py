@@ -36,13 +36,20 @@ from app.services.vision import fetch_image_bytes, run_document_text_detection
 logger = logging.getLogger(__name__)
 
 
-def _catalog_fields(name: str) -> dict:
-    """Run catalog fuzzy-match and return needs_review + catalog fields."""
-    catalog_id, match_confidence = match_catalog(name)
+def _catalog_fields(name: str, lang: str = "en") -> dict:
+    """Run catalog fuzzy-match and return canonical name + needs_review.
+
+    Returned `name` is the catalog canonical name *localized to `lang`* when
+    matched (so the UI surfaces "비타민 C" for Korean users, "Vitamin C" for
+    English, etc.); when nothing matches we fall back to the raw OCR text
+    so the user still sees what was detected and can correct it.
+    """
+    catalog_id, match_confidence, canonical_name = match_catalog(name, lang=lang)
     from app.config import settings
     needs_review = match_confidence < settings.ocr_low_confidence_threshold
     return {
         "catalog_id": catalog_id,
+        "name": canonical_name or name,
         "match_confidence": round(match_confidence, 3),
         "needs_review": needs_review,
     }
@@ -54,6 +61,7 @@ async def normalize_ocr_session(
     image_url: str,
     user_id: str,
     supabase: Client,
+    lang: str = "en",
 ) -> OCRNormalizeResponse:
     """
     Full OCR normalize workflow for one ocr_session row.
@@ -149,13 +157,15 @@ async def normalize_ocr_session(
             "OCR session=%s: Gemini extracted %d ingredients",
             session_id, len(gemini_ingredients),
         )
+        # _catalog_fields returns `name` (canonical from catalog when matched,
+        # raw OCR text otherwise) so we must NOT also pass name= explicitly —
+        # that raises TypeError: got multiple values for keyword argument.
         ingredients = [
             NormalizedIngredient(
                 original_text=item["name"],
-                name=item["name"],
                 quantity=item["quantity"],
                 unit=item["unit"],
-                **_catalog_fields(item["name"]),
+                **_catalog_fields(item["name"], lang=lang),
             )
             for item in gemini_ingredients
         ]

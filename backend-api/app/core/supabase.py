@@ -38,3 +38,12 @@ def get_supabase() -> Client:
             settings.supabase_service_role_key,
         )
     return _supabase_client
+
+
+def create_supabase_service_client(url: str, service_role_key: str) -> Client:
+    """Build a fresh service_role client against an explicit URL/key.
+
+    Integration tests use this to point at a separate test project without
+    leaking the singleton's configuration into prod-shaped requests.
+    """
+    return create_client(url, service_role_key)
