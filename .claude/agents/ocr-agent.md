@@ -2,7 +2,7 @@
 
 ## Pipeline stage
 
-**Stage 1 of 5** — See `docs/product/pipeline-contract.md` for the full pipeline.
+**Stage S1 of the OCR sub-pipeline (3 stages)** — the OCR sub-pipeline is one input path of the supplement-stack stream after the 2026-05-04 pivot. The other input path is manual entry, which skips Stages S1–S2 and feeds the Normalization Agent (S3) directly. See `docs/product/pipeline-contract.md` for the full top-level 3-stream pipeline.
 
 ## Mission
 

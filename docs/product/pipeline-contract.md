@@ -2,37 +2,56 @@
 
 <!-- Update when: a new pipeline stage is added, an agent's I/O changes, or the enforcement rules are revised. This document is the canonical authority on what each stage does, what it consumes, and what it produces. -->
 
+> **Direction pivot 2026-05-04.** The top-level pipeline now runs three input streams that converge in the AI Condition Assistant: (1) the recovery / wearable stream, (2) the supplement-stack stream — which contains the OCR sub-pipeline as one of its inputs, and (3) the evidence + safety stream. The OCR pipeline (Stage 1–3 below) is preserved verbatim **as a sub-feature** of the supplement-stack stream. See `wearable-recovery-spec.md`, `evidence-library.md`, and `pharmacist-review.md` for the new stream specs. This document remains canonical for stage I/O and absolute rules.
+
 This is the **canonical pipeline contract** for NUTRISENSE. Every agent, service, and test must comply with it. When this document and any other doc conflict, this document wins.
 
 ---
 
-## The pipeline
-
-The pipeline begins with the **ingredient panel image** — the second of two scans in the UX flow. The front-of-product scan (for product identification/catalog match) happens upstream of this pipeline in the mobile app. The pipeline contract covers only what happens after the ingredient panel image is captured.
+## Top-level pipeline (post-pivot)
 
 ```
-Ingredient panel image (from Supabase Storage, captured by the user)
-  → [OCR Agent]          raw_text + symbol_confidence
-  → [Parsing Agent]      structured_rows
-  → [Normalization Agent] normalized_ingredients
-  → [Analysis Agent]     classifications + caution_flags
-  → [AI Assistant Agent] explanation + suggested_actions
-      (uses user profile + recent state from earlier in the UX flow)
-  → Output (mobile result screen)
+Recovery / wearable stream
+  → [Wearable Data Agent]      normalized per-day rollups + per-user baselines + missing-signals report
+  → [Recovery Analysis Agent]  recovery_status + caution_signals[] + subjective_state_alignment
+
+Supplement-stack stream (OCR is a sub-pipeline of the input phase)
+  Input phase (manual entry OR OCR sub-pipeline):
+      Manual entry (mobile form)  ─┐
+                                    ├─→ [Normalization Agent (S3)]  canonical_ingredient_id resolution
+      Ingredient panel image       │
+        → [OCR Agent (S1)]         │
+        → [Parsing Agent (S2)]    ─┘
+  → [Analysis Engine Agent]    classifications + caution_flags + interaction_warnings + cost_insights
+
+Evidence / safety stream
+  → [Evidence Agent]           reviewed cards retrieved by topic / supplement / user constraint
+  → [Pharmacist Review Agent]  ensures every user-facing artifact carries review_status = reviewed
+
+Convergence
+  → [AI Condition Assistant]   conservative explanation that combines all three streams +
+                               profile + recent_state, grounded in reviewed evidence cards,
+                               returned with disclaimer
+  → Output (mobile "today's read" surface or post-stack-edit explanation)
 ```
 
-Each stage has **one upstream consumer and one downstream producer**. No stage may skip a step or reach back into a previous stage's raw data.
+Each stage still has **one upstream consumer and one downstream producer** within its stream. The streams themselves run independently and only meet at the AI Condition Assistant.
+
+This document defines the contracts for each stage. Recovery and evidence stage contracts live in `wearable-recovery-spec.md` and `evidence-library.md` respectively; the supplement-stack stream stage contracts (Stages 1–5 below) are unchanged from the pre-pivot pipeline and continue to govern the OCR sub-pipeline + analysis + AI explanation flow.
 
 ---
 
 ## Absolute rules (never break)
 
-1. **AI must NOT perform analysis.** The AI assistant receives the Analysis Agent's output as read-only context. It explains and guides — it never recomputes, overrides, or re-classifies.
-2. **Analysis must be deterministic.** Given the same `input_snapshot` and `rules_version`, the Analysis Agent must produce identical output. No LLM calls, no randomness.
+1. **AI must NOT perform analysis.** The AI Condition Assistant receives every analyzer's output (Recovery + Stack + Evidence retrieval) as read-only context. It explains and guides — it never recomputes, overrides, or re-classifies.
+2. **Analysis must be deterministic.** Given the same input snapshot and `rules_version`, the Analysis Engine Agent and the Recovery Analysis Agent must produce identical output. No LLM calls, no randomness.
 3. **Raw OCR output is not authoritative.** It must pass through Parsing and Normalization before any comparison can occur. No stage may skip ahead.
-4. **Canonical ID before comparison.** The Analysis Agent must never compare raw ingredient name strings. It operates only on `canonical_ingredient_id` values resolved by the Normalization Agent.
+4. **Canonical ID before comparison.** The Analysis Engine Agent must never compare raw ingredient name strings. It operates only on `canonical_ingredient_id` values resolved by the Normalization Agent.
 5. **Quantities must never be silently dropped.** If a quantity cannot be extracted, it must be explicitly flagged as `null` with `needs_review: true`. Do not default to zero.
-6. **Human review gate after Normalization.** The mobile app must present OCR review screen to the user before any `supplement_log` or `nutrient_entry` is written. The pipeline may not auto-commit past this gate.
+6. **Human review gate after Normalization.** The mobile app must present the OCR review screen to the user before any `supplement_log` or `nutrient_entry` is written. The pipeline may not auto-commit past this gate.
+7. **Evidence cards must be `reviewed`.** The AI Condition Assistant may retrieve only cards with `review_status = reviewed`. Falling back to a generic informational response is preferable to citing unreviewed cards.
+8. **Per-day wearable rollups only.** The backend never receives per-minute biometric samples; the mobile app rolls up locally, the backend persists rollups + baselines.
+9. **Recovery status must use `insufficient_data` when baselines are not ready.** Never fabricate a recovery score from less than 7 days of history.
 
 ---
 
@@ -221,15 +240,38 @@ Each stage has **one upstream consumer and one downstream producer**. No stage m
 
 ---
 
-## Agent-to-service mapping
+## Agent-to-service mapping (post 2026-05-04 pivot)
 
-| Pipeline stage | Agent file | Service layer | API endpoint |
-|---------------|-----------|---------------|-------------|
-| OCR | `ocr-agent.md` | `backend-api/app/services/ocr_service.py` + `gemini_extractor.py` | Called internally by `/v1/ocr/normalize` |
-| Parsing | `parsing-agent.md` | Integrated in `backend-api/app/services/normalization.py` for MVP OCR row extraction | Called internally by `/v1/ocr/normalize` |
-| Normalization | `normalization-agent.md` | `backend-api/app/services/normalization.py` | Called internally by `/v1/ocr/normalize` |
-| Analysis | `analysis-engine.md` | `backend-api/app/analysis/engine.py` + `backend-api/app/services/analysis_service.py` | `POST /v1/analysis/run`, `POST /v1/analysis/preview`, `GET /v1/analysis/:id` |
-| AI Assistant | `ai-assistant.md` | `backend-api/app/services/ai_service.py` | `POST /v1/ai/explain`, `POST /v1/ai/explain-preview` |
+### Recovery / wearable stream
+
+| Stage | Agent file | Service layer | API endpoint |
+|-------|-----------|---------------|-------------|
+| R1 Wearable Data | `wearable-data-agent.md` | `backend-api/app/services/wearable_service.py` *(planned, B011/B012)* | `POST /v1/wearable/rollups`, `GET /v1/wearable/connection-status` *(planned)* |
+| R2 Recovery Analysis | `recovery-analysis-agent.md` | `backend-api/app/services/recovery_service.py` + `backend-api/app/recovery/engine.py` *(planned)* | `POST /v1/recovery/analyze`, `GET /v1/recovery/today`, `GET /v1/recovery/history` *(planned)* |
+
+### Supplement-stack stream (OCR sub-pipeline preserved)
+
+| Stage | Agent file | Service layer | API endpoint |
+|-------|-----------|---------------|-------------|
+| S1 OCR (sub-feature) | `ocr-agent.md` | `backend-api/app/services/ocr_service.py` + `gemini_extractor.py` | Called internally by `/v1/ocr/normalize` |
+| S2 Parsing (sub-feature) | `parsing-agent.md` | Integrated in `backend-api/app/services/normalization.py` for OCR row extraction | Called internally by `/v1/ocr/normalize` |
+| S3 Normalization | `normalization-agent.md` | `backend-api/app/services/normalization.py` | Called internally by `/v1/ocr/normalize` (also consumes manual entries) |
+| S4 Analysis Engine | `analysis-engine.md` | `backend-api/app/analysis/engine.py` + `backend-api/app/services/analysis_service.py` | `POST /v1/analysis/run`, `POST /v1/analysis/preview`, `GET /v1/analysis/:id` |
+
+### Evidence + safety stream
+
+| Stage | Agent file | Service layer | API endpoint |
+|-------|-----------|---------------|-------------|
+| E1 Evidence | `evidence-agent.md` | `backend-api/app/services/evidence_service.py` *(planned, B013)* | `GET /v1/evidence/cards`, `GET /v1/evidence/cards/:id` *(planned)* |
+| E2 Pharmacist Review | `pharmacist-review-agent.md` | `backend-api/app/services/review_service.py` *(planned)* | Internal admin tooling (not user-facing) |
+
+### Convergence
+
+| Stage | Agent file | Service layer | API endpoint |
+|-------|-----------|---------------|-------------|
+| C1 AI Condition Assistant | `ai-assistant.md` | `backend-api/app/services/ai_service.py` | `POST /v1/ai/explain`, `POST /v1/ai/explain-preview` |
+
+> Stages marked *(planned)* are tracked under blockers B010–B014 in `.claude/state/blockers.json`. Service-layer file paths are the canonical landing spots; if the implementation lands at a different path, update this table in the same commit.
 
 ---
 
@@ -237,11 +279,16 @@ Each stage has **one upstream consumer and one downstream producer**. No stage m
 
 | Violation | Why it breaks the contract |
 |-----------|---------------------------|
-| AI assistant reads raw OCR text and infers ingredients | Skips Stages 2–4; produces unverified, non-canonical output |
-| Analysis engine calls an LLM to explain a flag | Mixes deterministic and non-deterministic layers; breaks reproducibility |
+| AI Condition Assistant reads raw OCR text and infers ingredients | Skips Stages S2–S4; produces unverified, non-canonical output |
+| AI Condition Assistant computes recovery_status from raw HRV / sleep data | Skips R1–R2; AI is not the recovery analyzer |
+| Recovery Analysis Agent calls an LLM | Mixes deterministic and non-deterministic layers; breaks reproducibility |
+| Analysis Engine calls an LLM to explain a flag | Same — analysis is deterministic |
 | Normalization writes to `supplement_logs` before user review | Bypasses the human review gate |
-| Parsing agent calls `ingredient_aliases` table | Couples structure detection to name mapping; breaks independent testability |
+| Parsing Agent calls `ingredient_aliases` table | Couples structure detection to name mapping; breaks independent testability |
 | Mobile app computes `overall_status` from `classifications[]` | Duplicates server logic; may diverge if rules change |
+| Mobile app POSTs per-minute HealthKit samples to backend | Per-day rollup contract violation; backend never receives raw biometric streams |
+| AI Condition Assistant cites an unreviewed Evidence card | Bypasses the pharmacist review gate |
+| Backend fabricates a recovery score with <7 days of history | Insufficient-data contract violation; must return `recovery_status = insufficient_data` |
 
 ---
 

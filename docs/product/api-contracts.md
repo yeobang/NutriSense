@@ -2,9 +2,19 @@
 
 <!-- Update when: a new endpoint is added, a request/response field changes, auth requirements change, or a versioning decision is made. -->
 
-Canonical HTTP API contracts for NUTRISENSE. These define the interface between `nutriSenseApp/` (mobile client) and `backend-api` (FastAPI service). Supabase is accessed directly by the mobile app for reads covered by RLS; `backend-api` handles writes that require multi-table coordination or private-key integrations (OCR, analysis, AI assistant).
+> Post 2026-05-04 pivot: existing endpoints below remain valid. The pivot adds three new endpoint families (planned, not yet implemented — tracked under B011/B012/B013) that the mobile app will use for the recovery + evidence streams:
+>
+> | Family | Routes (planned) | Owner |
+> |---|---|---|
+> | Wearable rollup ingest | `POST /v1/wearable/rollups`, `GET /v1/wearable/connection-status`, `DELETE /v1/wearable/data` | Wearable Data Agent |
+> | Recovery analysis | `POST /v1/recovery/analyze`, `GET /v1/recovery/today`, `GET /v1/recovery/history?days=14` | Recovery Analysis Agent |
+> | Evidence library | `GET /v1/evidence/cards?topic=...&supplement_id=...`, `GET /v1/evidence/cards/:id` | Evidence Agent |
+>
+> Detailed shapes for the new endpoints will be added below as each is implemented. The existing supplement-stack + AI explain routes remain canonical and unchanged.
 
-This document defines **data shape and boundaries only**. Scoring logic, medical rules, and AI prompt strategy live elsewhere.
+Canonical HTTP API contracts for NUTRISENSE. These define the interface between `nutriSenseApp/` (mobile client) and `backend-api` (FastAPI service). Supabase is accessed directly by the mobile app for reads covered by RLS; `backend-api` handles writes that require multi-table coordination or private-key integrations (OCR, analysis, AI assistant, recovery, evidence retrieval).
+
+This document defines **data shape and boundaries only**. Scoring logic, medical rules, recovery rules, and AI prompt strategy live in their respective canon files.
 
 ---
 

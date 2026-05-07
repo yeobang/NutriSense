@@ -1,8 +1,10 @@
 # Pre-launch strategy plan
 
-Last updated: 2026-05-02
+Last updated: 2026-05-04 (post-pivot)
 
 Purpose: define the remaining work before beta/release quality. This document consolidates the launch strategy that was previously spread across `session-brief.md`, `blockers.json`, `engine-rules.md`, `system-architecture.md`, and `release-criteria.md`.
+
+> Post 2026-05-04 pivot: NUTRISENSE is now a wearable-data-first recovery + supplement-stack assistant. Three new tracks (7, 8, 9) cover the wearable / recovery / evidence streams. The original Tracks 1–6 remain valid but are repositioned: Track 4 (OCR quality) is a sub-feature gate, not a release blocker on its own; Track 1–3 still serve the supplement-stack stream.
 
 Status legend:
 
@@ -11,15 +13,17 @@ Status legend:
 - `not_started`: no meaningful implementation found in repo.
 - `external`: requires account/provider/product decision outside the repo.
 
-## Goal
+## Goal (post-pivot)
 
-Ship NUTRISENSE with:
+Ship NUTRISENSE first-open with:
 
-1. demographic-aware intake analysis,
-2. full scan -> OCR review -> analysis -> AI explanation -> save validation,
-3. OCR quality gates backed by real labels,
-4. production-grade backend/API infrastructure,
-5. consistent product documentation.
+1. Apple HealthKit ingestion + per-user baselines + deterministic recovery analyzer,
+2. Demographic-aware supplement-stack analysis,
+3. Curated, pharmacist-/expert-reviewed Evidence Library backing AI Condition Assistant output,
+4. Full "today's read" cycle: HealthKit → Recovery + Stack analysis → Evidence retrieval → AI explanation,
+5. OCR sub-feature quality gates backed by real labels (sub-feature, not release blocker),
+6. Production-grade backend / API infrastructure,
+7. Consistent product documentation across the harness.
 
 ## Track 1 — Demographic Data Exposure
 
@@ -85,38 +89,76 @@ This track was the remaining doc/code drift queue from the prior audit.
 | T6.2 | Reflect all live endpoints in `api-contracts.md` | `done` | MED | Added/updated OCR `lang`, analysis preview, reports, profile, Gemini model in commit `1487443`. |
 | T6.3 | Add cloudflared/env vars to `engineering-harness.md` | `done` | LOW | Added `GEMINI_API_KEY` and cloudflared local tunnel workflow in commit `1487443`. |
 
-## Recommended Sequence
+## Track 7 — HealthKit / Wearable Ingestion (NEW post-pivot)
+
+| Task | Description | Current status | Priority | Notes |
+|---|---|---:|---:|---|
+| T7.1 | Move mobile from Expo Go to a development build (EAS Build) so HealthKit can be linked | `not_started` | CRITICAL | Blocker B010. Required for any HealthKit integration. |
+| T7.2 | Implement HealthKit permission flow (granted / partial / denied paths) | `not_started` | CRITICAL | Owner: mobile-ui agent. |
+| T7.3 | Mobile per-day rollup of HealthKit samples (sleep / RHR / HRV / workouts / respiration) | `not_started` | CRITICAL | Backend never sees per-minute samples. |
+| T7.4 | Migrations: `wearable_connections`, `wearable_daily_metrics` + RLS | `not_started` | HIGH | Blocker B011. |
+| T7.5 | Backend ingest endpoint `POST /v1/wearable/rollups` + tests | `not_started` | HIGH | Owner: supabase-data + wearable-data-agent. |
+
+## Track 8 — Recovery Analyzer (NEW post-pivot)
+
+| Task | Description | Current status | Priority | Notes |
+|---|---|---:|---:|---|
+| T8.1 | Migrations: `recovery_summaries` + RLS | `not_started` | HIGH | Part of B011. |
+| T8.2 | Implement deterministic Recovery Analyzer at `recovery-1.0.0` per `wearable-recovery-spec.md` | `not_started` | CRITICAL | Blocker B012. Per-user baseline (28-day RHR/HRV/sleep, 7-day training-load). |
+| T8.3 | Backend route `POST /v1/recovery/analyze` + `GET /v1/recovery/today` + tests | `not_started` | HIGH | Owner: recovery-analysis-agent. |
+| T8.4 | Determinism test: same input + same `rules_version` produces identical output | `not_started` | HIGH | Required by release-criteria.md gate #5. |
+| T8.5 | Insufficient-data path tests (n_days < 7 returns `insufficient_data` and missing-signals warning) | `not_started` | HIGH | |
+
+## Track 9 — Evidence Library + Pharmacist Review (NEW post-pivot)
+
+| Task | Description | Current status | Priority | Notes |
+|---|---|---:|---:|---|
+| T9.1 | Migrations: `evidence_cards`, `expert_review_queue`, `expert_review_audit`, `reviewers`, `ai_assistant_sessions` + RLS | `not_started` | HIGH | Part of B011. |
+| T9.2 | Identify reviewer pool: minimum 1 pharmacist + 1 clinical nutritionist with KR jurisdiction | `external` | CRITICAL | Blocker B014. |
+| T9.3 | Author seed Evidence Library cards: low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance | `not_started` | HIGH | Blocker B013. Submitted to review queue. |
+| T9.4 | Push seed cards through pharmacist review to `reviewed` | `not_started` | HIGH | Depends on T9.2 + T9.3. |
+| T9.5 | Backend Evidence retrieval route: `GET /v1/evidence/cards?topic=...&supplement_id=...` (`reviewed` only) + tests | `not_started` | HIGH | |
+| T9.6 | AI Condition Assistant updated to retrieve + cite evidence cards (with evidence_level) | `partial` | HIGH | Existing `/v1/ai/explain` route on Groq + Llama 3.3 70B; needs Evidence retrieval injection. |
+
+## Recommended Sequence (post-pivot)
 
 ### This week
 
-1. T1.1 — expose `date_of_birth` and `gender` in backend profile API.
-2. T1.2 — fix mobile profile setup to collect real DOB and valid gender.
-3. T1.3 — thread age/sex into analysis threshold selection.
-4. T5.2 — issue Gemini paid-tier key and update environment secrets.
-5. T4.1 — start OCR corpus with real labels and ground truth JSON.
+1. T7.1 — move to development build (EAS Build) so HealthKit is linkable.
+2. T9.2 — start identifying reviewer pool (external).
+3. T5.2 — issue Gemini paid-tier key (sub-feature OCR still uses Gemini).
+4. T9.3 — start authoring seed Evidence cards (drafts; will need T9.2 to clear review).
 
 ### Next week
 
-1. T4.2 — add OCR regression metrics.
-2. T3.1-T3.3 — define personas, golden products, and expected outputs.
-3. T5.1 — decide hosting provider.
+1. T7.2 + T7.3 — HealthKit permission flow + mobile rollup.
+2. T7.4 + T8.1 + T9.1 — wearable / recovery / evidence schema migrations (Blocker B011).
+3. T7.5 — backend rollup ingest endpoint.
 
 ### Week 3
 
-1. T3.4 — add backend matrix E2E and mobile Detox automation.
-2. T5.3-T5.5 — production domain, monitoring, security/RLS/dependency review.
+1. T8.2 + T8.3 + T8.4 + T8.5 — Recovery analyzer + endpoint + determinism tests.
+2. T9.5 — Evidence retrieval endpoint.
+3. T9.6 — AI Condition Assistant pulls Evidence cards.
+4. T5.1 — decide hosting provider.
 
 ### Week 4 / Release Candidate
 
-1. T2.4 — medical/safety review and stable promotion decision.
-2. T6 — final documentation sweep.
-3. Full E2E: real labels, all supported languages, all core personas.
+1. T9.4 — push seed cards through review to `reviewed`.
+2. T2.4 — medical/safety review for `provisional_bootstrap` → `stable` rules promotion.
+3. T5.3-T5.5 — production domain, monitoring, security/RLS/dependency review.
+4. T4.1 + T4.2 — OCR sub-feature corpus + regression (parallel; not release-blocking).
+5. Full E2E: HealthKit + Recovery + AI + Evidence on a real Apple Watch.
 
-## Immediate Start Recommendation
+## Immediate Start Recommendation (post-pivot)
 
-Start with T1.1 + T1.2 + T1.3. Without demographic exposure and engine integration, analysis remains primarily life-stage based and cannot deliver the product's core promise of accurate personalized intake guidance.
+Three parallel tracks need to start immediately:
 
-In parallel, complete T5.2 outside the repo: the current Gemini free-tier limit is not enough for even a small beta.
+1. **T7.1 (development build)** — without this, no HealthKit, no recovery stream, no first-open. CRITICAL infra unblock.
+2. **T9.2 (reviewer pool)** — external; longest lead time. Without reviewers, no `reviewed` Evidence cards, no AI grounding, no first-open.
+3. **T5.1 (hosting)** — without this, the cloudflared dev tunnel cannot serve a beta.
+
+T1 (demographic exposure) and T2 (rules expansion) are already largely done from the pre-pivot work and continue to serve the supplement-stack stream.
 
 ## References
 

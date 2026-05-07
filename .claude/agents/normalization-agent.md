@@ -2,7 +2,7 @@
 
 ## Pipeline stage
 
-**Stage 3 of 5** — See `docs/product/pipeline-contract.md` for the full pipeline.
+**Stage S3 of the supplement-stack stream** — runs whether the input came from the OCR sub-pipeline (S1 → S2 → S3) or from manual entry (skips S1–S2, feeds S3 directly). Multilingual canonical-name resolution underwrites the stack analyzer's accuracy across regulator boundaries. See `docs/product/pipeline-contract.md` for the full top-level 3-stream pipeline.
 
 ## Mission
 

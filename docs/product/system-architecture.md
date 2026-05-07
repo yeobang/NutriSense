@@ -36,27 +36,28 @@ docs/product/            ← Product canon and engineering guidance
 
 ### Persistence and auth — Supabase
 
-- Source of truth for all user-scoped data: profiles, supplement logs, product catalog, OCR sessions.
+- Source of truth for all user-scoped data: profiles, wearable rollups, recovery summaries, supplement logs, supplement catalog, OCR sessions, evidence cards, expert review queue, AI assistant sessions.
 - Postgres with Row Level Security; every table requires explicit per-role policies (anon, authenticated, service_role).
 - Supabase Auth handles mobile sessions; `backend-api` validates tokens server-side via JWT.
 - Migrations in `/supabase/migrations/`; TypeScript types (generated or manual) must stay in sync with the app.
 - Supabase Storage for supplement label images (presigned upload from mobile).
+- New domains added by 2026-05-04 pivot (migrations pending — tracked as B011): `wearable_connections`, `wearable_daily_metrics`, `recovery_summaries`, `evidence_cards`, `expert_review_queue`, `expert_review_audit`, `reviewers`, `ai_assistant_sessions`.
 
 ### Analysis and AI — `backend-api`
 
 - Python + FastAPI.
-- **Five-stage pipeline** (see `docs/product/pipeline-contract.md` for full I/O contracts):
-  - Stage 1 — OCR Agent: raw text extraction via Google Cloud Vision API
-  - Stage 2 — Parsing Agent: de-noise, structure detection, row extraction
-  - Stage 3 — Normalization Agent: multilingual alias lookup, unit normalization, confidence scoring
-  - Stage 4 — Analysis Agent: deterministic overlap/excess/caution detection; produces per-ingredient classification and `overall_status`. Never calls an LLM.
-  - Stage 5 — AI Assistant Agent: contextual, safety-oriented explanation using user profile, current stack, analysis output, and recent state. Never overrides the Analysis Agent's classifications.
-- Handles both **supplement and medicine labels**.
+- **Three-stream top-level pipeline** (see `pipeline-contract.md` and `wearable-recovery-spec.md` for full I/O):
+  - **Recovery / wearable stream**: Wearable Data Agent (R1) → Recovery Analysis Agent (R2). Deterministic. Never AI. Emits `recovery_status` + `caution_signals[]` + `subjective_state_alignment`.
+  - **Supplement-stack stream** (OCR sub-pipeline preserved): Stage 1 OCR Agent (Gemini 2.5 Flash primary, Google Cloud Vision fallback) → Stage 2 Parsing Agent → Stage 3 Normalization Agent (DB-backed multilingual alias matcher; KR/EN/JP/CN) → Stage 4 Analysis Engine Agent (deterministic, per-source rules KDCA/NIH/CNS/MHLW). Manual entry skips Stages 1–2 and feeds Normalization directly.
+  - **Evidence + safety stream**: Evidence Agent (curated card retrieval, `reviewed` only) + Pharmacist Review Agent (queue + audit). Cards reach the assistant only after pharmacist / expert sign-off.
+  - **Convergence**: AI Condition Assistant (Stage C1) — Groq + Llama 3.3 70B. Combines all three streams + profile + recent state. Never the analyzer.
 - Versioned HTTP API — breaking changes require coordinated mobile + backend deploy, logged in `portfolio-log.md`.
-- Reads from Supabase via service role for user profile and catalog data.
+- Reads from Supabase via service role for user profile, wearable rollups, catalog, evidence cards.
 - Does not own persistent state; Supabase is the store.
 
-### OCR pipeline (3-stage)
+### OCR sub-pipeline (3-stage, supplement-stack input only)
+
+> Post 2026-05-04 pivot: this 3-stage pipeline is the **input mechanism for the supplement-stack stream**, not a top-level product pipeline. It is invoked when the user adds a supplement via the OCR review screen. Manual stack entry skips this entirely.
 
 **Primary provider (2026-04-27): Gemini 2.5 Flash** via `google-genai>=1.10.0` SDK. Handles multilingual label layouts in a single VLM call. Current-key free-tier quota observed on 2026-05-02 is 20 requests/day, so production needs paid quota or caching/rate limits.
 

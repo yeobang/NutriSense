@@ -2,15 +2,33 @@
 
 <!-- Update when: a new entity is added, a lifecycle state changes, a field moves ownership, or schema gaps listed below are resolved. -->
 
+> Post 2026-05-04 pivot: the existing entities below remain in place. New domains are added for wearable / recovery, evidence library, and pharmacist review. Detailed schemas for the new entities are defined in `wearable-recovery-spec.md`, `evidence-library.md`, and `pharmacist-review.md`; this document holds the ownership map and the inventory.
+
 Canonical entity definitions for NUTRISENSE. This document is the **single source of truth** for what each entity means, who owns it, and how it moves through the system. Code, schema, and API shapes must align with these definitions.
 
 ---
 
 ## Data ownership map
 
+**Identity & profile**
+
 | Entity | Canonical store | Write authority | Read authority |
 |--------|----------------|-----------------|----------------|
 | `user_profile` | Supabase `profiles` | User (authenticated), service_role | User (own row only) |
+| `recent_state_log` | Supabase `recent_state_logs` | User (authenticated) | User (own rows only) |
+
+**Wearable & recovery (NEW post-pivot — schema migrations tracked under B011)**
+
+| Entity | Canonical store | Write authority | Read authority |
+|--------|----------------|-----------------|----------------|
+| `wearable_connection` | Supabase `wearable_connections` | User (authenticated), service_role | User (own row only) |
+| `wearable_daily_metric` | Supabase `wearable_daily_metrics` | service_role (mobile-computed rollups POSTed via backend) | User (own rows only) |
+| `recovery_summary` | Supabase `recovery_summaries` | service_role only (recovery analyzer output) | User (own rows only) |
+
+**Supplement stack**
+
+| Entity | Canonical store | Write authority | Read authority |
+|--------|----------------|-----------------|----------------|
 | `supplement_catalog` | Supabase `supplements_catalog` | service_role only | All authenticated users |
 | `ingredient_aliases` | Supabase `ingredient_aliases` | service_role only (user corrections enter review queue) | All authenticated users |
 | `supplement_log` | Supabase `supplement_logs` | User (authenticated), service_role | User (own rows only) |
@@ -19,8 +37,22 @@ Canonical entity definitions for NUTRISENSE. This document is the **single sourc
 | `ocr_session` — audit fields | Supabase `ocr_sessions` | `/backend-api` via service_role **exclusively** | User (own rows only) |
 | `analysis_run` | Supabase `analysis_runs` | service_role only | User (own rows only) |
 | `analysis_result` | Supabase `analysis_results` | service_role only | User (own rows only) |
-| `ai_explanation` | Supabase `ai_explanations` | service_role only | User (own rows only) |
-| `recent_state_log` | Supabase `recent_state_logs` | User (authenticated) | User (own rows only) |
+
+**Evidence + review (NEW post-pivot — schema migrations tracked under B011)**
+
+| Entity | Canonical store | Write authority | Read authority |
+|--------|----------------|-----------------|----------------|
+| `evidence_card` | Supabase `evidence_cards` | service_role only | All authenticated users (only `review_status = reviewed` rows surface in app) |
+| `reviewer` | Supabase `reviewers` | service_role only | service_role |
+| `expert_review_queue` | Supabase `expert_review_queue` | service_role only | service_role |
+| `expert_review_audit` | Supabase `expert_review_audit` | service_role only (append-only) | service_role |
+
+**AI**
+
+| Entity | Canonical store | Write authority | Read authority |
+|--------|----------------|-----------------|----------------|
+| `ai_assistant_session` | Supabase `ai_assistant_sessions` | service_role only | User (own rows only) |
+| `ai_explanation` (legacy from supplement-only era) | Supabase `ai_explanations` | service_role only | User (own rows only) |
 
 **Write authority** means who may create or mutate a row. The Expo app never writes to entities marked service_role-only; `/backend-api` does that via the Supabase service role key.
 

@@ -13,46 +13,61 @@ Minimum bar before tagging a release, submitting store builds, or flipping produ
 
 ## Must pass
 
+> Post 2026-05-04 pivot: critical journeys now anchor on the recovery + supplement-stack experience. OCR/multilingual gates remain as sub-feature gates.
+
 1. **Critical user journeys** on staging or a release candidate build:
    - Authentication (sign-up, sign-in, session recovery)
-   - Profile setup (age, sex, pregnancy status, conditions, medications, allergies)
-   - Scan label via camera — OCR review — confirm — save to stack (at least one real label per supported language: Korean, English, Japanese, Chinese)
-   - Manual entry fallback (user bypasses OCR)
-   - Result summary (extracted ingredients, stack overlap, caution flags)
-   - AI assistant panel (explanation, disclaimer visible, fallback if AI unavailable)
-   - Stack view (current supplements)
-   - Settings and account (profile edit, delete account if supported)
+   - Profile setup (DOB, gender, exercise type + frequency, pregnancy status, conditions, medications, allergies, preferred reference source)
+   - **HealthKit permission flow** — granted / partial / denied paths each have a working screen and produce expected behavior in the home tab
+   - **Today's recovery read** — wearable summary + stack-related caution badges + AI explanation, on a real test device with ≥7 days of HealthKit history
+   - **Recovery insufficient-data path** — first-day user lands on a clean empty state, not an error
+   - Recent state capture (fatigue / poor sleep / stress / soreness / low appetite)
+   - Stack management (manual add, edit, delete, active/inactive toggle)
+   - Stack input via OCR sub-feature: scan front → ingredient panel → review → save
+   - **AI Condition Assistant panel** (explanation grounded in reviewed Evidence cards, disclaimer visible, fallback if AI unavailable)
+   - **Evidence card detail surface** — `evidence_level` and review status visible, source references behind affordance
+   - Settings and account (profile edit, manage HealthKit scopes, delete account if supported)
 
 2. **Schema and API lockstep**: any migration or RLS change is deployed with compatible app and `backend-api` versions. Rollback or forward-fix plan documented for risky DDL. Log in `docs/product/portfolio-log.md`.
 
-3. **No known Sev-1 regressions**. Sev-1 = data loss, auth bypass, crash on launch, incorrect health classification shown without disclaimer, or prohibited medical claim surfaced to the user.
+3. **No known Sev-1 regressions**. Sev-1 = data loss, auth bypass, crash on launch, incorrect health classification shown without disclaimer, prohibited medical claim surfaced to the user, or unreviewed Evidence card cited in AI output.
 
-4. **Safety-sensitive copy reviewed**: any changed user-visible string about health outcomes, supplement effects, dosing, or AI explanations must pass `.claude/skills/safety-copy-review/SKILL.md`.
+4. **Safety-sensitive copy reviewed**: any changed user-visible string about health outcomes, supplement effects, dosing, recovery readings, or AI explanations must pass `.claude/skills/safety-copy-review/SKILL.md`.
 
-5. **OCR gate**: for any OCR pipeline change, at least one real-world label test confirmed per supported language on the RC build. Confidence thresholds must behave as configured.
+5. **Recovery analyzer gate**: any change to the deterministic recovery analyzer (rules version, caution-signal vocabulary, baseline windowing) requires:
+   - Determinism test: same input + same `rules_version` produces identical output
+   - Insufficient-data behavior preserved: `recovery_status = insufficient_data` when <7 days history for a key signal
+   - Per-user baseline (not population norms) verified
 
-6. **AI assistant gate**: for any AI route or prompt template change, the AI response must:
-   - Include the disclaimer in the response
-   - Not contain prohibited language (diagnosis, treatment, guarantees)
-   - Fall back gracefully when the AI provider is unavailable
+6. **AI Condition Assistant gate**: any AI route, model, or prompt template change requires:
+   - Disclaimer present on every response
+   - No prohibited language (diagnosis, treatment, prescriptive supplement claims, "this means you have X")
+   - Only `review_status = reviewed` Evidence cards retrieved into output
+   - Graceful fallback when the AI provider is unavailable (deterministic analysis surfaces alone are acceptable)
 
-7. **Multilingual label support**: at least one real-world label in Korean, English, Japanese, and Chinese must parse correctly on the RC build before each release that touches the OCR pipeline.
+7. **Evidence Library gate**: every Evidence card cited in AI output must be `review_status = reviewed`, must have a non-null `reviewed_by`, and must show `evidence_level` in the UI.
+
+8. **OCR sub-feature gate**: when the OCR pipeline changes, at least one real-world label test confirmed per supported language (KR / EN / JP / ZH) on the RC build. Confidence thresholds behave as configured. (Sub-feature; not a release blocker on releases that don't touch the OCR pipeline.)
 
 ## Should pass
 
-- Smoke on **slow network or offline** paths for core journeys.
+- Smoke on **slow network or offline** paths for core journeys (recovery cached, stack cached, AI fallback).
+- **HealthKit revoke path** — toggling HealthKit off in iOS Settings does not crash the app; future syncs stop cleanly.
 - **Crash / analytics dashboards** checked for new spikes in the RC window.
-- **Store metadata** updated: screenshots, descriptions, privacy policy link, age rating — when UI or data collection changed.
+- **Store metadata** updated: screenshots, descriptions, privacy policy link, age rating — when UI or data collection changed. Health data usage description must reflect HealthKit scopes.
 - **Feature flags** set to correct defaults for production; kill switch confirmed if rollout is gradual.
 
 ## Pre-store submission checklist (mobile)
 
 - [ ] Bundle ID, versionCode / CFBundleVersion, and build number are correct.
-- [ ] Environment endpoints point to production (not staging). See `docs/product/engineering-harness.md`.
-- [ ] App Store / Play Store privacy labels match actual data collection (health data, camera, storage).
-- [ ] Expo / EAS build profile is `production`.
-- [ ] AI disclaimer visible on all AI assistant responses — no user path skips it.
-- [ ] All four OCR languages tested on RC build.
+- [ ] Environment endpoints point to production (not staging or cloudflared dev tunnel). See `docs/product/engineering-harness.md`.
+- [ ] App Store / Play Store privacy labels match actual data collection (health data via HealthKit, camera, storage, AI request audit).
+- [ ] HealthKit usage descriptions in `Info.plist` are present and accurate for every requested scope.
+- [ ] Expo / EAS build profile is `production` (note: HealthKit requires a development build / EAS Build, not Expo Go — verified before RC).
+- [ ] AI disclaimer visible on all AI Condition Assistant responses — no user path skips it.
+- [ ] Evidence cards in production seed are all `review_status = reviewed`.
+- [ ] Recovery analyzer `rules_version` matches deployed backend.
+- [ ] OCR sub-feature: KR + EN languages tested on RC build at minimum (JP / ZH if release touches them).
 
 ## Documented exceptions
 

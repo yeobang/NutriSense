@@ -2,7 +2,7 @@
 
 ## Pipeline stage
 
-**Stage 2 of 5** — See `docs/product/pipeline-contract.md` for the full pipeline.
+**Stage S2 of the OCR sub-pipeline (3 stages)** — Stage S2 of the supplement-stack stream's OCR input path. The OCR sub-pipeline runs only when the user adds a supplement via OCR; manual entry bypasses S1–S2 and goes straight to Normalization (S3). See `docs/product/pipeline-contract.md` for the full top-level 3-stream pipeline.
 
 ## Mission
 

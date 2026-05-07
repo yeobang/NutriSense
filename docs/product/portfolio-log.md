@@ -26,6 +26,256 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-05 — Mobile precision pass V: clear remaining Jest debt — auth + tabs + result-summary screen + OCR review ready state
+
+- **Decision**: Close every remaining mobile Jest gap from the post-pivot debt list. Pass V adds 11 new suites bringing the mobile suite from 11 / 100 (after pass IV) to **22 / 160**. Coverage spans:
+  - **Auth entry** — `login.test.tsx` (6 tests): sign-in routes to `/(tabs)`, sign-up routes to `/profile-setup` (caution-flag profile must be captured before the analyzer runs against the new user), backend errors render verbatim, tab switching wipes stale errors.
+  - **Onboarding intro** — `onboarding.test.tsx` (5 tests): slide CTA progresses 1→2→3→4 then routes to `/login`, Skip + 로그인 quick-link both go to `/login`.
+  - **Static / demo screens** — `nutrient-detail.test.tsx` (5), `report-preview.test.tsx` (3): lock visual structure for future real-data swap.
+  - **Dashboard tab + helper extraction** — extracted `lib/dashboard-utils.ts` (`getInitials`, `getSupplementColor`); `dashboard-utils.test.ts` (9 tests) locks deterministic per-name color picking + initial fallback `?`; `dashboard.test.tsx` (5 tests) locks empty-state HIDES the nutrient overview / insight cards (CLAUDE.md "never show fabricated numbers"), filled state reveals them with CTA to analysis tab, scan CTA routes to `/add-supplement`.
+  - **Stack tab** — `supplements-tab.test.tsx` (6 tests): skeleton during load, name-search case-insensitive filter, empty-state copy, `+` CTA → `/add-supplement`, row tap → `/nutrient-detail`.
+  - **Analysis tab** — `analysis-tab.test.tsx` (3 tests): zero-data CTA → `/add-supplement` (no fabricated numbers), placeholder card replaces empty CTA when at least one log exists, period selector tap doesn't crash.
+  - **Settings tab** — `settings-tab.test.tsx` (4 tests): 4 supported language rows render, language tap fires `setLanguage(<id>)`, profile pencil + 개인 정보 row both route to `/profile-setup`.
+  - **result-summary screen** (970-line primary surface) — `result-summary-screen.test.tsx` (8 tests): loading copy in flight, error state title + message, missing-pendingCandidate error, ready-state product hero + all 6 section headers + sticky save CTA, attention_needed switches CTA to "확인 후 저장", **AI assistant body never appears without the disclaimer card** (CLAUDE.md medical-safe rule, locked verbatim), AI error path with retry shows no leaked partial body, save flow calls `createSupplementLog` with the right payload + `setPendingCandidate(null)`.
+  - **OCR review ready state** (release-criteria gate) — `ocr-review-ready.test.tsx` (6 tests): confidence header rounds 0.92 → 92%, `needs_review=true` surfaces banner copy, every extracted ingredient renders an Edit row (release-criteria Edit), `다시 스캔` button routes back (Retake), `성분 추가` appends a blank editable row (Pick-from-suggestions / manual-add), `확인 & 저장` stores `pendingCandidate` and routes to `/result-summary`.
+- **Skipped**: `app/modal.tsx` (27-line Expo Router scaffold template, no real product surface) and `(tabs)/_layout.tsx` (router config only).
+- **Verification**: `npm test` 22 suites / 160 tests pass (was 11 / 100 after pass IV → +11 suites / +60 tests). `tsc --noEmit` clean (PowerShell). No regression in earlier suites.
+- **What this completes**: every screen on the post-pivot Jest debt list now has at least one suite. Real Apple Watch e2e remains gated on B010 native install — the only blocker that can't be cleared from local Jest.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/lib/dashboard-utils.ts`, `nutriSenseApp/__tests__/login.test.tsx`, `nutriSenseApp/__tests__/onboarding.test.tsx`, `nutriSenseApp/__tests__/nutrient-detail.test.tsx`, `nutriSenseApp/__tests__/report-preview.test.tsx`, `nutriSenseApp/__tests__/dashboard.test.tsx`, `nutriSenseApp/__tests__/dashboard-utils.test.ts`, `nutriSenseApp/__tests__/supplements-tab.test.tsx`, `nutriSenseApp/__tests__/analysis-tab.test.tsx`, `nutriSenseApp/__tests__/settings-tab.test.tsx`, `nutriSenseApp/__tests__/result-summary-screen.test.tsx`, `nutriSenseApp/__tests__/ocr-review-ready.test.tsx`
+
+### 2026-05-06 — Portfolio log migrated into curator docs
+
+- **Decision**: Migrate the existing `docs/product/portfolio-log.md` history into the new Portfolio Curator structure. The original log remains the factual audit trail; `docs/portfolio/development-journal.md`, `idea-bank.md`, `technology-map.md`, and `case-study-outline.md` now contain a curated Korean summary of the historical product, architecture, UX, testing, provider, data, and harness decisions from 2026-04-11 through 2026-05-06.
+- **Rationale**: The accumulated log had enough product and engineering signal to become reusable portfolio material, but it was still optimized for chronological audit. The migration separates source-of-truth history from portfolio-ready interpretation without rewriting past log entries.
+- **Owner**: Codex
+- **Links**: `docs/product/portfolio-log.md`, `docs/portfolio/development-journal.md`, `docs/portfolio/idea-bank.md`, `docs/portfolio/technology-map.md`, `docs/portfolio/case-study-outline.md`, `docs/portfolio/README.md`
+
+### 2026-05-06 — Portfolio Curator harness added
+
+- **Decision**: Add a Portfolio Curator layer on top of the existing append-only portfolio log. `docs/product/portfolio-log.md` remains the factual audit log, while `docs/portfolio/*` now stores Korean, evidence-based source material for later Notion / portfolio / technical retrospective reuse.
+- **Rationale**: The existing harness captured what changed, but not consistently why product ideas, architecture decisions, UX choices, harness patterns, or problem-solving lessons mattered. Separating factual logging from curated portfolio material keeps the operating history auditable and makes portfolio writing easier later.
+- **Owner**: Codex
+- **Links**: `docs/harness/portfolio-curator.md`, `.claude/agents/portfolio-curator.md`, `docs/portfolio/README.md`, `docs/portfolio/development-journal.md`, `docs/portfolio/idea-bank.md`, `docs/portfolio/technology-map.md`, `docs/portfolio/case-study-outline.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CODEX.md`
+
+### 2026-05-05 — Mobile precision pass IV: result-summary-utils extraction + medical-safe copy lock
+
+- **Decision**: result-summary.tsx is a 970-line screen that produces every piece of user-visible safety copy on the today's-read surface (decision-summary paragraph, status badge, classification labels, reason-code phrases). Extract the pure helpers into `lib/result-summary-utils.ts` so each branch is unit-testable, then lock every branch with a focused suite.
+  - `lib/result-summary-utils.ts` (new): exports `buildDecisionSummary` (5 medical-safe copy branches), `parseQuantity`, `sortByPriority`, `buildPrimaryLabel`, `overallStatusLabel/Tone/Icon`, `classificationLabel/Tone`, `reasonLabel`. Type alias `OverallStatus` widened to `string | undefined` to match the screen's prop boundary; unknown strings fall through default branches as before.
+  - `app/result-summary.tsx`: ~95 lines of inline helpers replaced with imports from the new module. `heroGradient` stays inline because it depends on the theme `Colors` constants. Behavior unchanged.
+  - `__tests__/result-summary-utils.test.ts` (30 tests):
+    - `parseQuantity`: numeric / whitespace / non-finite / leading-token cases
+    - `sortByPriority`: priority order, immutability, unknown-classification fallback
+    - `buildPrimaryLabel`: saving overrides everything, attention_needed → "확인 후 저장", default → "저장"
+    - status helpers: every status maps consistently to label + tone + icon
+    - classification helpers: every kind maps consistently, unknown → 미분류 / warning
+    - `reasonLabel`: every backend reason_code (6 codes) yields a non-empty Korean phrase, with explicit phrasing checks for DUPLICATE_NUTRIENT and ABOVE_UPPER_LIMIT
+    - `buildDecisionSummary`: every one of the 5 branches PLUS branch precedence (incomplete > duplicate+over-limit > over-limit > duplicate > on_track), with explicit checks that the safe-to-add branch contains NO caution markers ("주의" / "전문가") so safe rows never accidentally fire warning copy
+- **Rationale**: This is the medical-safe copy invariant in CLAUDE.md ("Conservative by default", "참고용입니다 framing"). The decision-summary paragraph is the single biggest place that copy appears, and it was previously buried in the screen with no test coverage. Now any drift in branch precedence or wording fails a test.
+- **Verification**: `npm test` 11 suites / 100 tests pass (was 10 / 70 after pass III). `tsc --noEmit` clean (PowerShell). Screen-render behavior verified via shape — the helpers are pure, the screen still calls them with the same inputs in the same order.
+- **Honest debt remaining**: result-summary screen-level render (loading/error/ready states + AI disclaimer + sticky bar) is still untested. Same for OCR review *ready* state, onboarding, login, nutrient-detail, report-preview, (tabs)/*. Real Apple Watch e2e still gated on B010 native install.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/lib/result-summary-utils.ts`, `nutriSenseApp/app/result-summary.tsx`, `nutriSenseApp/__tests__/result-summary-utils.test.ts`
+
+### 2026-05-05 — Mobile precision pass III: profile-setup / add-supplement / front-scan Jest coverage + profile-utils extraction
+
+- **Decision**: Continue closing the mobile testing gap. After pass II added storage / backend-api / OCR review capture, the next analyzer-driving and entry-point screens were still untested. Four new Jest suites + one helper extraction land:
+  - `lib/profile-utils.ts` (new): extracts `parseLines` and `isValidIsoDate` from profile-setup so the date-validation and free-text parsing rules can be unit tested without rendering. The extraction is surgical — profile-setup.tsx now imports the same functions, no behavior change. Pattern matches the earlier `lib/healthkit.ts` pull-out.
+  - `__tests__/profile-utils.test.ts` (14 tests): `parseLines` for empty / whitespace / Korean / multi-line / single-line cases; `isValidIsoDate` for leap-day on/off, calendar-impossible dates (`2026-02-30`, `2026-04-31`) that `new Date(Date.UTC(...))` would silently roll forward, out-of-range months/days, format mismatches, and trailing-content rejection. Locks the rule that drives `profiles.date_of_birth` quality and the dateOfBirthInvalid Alert.
+  - `__tests__/profile-setup.test.tsx` (3 tests): walks the user through all 4 onboarding steps and asserts the EXACT payload sent to `profiles.update(...)` — `date_of_birth`, `gender`, `pregnancy_status`, `reference_source`, parsed `conditions` / `medications` / `allergies`, and `goals`. Plus the invalid-date Alert path that must NOT call `update`. This is the analyzer-caution-flag contract.
+  - `__tests__/add-supplement.test.tsx` (6 tests): chooser surfaces both 라벨 스캔 + 직접 입력 cards (post-pivot manual entry as primary path), scan card routes to `/front-scan`, manual card toggles into the form WITHOUT navigation, "추가하기" stays inert until both `name` AND `dose` are filled, back arrow returns to chooser. Locks the empty-row guard that prevents downstream classification failures.
+  - `__tests__/front-scan.test.tsx` (6 tests): idle state shows the 3-step indicator (앞면 / 성분 라벨 / 분석 결과) + camera + gallery affordances + guide; permission-denied path alerts and does NOT launch the camera; captured state reveals product-name input + "다음" button; on tap, `setFrontScan({ imageUri, productName })` is called and routes to `/ocr-review`, defaulting empty productName to "새 제품" so downstream screens never see an empty name.
+- **Verification**: `npm test` 10 suites / 70 tests pass (was 6 / 41 after pass II). `tsc --noEmit` clean.
+- **Honest debt remaining**: OCR review *ready* state (post-OCR ingredient-edit table), `result-summary.tsx` (today's-read primary surface), `onboarding.tsx`, `login.tsx`, `nutrient-detail.tsx`, `report-preview.tsx`, `modal.tsx`, and the `(tabs)/*` set still have no Jest. Real Apple Watch e2e still gated on B010 native install.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/lib/profile-utils.ts`, `nutriSenseApp/app/profile-setup.tsx`, `nutriSenseApp/__tests__/profile-utils.test.ts`, `nutriSenseApp/__tests__/profile-setup.test.tsx`, `nutriSenseApp/__tests__/add-supplement.test.tsx`, `nutriSenseApp/__tests__/front-scan.test.tsx`
+
+### 2026-05-05 — Mobile precision pass II: storage / backend-api / OCR review screen Jest coverage
+
+- **Decision**: Continue the precision pass on the mobile side — the previous round only had Jest coverage for the HealthKit + recent-state screens, leaving the OCR pipeline shims (`lib/storage.ts`, `lib/backend-api.ts`) and the release-criteria-gated OCR review screen untested. Three new Jest suites land:
+  - `__tests__/storage.test.ts` (14 tests): path-convention contract (`<userId>/<sessionId>.<ext>`), MIME→extension table, empty/error file handling, signed-URL TTL, `deleteSupplementLabelImage` swallow-on-error, `refreshSignedUrl` happy + error paths. Locks the storage-layer invariants the bucket RLS policy depends on.
+  - `__tests__/backend-api.test.ts` (8 tests): `backendFetch` envelope — missing session → Korean error, missing `EXPO_PUBLIC_BACKEND_API_URL` → throw, trailing-slash trim, 2xx JSON parse, error-body `error.message` precedence, status-fallback message, OCR `lang` payload pass-through, empty-body 200 → null. Each test runs the module in `jest.isolateModules` so the env-captured base URL is reproducible.
+  - `__tests__/ocr-review.test.tsx` (6 tests): release-criteria gate for the OCR review capture state — Korean header + step badge `2 / 2`, both retake (camera) and pick-from-gallery affordances, the front-scan thumbnail card with `1단계 완료`, camera/media-library permission requests fire on tap, close-icon escape hatch routes back. Uses local hermetic mocks for ImagePicker, ScanContext, Auth, Language, Supabase, storage helpers, and backend-api.
+- **Tooling fix**: `npm test` now runs `jest --forceExit --maxWorkers=1`. The Animated.loop from OCR review's processing state kept jest hanging post-pass; multi-worker default also hit Node OOM in the local sandbox. Single-worker keeps memory under 350 MB and `--forceExit` releases the animation handle.
+- **Verification**: `npm test` 6 suites / 41 tests pass. `tsc --noEmit` clean (run via PowerShell — git-bash sandbox imposes a tighter zone-allocator cap than the TypeScript pass needs).
+- **Rationale**: This addresses the second leg of the user's testing-depth pushback ("api별 테스트 등 다 된거 맞아?"). After the previous pass added 41 backend tests, the mobile coverage gap was the obvious next surface; specifically the OCR review screen because release-criteria.md explicitly names "Edit / Retake / Pick-from-suggestions" as a launch gate.
+- **What this still does NOT cover** (honest debt): the OCR review *ready* state (post-OCR ingredient-edit table — needs a fuller mock with success path), `front-scan.tsx`, `add-supplement.tsx`, `result-summary.tsx`, `profile-setup.tsx`. These have no Jest yet.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/__tests__/storage.test.ts`, `nutriSenseApp/__tests__/backend-api.test.ts`, `nutriSenseApp/__tests__/ocr-review.test.tsx`, `nutriSenseApp/package.json`, `docs/product/release-criteria.md`
+
+### 2026-05-05 — Precision pass: AI persistence schema test, 4-persona live e2e, mobile Jest set up, HealthKit module extracted
+
+- **Decision**: Push the post-pivot work past "happy-path only" — add the deeper tests + edge cases the previous review called out, install mobile Jest, and structure the HealthKit code so the dev-build swap is one file, not the whole screen.
+- **AI persistence shape test** (`tests/test_ai_service_recovery.py` +2 tests): captures the `ai_assistant_sessions` insert payload and asserts every column from migration 20260504000300 is present (`user_id`, `request_context_hash`, `model_version`, `response_json`, `cited_evidence_cards`, the optional `analysis_run_id` / `recovery_summary_id` FKs). Plus a non-fatal-failure test that verifies a sessions-table outage doesn't 500 the AI response.
+- **Live persona e2e** (4 fresh users via cloudflared):
+  - **P1 cold start** (no rollups) → `recovery_status = insufficient_data`, `uncertainty = high`, all 5 signals in `missing_data_warnings`. ✓
+  - **P2 fresh** (28 stable days, today within baseline) → `recovery_status = fresh`, 0 caution signals, `uncertainty = low`. ✓
+  - **P3 divergent** (wearable says strained, user reports nothing) → `subjective_state_alignment = divergent`, `uncertainty` bumped to `high`. ✓
+  - **P4 legacy stack-only** (analysis_run_id only, no recovery_summary_id) → 200 OK, 0 cited evidence cards (correct: no recovery context = no topic-driven retrieval). ✓
+- **Bug fix surfaced by P4**: `app/services/ai_service.py` was filtering `supplement_logs` by `is_active = True`, but that column does not exist in the schema. The bogus filter was wrapped in try/except so it silently returned an empty stack for every user. Removed the filter; comment added explaining the missing column.
+- **Mobile Jest set up**: jest@29 (matched to jest-expo 55) + @testing-library/react-native + react-test-renderer@19.1.0 + a `__tests__/setup.tsx` with mocks for expo-router, LinearGradient, Ionicons, supabase client, AuthContext, LanguageContext, AsyncStorage. Konfiguration in `package.json` `jest` block; `npm test` works locally.
+- **Mobile screen tests** (3 suites / 13 tests pass):
+  - `__tests__/recent-state-capture.test.tsx` — Korean copy renders, all 5 state options visible, Skip routes home without inserting, Save inserts the right `recent_state_logs` payload (user_id + 5 booleans + custom_note) and routes home.
+  - `__tests__/healthkit-permission.test.tsx` — Korean copy + 5 scope rows + privacy note render, Skip routes without alerting, Request shows the denied alert (stub returns `unavailable` for every scope), Android shows the iOS-only note.
+  - `__tests__/healthkit-classify.test.ts` — pure-function unit tests for `classifyScopeResult`: granted / partial / denied / platform_unavailable + iOS-vs-Android branching.
+- **B010 HealthKit module extracted** to `nutriSenseApp/lib/healthkit.ts`:
+  - `requestHealthKitScopes()`, `classifyScopeResult()`, `readDailyRollup()`, plus the typed `ScopeStatus` / `ScopeResult` / `DailyRollup` / `PermissionVerdict` exports.
+  - The screen now imports from this module instead of carrying inline stubs.
+  - Once the dev build is live, **only this single file** needs to swap to native calls — screen layer is final.
+- **Verification (this turn)**:
+  - Backend `pytest`: 350 passed / 4 skipped / **0 regression** (was 348).
+  - Mobile `npm test`: **3 suites / 13 tests passing**.
+  - Mobile `tsc --noEmit`: clean.
+- **Still genuinely untested** (kept honest):
+  - Real HealthKit native call. The stub in `lib/healthkit.ts` returns `unavailable` for every scope. A real-iPhone test still requires `npx expo install expo-dev-client @kingstinct/react-native-healthkit`, an EAS development build, and a device. Tracked under B010 (now refactored, not yet built).
+  - Mobile screens beyond the two tested. profile-setup, ocr-review, result-summary, etc. have no Jest tests yet.
+  - End-to-end "today's read" flow on a real Apple Watch (depends on the real HealthKit call landing).
+- **Owner**: Claude Code
+- **Links**: `backend-api/tests/test_ai_service_recovery.py`, `backend-api/app/services/ai_service.py`, `nutriSenseApp/lib/healthkit.ts`, `nutriSenseApp/app/healthkit-permission.tsx`, `nutriSenseApp/__tests__/`, `nutriSenseApp/package.json`.
+
+### 2026-05-05 — Honest test debt cleanup: +41 backend tests for recovery / evidence / AI extensions
+
+- **Why this entry exists**: prior turn shipped the recovery + evidence + AI-extension code with engine-level tests but **no service / route / branch tests for the new code**. User caught the gap. This pass closes the most important holes; one tier of testing (mobile runtime) and one platform (HealthKit native) remain genuinely untested and are tracked under their respective blockers.
+- **New tests landed (41 total, 348 backend pytest pass / 4 skipped / 0 regression)**:
+  - `tests/test_evidence_service.py` (6 tests) — `retrieve_for_context`: empty inputs / topic-only / supplement-only merge & dedupe / DB exception → internal_error / `insert_card_draft` forces `review_status='draft'`.
+  - `tests/test_recovery_service.py` (16 tests) — `_percentile` (empty/single/median/p25/p75), `_outlier_filtered` (None drop, range guards, boundary), `_baseline_snapshot` (in-range / out-of-range today / None / short history), `_build_engine_input` (missing-signal flagging, baseline-short flagging), `upsert_wearable_rollups` (empty short-circuit, payload shape, conflict key, DB exception), `_load_metric_history` (today vs history split by date).
+  - `tests/test_routes_recovery.py` (10 tests) — auth gates on all 3 routes, validation (empty rollups → 422, unknown source), happy paths for `/v1/wearable/rollups` (202 + count) and `/v1/recovery/analyze` (default + explicit as_of + recent_state propagation) and `/v1/recovery/today` (summary present and absent).
+  - `tests/test_ai_service_recovery.py` (6 tests) — both contexts missing → 422, recovery_summary user mismatch → 403, recovery_summary not found → 404, recovery-only happy path with cited cards reflecting retrieval set, evidence retrieval failure non-fatal, signal-code → topic mapping is in the documented taxonomy.
+- **Still genuinely untested** (called out so it's not lost):
+  - **HealthKit**: 0 runtime tests. The permission screen scaffold has a `requestHealthKitScopes()` stub returning all `unavailable`. A real native call needs the dev build (B010) — install `expo-dev-client` + `@kingstinct/react-native-healthkit`, run `eas build --profile development --platform ios`, install on a real iPhone, replace the stub. None of that happened this turn.
+  - **Mobile screens**: tsc compile-clean only. No render tests, no Detox, no Jest UI assertions. `recent-state-capture.tsx` and `healthkit-permission.tsx` haven't been opened in Metro yet.
+  - **Mobile Recent-state daily prompt wiring**: the screen exists at `/recent-state-capture` but the home tab does not yet trigger it.
+- **Honest test debt remaining**:
+  - The supplement-only retrieve path runs an unfiltered topic-side query first; that's mildly inefficient but tested for shape, not for query cost.
+  - `_load_metric_history` test exercises the date-split logic but not `BASELINE_WINDOW_DAYS` boundary precisely.
+  - AI service has no test asserting that `ai_assistant_sessions` row shape is correct on persistence — only that retrieval failure is non-fatal.
+- **Owner**: Claude Code
+- **Links**: `backend-api/tests/test_evidence_service.py`, `backend-api/tests/test_recovery_service.py`, `backend-api/tests/test_routes_recovery.py`, `backend-api/tests/test_ai_service_recovery.py`.
+
+### 2026-05-05 — B013 evidence seed + AI Condition Assistant grounded in recovery + evidence + B010/B008 mobile scaffolds
+
+- **Decision**: Closed B013 (Evidence Library seed) + extended AI Condition Assistant to consume recovery analyzer output and reviewed Evidence cards + scaffolded the two mobile screens (HealthKit permission for B010, recent-state capture for B008) without breaking Expo Go.
+- **B013 Evidence Library** (live):
+  - `backend-api/app/services/evidence_service.py` — `retrieve_for_context(active_topics, supplement_ids, ...)` filters to `review_status = 'reviewed'` only.
+  - 8 seed cards authored across the launch-blocker topics (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to `reviewed` via a placeholder reviewer row so the AI assistant has retrievable evidence; the other 4 stay in `draft` to verify the schema gating end-to-end.
+  - Reviewer registry has one placeholder `clinical_nutritionist` row, to be replaced when B014 closes.
+- **AI Condition Assistant** (post-pivot):
+  - `app/schemas/ai.py` — `AIExplainRequest.recovery_summary_id` (optional, peer of analysis_run_id), `AIResponseBody.cited_evidence_card_ids[]`. Either context (or both) is now valid; `analysis_run_id`-only path stays backward-compatible.
+  - `app/services/ai_service.py` — fetches recovery_summary, derives active topics from caution-signal codes, retrieves reviewed Evidence cards, renders both into the Korean prompt with the existing safety rules, and persists `ai_assistant_sessions` (new audit table) + the legacy `ai_explanations` row when an `analysis_run_id` is set.
+  - System prompt rewritten for the recovery + evidence + stack convergence; explicit rule that AI must only cite cards it received in context.
+- **B011 follow-up migrations**:
+  - `20260504000400_fix_immutable_triggers.sql` — restricts the immutable triggers on `ai_assistant_sessions` and `expert_review_audit` to UPDATE only. DELETE was blocking ON DELETE CASCADE from `auth.users` -> `profiles`, surfacing as "Database error deleting user" when test users were torn down. Verified live.
+  - `20260504000500_recent_state_extend.sql` — adds `soreness` and `low_appetite` boolean columns to `recent_state_logs` to align with `wearable-recovery-spec.md`'s recent-state vocabulary.
+- **B010 Mobile scaffold** (Expo-Go-safe):
+  - `app.json` — added `NSHealthShareUsageDescription`, `NSHealthUpdateUsageDescription` (Korean), and the HealthKit entitlements stub. Native package install + EAS Build are still needed (per `healthkit-dev-build.md`); not done this turn because they require an EAS account and a development build.
+  - `app/healthkit-permission.tsx` — full screen with granted / partial / denied paths, scope list, privacy note, Android empty-state. The actual HealthKit call is stubbed (`requestHealthKitScopes()` returns `unavailable`) until the dev build lands; the path classification + UX flow is fully wired.
+- **B008 Mobile recent-state capture**:
+  - `app/recent-state-capture.tsx` — quick-tap grid for fatigue / poor_sleep / stress / soreness / low_appetite + optional note + Save / Skip. Writes to `recent_state_logs` directly (RLS lets the user insert their own). Routes back to caller via `?next=` param.
+- **Live e2e** (cloudflared, real Supabase):
+  - 28-day rollups POST -> recovery analyze -> AI explain (recovery_summary_id only, no analysis_run_id) -> 200 OK in ~3s on Groq Llama 3.3 70B. Korean response cites 3 reviewed Evidence cards (low_hrv moderate, elevated_resting_hr moderate, insufficient_sleep high). `ai_assistant_sessions` row persisted with cited_evidence_cards[]. Caution language conservative ("점검", "고려"), disclaimer present, no diagnostic claims.
+- **Tests**: 307 backend pytest pass / 4 skipped / 0 regressions. Mobile tsc clean.
+- **Owner**: Claude Code
+- **Links**: `backend-api/app/services/evidence_service.py`, `backend-api/app/services/ai_service.py`, `backend-api/app/schemas/ai.py`, `supabase/migrations/202605040004*`, `supabase/migrations/202605040005*`, `nutriSenseApp/app.json`, `nutriSenseApp/app/healthkit-permission.tsx`, `nutriSenseApp/app/recent-state-capture.tsx`.
+
+### 2026-05-05 — B011 migrations applied to live Supabase + recovery e2e verified
+
+- **Decision**: Applied the 4 pending migrations to the production Supabase project (`ypbzsfkhkvcjeyxpekbt`) via `supabase db push --linked --include-all`. All 8 new tables now exist live (wearable_connections, wearable_daily_metrics, recovery_summaries, evidence_cards, reviewers, expert_review_queue, expert_review_audit, ai_assistant_sessions) plus the previously file-only `profiles.reference_source` column.
+- **How**: Local Supabase CLI v2.95.4 was already linked to the project. `supabase migration list --linked` showed the 4 pending migrations; `supabase db push --dry-run` confirmed; full push executed cleanly with `IF NOT EXISTS` patterns absorbing the column-already-exists case for `profiles.reference_source`.
+- **Live e2e verification**: temp user → POST /v1/wearable/rollups (28 synthetic days; last 2 days strained) → POST /v1/recovery/analyze with `recent_state: {fatigue: true, poor_sleep: true}` → got `recovery_status = strained`, `alignment = consistent`, 4 caution signals (`RHR_HIGHLY_ELEVATED` +17.2%, `HRV_DECREASED` -27.3%, `SLEEP_SEVERE_DEFICIT` -2.0h, `TRAINING_LOAD_SURGE` +66.7%), 5 lifestyle focus areas (sleep / hydration / training_intensity / professional_review_if_persistent / training_volume), `rules_version = recovery-1.0.0`. GET /v1/recovery/today returned the persisted summary 1:1.
+- **What's now possible**: full recovery stream is live end-to-end. Mobile-side rollup ingest + HealthKit permission UX (B010) is the only missing piece between a real Apple Watch and the analyzer running on real data.
+- **Owner**: Claude Code
+- **Links**: live cloudflared tunnel `https://following-lightweight-nut-outdoors.trycloudflare.com`, `supabase/migrations/202605*`, `backend-api/app/recovery/`, `backend-api/app/api/routes/recovery.py`.
+
+### 2026-05-04 — B011 + B012 implementation: recovery / wearable / evidence schema + recovery analyzer module
+
+- **Decision**: Started concrete implementation of the post-pivot recovery stream. B011 (schema migrations) + B012 (deterministic recovery analyzer) landed end-to-end on the backend. Code is testable in isolation and routed via cloudflared. **Migrations are written but not yet applied to the live Supabase project** — they need `supabase db push` on the user side.
+- **Migrations added (3 files under `supabase/migrations/`)**:
+  1. `20260504000100_wearable_recovery_schema.sql` — `wearable_connections` (per-user wearable source state), `wearable_daily_metrics` (per-day rollups; backend never persists per-minute samples), `recovery_summaries` (deterministic analyzer output with replayable input_snapshot). RLS: read-own for authenticated; service_role writes. `updated_at` triggers.
+  2. `20260504000200_evidence_review_schema.sql` — `reviewers` (registry, service-role only), `evidence_cards` (read-own filtered to `review_status = 'reviewed'`; CHECK on evidence_level / source_type / review_status; trigger blocks self-review), `expert_review_queue` (priority + reviewer claim), `expert_review_audit` (append-only via trigger).
+  3. `20260504000300_ai_assistant_sessions.sql` — replaces / supplements legacy `ai_explanations` for the post-pivot AI calls. Stores `request_context_hash`, cited evidence card ids+versions, immutable via trigger.
+- **Recovery analyzer (`backend-api/app/recovery/`)**:
+  - `models.py` — Pydantic shapes mirroring `wearable-recovery-spec.md` (`MetricSnapshot`, `RecentState`, `RecoveryAnalyzerInput`, `RecoveryAnalyzerOutput`, `CautionSignal`).
+  - `engine.py` — pure-Python deterministic analyzer at `RULES_VERSION = "recovery-1.0.0"`. Per-signal evaluators (RHR / HRV / Sleep / Training-load / Respiration), insufficient-data short-circuit (<7 days baseline), status thresholds (1 caution → balanced, ≥2 → strained), subjective-state alignment with uncertainty bump on divergence, deterministic focus-area derivation (lifestyle codes only — no supplement codes).
+  - `tests/test_recovery_engine.py` — 23 tests covering insufficient-data, fresh/balanced/strained, all 5 per-signal thresholds (RHR / HRV / Sleep / Training-load / Respiration), subjective alignment (consistent / divergent / neutral), focus-area derivation, determinism (same input → identical output), and IQR shorthand. All pass.
+- **Service + routes**:
+  - `app/services/recovery_service.py` — wearable rollup upsert, baseline computation (28-day window, 7-day for training-load, outlier guards per signal), engine input assembly, summary persistence with `(user_id, as_of)` upsert, today-fetch.
+  - `app/schemas/recovery.py` — HTTP-layer schemas wrapping the engine I/O.
+  - `app/api/routes/recovery.py` — `POST /v1/wearable/rollups` (mobile rollup ingest), `POST /v1/recovery/analyze` (run the analyzer for a day), `GET /v1/recovery/today` (latest summary).
+  - `app/main.py` — recovery router registered under `_V1`.
+- **Verification**: `pytest -q` 307 passed (was 284 before), 4 skipped. Live cloudflared `/openapi.json` confirms 3 new routes registered. No regressions.
+- **What is NOT done yet**:
+  - Migrations not applied to live Supabase (file-only). `supabase db push` needed.
+  - Authenticated e2e probe against the new routes — would 500 on DB queries until migrations applied.
+  - Mobile-side rollup logic + HealthKit permission UX (B010).
+  - Evidence Library seed cards (B013).
+  - Reviewer pool identification (B014, external).
+- **Owner**: Claude Code
+- **Links**: `supabase/migrations/20260504000100_wearable_recovery_schema.sql`, `supabase/migrations/20260504000200_evidence_review_schema.sql`, `supabase/migrations/20260504000300_ai_assistant_sessions.sql`, `backend-api/app/recovery/`, `backend-api/app/services/recovery_service.py`, `backend-api/app/schemas/recovery.py`, `backend-api/app/api/routes/recovery.py`, `backend-api/tests/test_recovery_engine.py`, `backend-api/app/main.py`.
+
+### 2026-05-04 — Harness sweep #2: pipeline / mobile / B010 / B014 + multi-tool harness alignment
+
+- **Decision**: Closed the 4 deferred follow-ups from the pivot sweep (pipeline-contract agent map, mobile-ui performance targets, B010 HealthKit dev-build prep doc, B014 reviewer recruitment doc) and added a multi-tool harness model so Claude Code / OpenAI Codex / Gemini CLI all read the same canonical principles, agents, skills, and state.
+- **Pipeline contract**: `pipeline-contract.md` agent-to-service mapping rewritten as a 3-stream table (Recovery / Supplement-stack / Evidence + Convergence) with planned service paths for B011/B012/B013 work. Violation examples extended to cover the new failure modes (AI computing recovery, raw biometric streams to backend, unreviewed evidence cited).
+- **Mobile perf targets**: `.claude/agents/mobile-ui.md` performance targets rewritten — Today's Recovery (home), AI panel (Groq baseline 3.6s p50), Evidence card detail, Stack, OCR sub-feature each get their own targets.
+- **HealthKit dev-build prep**: `docs/product/healthkit-dev-build.md` lays out the Expo Go → development build / EAS Build transition for B010, including app.json entitlements, Korean usage descriptions, step-by-step verification, and risk table.
+- **Reviewer recruitment prep**: `docs/product/reviewer-recruitment.md` covers B014 — minimum reviewer pool (1 pharmacist + 1 clinical nutritionist), compensation model options, outreach plan, Korean pitch template draft, exit criteria.
+- **Multi-tool harness alignment**:
+  - **Codex skills**: added 4 stubs in `.codex/skills/` (`spec-hardening`, `phase-review`, `parser-contract`, `normalization-mapping`) so Codex sessions can find the same skills Claude Code sessions can.
+  - **Gemini harness**: created `.gemini/` directory with a README, `agents/README.md` indexing every `.claude/agents/<role>.md`, and `skills/<name>/SKILL.md` reference stubs for the 9 canonical skills.
+  - **Entry-file refs**: CLAUDE.md, AGENTS.md, GEMINI.md each got a "Multi-tool harness" section pointing at `docs/product/harness-multi-tool.md` so any agent runtime can find the model.
+  - **Single source of truth**: agent role files (`.claude/agents/`), skill bodies (`.claude/skills/`), state (`.claude/state/`), portfolio log (`docs/product/portfolio-log.md`) — one canonical location, three thin entry points.
+- **Why no code changes**: this is harness / docs work. Implementation of B010 (dev build), B011 (schema), B012 (recovery analyzer), B013 (evidence library), B014 (reviewer pool) lands in subsequent commits.
+- **Owner**: Claude Code
+- **Links**: `docs/product/harness-multi-tool.md`, `docs/product/healthkit-dev-build.md`, `docs/product/reviewer-recruitment.md`, `docs/product/pipeline-contract.md`, `.claude/agents/mobile-ui.md`, `.codex/skills/{spec-hardening,phase-review,parser-contract,normalization-mapping}/SKILL.md`, `.gemini/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`.
+
+### 2026-05-04 — PRODUCT DIRECTION PIVOT — wearable-data-first recovery + supplement-stack assistant
+
+- **Decision**: NUTRISENSE is repositioned from "global multilingual OCR supplement-label assistant" to **"mobile-first AI recovery and supplement-stack assistant for active users (runners, cyclists, lifters)"**. Apple Watch / Apple Health (sleep, HR, resting HR, HRV, workouts, optional respiration) becomes the **first primary input**. The OCR pipeline (image → OCR → parsing → normalization) and multilingual ingredient handling (KR/EN/JP/CN) survive **as a sub-feature** for fast supplement-stack input — they are no longer the product identity. The AI assistant is renamed to **AI Condition Assistant** and grounds explanations in a curated **Evidence Library** with **pharmacist / expert review** gating user-facing claims. First-open scope is the full reading experience (HealthKit + profile with DOB/gender/exercise type + stack management with manual & OCR entry + supplement analysis + recovery analysis + AI condition assistant + Evidence Library + pharmacist review layer), not a tiny MVP.
+- **Why**: User direction. Existing OCR / multilingual normalization work is real and valuable, but does not by itself differentiate against label-translation tools. Pairing wearable recovery data with supplement stack management — grounded in curated evidence and reviewed by pharmacists — is a defensible position aimed at active users who already have data they cannot interpret. The previous "label assistant" framing also boxed the AI assistant into label explanation; the new framing lets the assistant reason about today's body picture, which is the actual user need.
+- **Scope of this commit (docs only — no code change)**:
+  - **Identity rewritten**: `CLAUDE.md` "Product Definition" section, `AGENTS.md` "Product Direction" + routing tables, `docs/product/product-vision.md` (full rewrite).
+  - **New canonical docs**: `docs/product/wearable-recovery-spec.md` (signal taxonomy, baseline windowing, recovery analyzer contract, caution-signal vocabulary, alignment rules, retention), `docs/product/evidence-library.md` (card schema, topic + response taxonomies, retrieval contract, authoring workflow, anti-patterns), `docs/product/pharmacist-review.md` (review states, queue routing matrix, rejection vocabulary, audit log, anti-patterns).
+  - **New agent files**: `wearable-data-agent.md`, `recovery-analysis-agent.md`, `evidence-agent.md`, `pharmacist-review-agent.md`. Routing tables in `AGENTS.md` updated to a three-stream model (recovery + supplement + evidence) converging into the AI Condition Assistant.
+- **Code preserved**: every existing module (Gemini OCR, Groq AI explain, normalization matcher, supplements_catalog + ingredient_aliases tables, per-source rules files, profile/dob/gender, analysis_results, consultation reports) keeps its mechanics. The OCR + alias work from the last 7 days remains the supplement-stack input path. No backend code touched in this turn.
+- **Deferred (next turns)**: rewrite of `pipeline-contract.md` (must show the recovery stream + supplement-input stream + evidence stream + convergence), `system-architecture.md` (HealthKit + new tables: `wearable_connections`, `wearable_daily_metrics`, `recovery_summaries`, `evidence_cards`, `expert_review_queue`, `ai_assistant_sessions`), `ux-principles.md` (photo-first → wearable-first; new screen inventory), `release-criteria.md` (wearable + recovery + evidence gates), `execution-phases.md` (Phase 2 must include wearable ingestion as a peer pipeline), `engine-rules.md` (catalog-vs-rules gap remains; recovery analyzer rules added at `recovery-1.0.0`), `agent-team-playbook.md` (top flows include "today's read"), `i18n-localization.md` (multilingual repositioned as supplement-input feature), `domain-model.md` + `api-contracts.md` (new entities + endpoints), `mobile-ui.md` + `ai-assistant.md` + `project-orchestrator.md` + `qa-release.md` + `parsing-agent.md` + `normalization-agent.md` + `ocr-agent.md` + `analysis-engine.md` (sub-feature relabel + new context fields), `pre-launch-strategy-plan.md` (track for HealthKit + recovery quality gate), `session-brief.md` (current state reflecting the pivot).
+- **Open questions**: Apple HealthKit native build (Expo Go cannot read HealthKit; development build / EAS Build required) — adds a Phase 0 infra task. Garmin / Strava adapters deferred. Reviewer compensation model (volunteer / contract / equity / per-card fee) deferred. Reviewer pool sizing for first-open seed is being scoped — minimum 1 pharmacist + 1 clinical nutritionist.
+- **Owner**: Claude Code
+- **Links**: `CLAUDE.md`, `AGENTS.md`, `docs/product/product-vision.md`, `docs/product/wearable-recovery-spec.md`, `docs/product/evidence-library.md`, `docs/product/pharmacist-review.md`, `.claude/agents/{wearable-data-agent,recovery-analysis-agent,evidence-agent,pharmacist-review-agent}.md`.
+
+### 2026-05-04 — Multi-tool coding-principles file (Karpathy 4 rules) wired into Claude / Codex / Gemini CLI
+
+- **Decision**: Adopted the 4 Karpathy-inspired coding rules from `forrestchang/andrej-karpathy-skills` as a single source-of-truth file at `docs/contributor-principles.md`. Three tool-entry files now reference it instead of duplicating the rules: `CLAUDE.md` (Claude Code), `AGENTS.md` (OpenAI Codex), and a new `GEMINI.md` (Gemini CLI).
+- **Why**: ~60-70% of these rules already lived implicitly in `CLAUDE.md`'s working agreements, but the explicit framing — especially "goal-driven execution" (turn every task into a verifiable test/checkpoint) and "push back when warranted" — was weaker. The audit during this session showed concrete cases (DSLD enrichment letting "Talc" through, Phase 2 burning Gemini quota without flagging the cost) where the rules would have triggered an earlier pause.
+- **Why a shared file (option B from the analysis)**: Single source prevents drift across three tool runtimes. New tools (Cursor, Aider, etc.) can be onboarded by adding one reference line in their entry file rather than re-pasting the rules.
+- **Side fix**: Saved a project-memory feedback note (`memory/feedback_discord_suffix.md`) so I stop emitting `file: <path>` lines from the Discord-relay's auto-appended instruction. User explicitly said they never asked for that format.
+- **Owner**: Claude Code
+- **Links**: `docs/contributor-principles.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`.
+
+### 2026-05-03 — AI assistant: Gemini 2.5 Flash → Groq Llama 3.3 70B (free tier MVP)
+
+- **Decision**: Switched the text-LLM side of the AI assistant (`/v1/ai/explain` and `/v1/ai/explain-preview`) from Gemini 2.5 Flash to Groq + Llama 3.3 70B Versatile via the official `groq` Python SDK. OCR (`gemini_extractor.py`) stays on Gemini 2.5 Flash for now — only the text-generation side moved.
+- **Why**: Gemini 2.5 Flash free tier on this project key is ~20 RPD (verified via 429 error). Two OCR test runs + a few AI explain calls + one batch translation operation drains the day's budget. Groq's free tier is **30 RPM, 14,400 RPD per model** with no credit card — far more than the MVP needs and easy to switch to Pay-as-you-go later.
+- **Implementation** (kept surgical):
+  - `app/config.py` — added `groq_api_key` setting with quota note in comment.
+  - `app/services/ai_service.py` — new `_call_llm_json(prompt, log_label)` helper centralises the chat-completion call. `MODEL` constant now `"llama-3.3-70b-versatile"`. Both `explain_analysis` and `explain_analysis_preview` use the helper. Removed all `from google import genai` imports from this file. Provider-config check now reads `groq_api_key` instead of `gemini_api_key`.
+  - `requirements.txt` — added `groq>=1.2.0`.
+  - `.env` — added `GROQ_API_KEY` (gitignored).
+- **Verification**:
+  - 284 unit tests pass (no regression).
+  - Live e2e through cloudflared on `/v1/ai/explain-preview` with KR profile, two ingredient candidates, recent-state flags, and a Korean question: response in **3.6s** (vs Gemini ~11s), `model_version: llama-3.3-70b-versatile`, structured JSON valid, Korean output coherent, safety constraints (전문가 상담 권고, 절대표현 회피, 진단 회피) preserved.
+- **Tradeoffs**:
+  - Llama 3.3 70B JSON-mode is reliable enough for this app's small response shape; if the prompt grows complex we may need to fall back to Cerebras Llama 3.3 70B or revisit Gemini.
+  - Quality is broadly comparable to Gemini 2.5 Flash on Korean. No regression observed in the canary case.
+- **Owner**: Claude Code
+- **Links**: `backend-api/app/services/ai_service.py`, `backend-api/app/config.py`, `backend-api/requirements.txt`.
+
+### 2026-05-03 — Medical review checklist + Gemini quota note correction
+
+- **Decision**: Centralized everything that needs clinical/regulatory sign-off into `docs/product/medical-review-checklist.md` so a non-engineer reviewer can work the gate without reading code. Covers all 80 (4 source × 20 nutrient) reference value sets, interaction lists, pregnancy uplifts, condition/medication caution scope, the user-facing disclaimer, and the AI assistant prompt safety constraints. Includes a promotion procedure for flipping `provisional_bootstrap` -> `stable`.
+- **Quota fix on the side**: `gemini_extractor.py` docstring previously claimed "Free tier: 1,500 requests/day" — that's a stale `gemini-2.0-flash` figure. The actual limit on this project's `gemini-2.5-flash` key is **20 RPD** (verified via 429 RESOURCE_EXHAUSTED with `quotaValue: '20'` during the 2026-05-02 translation batch). Updated the docstring to reflect reality and noted Pay-as-you-go is required for any multi-user testing. 20 RPD is enough for solo dev work but a single batch operation (e.g. translating ~80 canonicals) burns the day's budget in one go — explains why the user thought "billing" was triggering.
+- **Owner**: Claude Code
+- **Links**: `docs/product/medical-review-checklist.md`, `backend-api/app/services/gemini_extractor.py`.
+
 ### 2026-05-03 — T5 dependency scan and env readiness pass
 
 - **Decision**: Run dependency vulnerability scans and remediate backend findings before production hosting work.

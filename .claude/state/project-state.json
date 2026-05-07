@@ -5,10 +5,14 @@
   "analysis": "in_progress",
   "backend": "in_progress",
   "expo": "in_progress",
+  "wearable": "not_started",
+  "recovery": "not_started",
+  "evidence": "not_started",
+  "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-03",
-    "owner": "codex",
-    "summary": "Completed T5 dependency/security readiness pass: ran backend pip-audit and mobile npm audit, remediated backend dependency vulnerabilities in requirements.txt, documented the scan result, and updated env examples for Gemini paid key and production backend URL. Hosting, paid key issuance, production domain, monitoring, and formal RLS/security signoff remain external or decision-bound."
+    "date": "2026-05-07",
+    "owner": "claude",
+    "summary": "Mobile precision pass V — cleared every remaining Jest debt item from the post-pivot list. Added 11 new suites (login 6, onboarding 5, nutrient-detail 5, report-preview 3, dashboard-utils 9, dashboard 5, supplements-tab 6, analysis-tab 3, settings-tab 4, result-summary-screen 8, ocr-review-ready 6) + extracted lib/dashboard-utils.ts. Mobile suite now 22 suites / 160 tests pass (was 11/100 after pass IV → +11/+60). Locks: auth routing contract (sign-in→tabs / sign-up→profile-setup), zero-data CTAs that never show fabricated numbers, AI disclaimer renders verbatim alongside every AI body (CLAUDE.md medical-safe rule), OCR review release-criteria Edit/Retake/Pick-from-suggestions affordances, language switcher, search filter, save flow payload shape. Skipped: app/modal.tsx (Expo Router scaffold) and (tabs)/_layout.tsx (router config). tsc --noEmit clean (PowerShell). B010 native dev build still blocking real Apple Watch e2e — only blocker not clearable from local Jest."
   }
 }

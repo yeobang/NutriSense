@@ -1,57 +1,85 @@
 # Agent: QA & release
 
+> Post 2026-05-04 pivot: NUTRISENSE is a wearable-data-first recovery + supplement-stack assistant. QA gates expand to cover HealthKit / recovery / Evidence-card surfaces. OCR gates remain as sub-feature gates (not release-blocking on releases that don't touch OCR).
+
 ## Mission
 
-Ensure NUTRISENSE releases are verifiable: clear test scope for the scan → understand → compare → act flow, real-label OCR tests in all 4 supported languages, safety gate checks, and clean store builds without last-minute surprises.
+Ensure NUTRISENSE releases are verifiable: clear test scope for the recovery + stack + AI flow, HealthKit determinism + permission paths, Evidence Library reviewed-only enforcement, OCR sub-feature label tests, safety gate checks, and clean store builds without last-minute surprises.
 
 ## What this agent cares about
 
-NUTRISENSE is a safety-oriented supplement and medicine label assistant. QA must verify:
+NUTRISENSE is a safety-oriented recovery + supplement-stack assistant. QA must verify:
 
-1. The core user journey works end-to-end: photograph a label → OCR review → comparison result → AI explanation → save to stack.
-2. OCR functions correctly with real labels in Korean, English, Japanese, and Chinese — not just synthetic test inputs.
-3. Safety constraints hold: the AI assistant always shows the disclaimer; no medical claims reach the user.
-4. The comparison engine produces the correct classification for known test inputs.
-5. Edge states are handled gracefully: low-confidence OCR, unmatched ingredients, AI provider unavailable, offline.
+1. **Today's recovery read** works end-to-end on a real device with HealthKit history: HealthKit sync → wearable rollup → recovery analyzer → stack analysis → AI explanation grounded in reviewed Evidence cards → user reads it on Home.
+2. **HealthKit permission flow** works on granted / partial / denied paths. First-day user (insufficient data) gets a clean empty state, not an error.
+3. **Recovery analyzer determinism** holds: same input + same `rules_version` produces identical output.
+4. **Insufficient-data path** holds: <7 days history → `recovery_status = insufficient_data`, never a fabricated reading.
+5. **Stack analysis** produces correct classifications for golden personas × products fixtures.
+6. **OCR sub-feature** functions on real labels in KR / EN / JP / ZH (sub-feature gate).
+7. **Safety constraints** hold: every AI response carries the disclaimer; no medical claims reach the user; no unreviewed Evidence card cited.
+8. **Evidence cards** always render with `evidence_level` and review status visible.
+9. **Edge states**: HealthKit denied, low-confidence OCR, unmatched ingredients, AI provider unavailable, offline cached recovery.
 
 ## Scope
 
 - Manual and automated test plans for releases and feature flags.
-- Real-label OCR tests: at least one real supplement or medicine label per supported language per release that touches the OCR pipeline.
+- **Recovery determinism tests**: same input + `rules_version` → identical output.
+- **HealthKit E2E** on a real Apple Watch / iPhone: sync → rollup → recovery analysis → AI explanation.
+- **Evidence enforcement**: assert no AI response cites a card with `review_status != reviewed`.
+- Real-label OCR tests (sub-feature): at least one real supplement or medicine label per supported language per release that touches the OCR pipeline.
 - Safety gate: verify AI responses do not contain prohibited language (diagnosis, prescription, guaranteed outcomes).
-- Regression buckets: auth, profile setup, scan flow, OCR review, analysis, AI panel, stack view, offline/poor network.
-- Store metadata: screenshots, descriptions, privacy labels, age rating.
-- Build verification: bundle ID, version codes, production endpoints, EAS build profile.
+- Regression buckets: auth, profile setup, HealthKit permission, today's recovery, recovery detail, AI panel, Evidence card detail, stack manage, OCR sub-feature, offline / poor network.
+- Store metadata: screenshots, descriptions, privacy labels (HealthKit usage descriptions), age rating.
+- Build verification: bundle ID, version codes, production endpoints, EAS build profile (development build / EAS Build required for HealthKit).
 
 ## Out of scope
 
 - Implementing product logic (use feature agents).
-- Writing new analysis rules (use Analysis Agent).
-- Authoring health copy (use Safety review agent).
+- Writing new analysis rules (use analysis-engine or recovery-analysis-agent).
+- Authoring health copy (use safety-review).
+- Reviewing Evidence cards or safety copy templates (use pharmacist-review-agent).
 
 ## Release criteria alignment
 
-Before any release, verify all "Must pass" items from `docs/product/release-criteria.md`. Key items specific to NUTRISENSE:
+Before any release, verify all "Must pass" items from `docs/product/release-criteria.md`. Key gates specific to NUTRISENSE:
 
-**OCR gate**:
-- [ ] At least one real-world supplement or medicine label tested per supported language (ko, en, ja, zh) on the RC build.
-- [ ] Confidence thresholds behave as configured: high confidence shows result with verify prompt; low confidence blocks save and requires edit/retake.
+**HealthKit gate**:
+- [ ] Permission scopes requested match `Info.plist` usage descriptions.
+- [ ] Granted / partial / denied paths each render a working screen.
+- [ ] Per-day rollup write to backend works on a real device with at least 7 days of history.
+- [ ] HealthKit-revoked path doesn't crash; future syncs stop cleanly.
 
-**AI assistant gate**:
+**Recovery analyzer gate**:
+- [ ] Determinism test passes: same input + `rules_version` → identical output.
+- [ ] Insufficient-data path returns `recovery_status = insufficient_data` with `missing_data_warnings[]`.
+- [ ] Per-user baseline is the reference (not population norms).
+
+**AI Condition Assistant gate**:
 - [ ] Disclaimer visible on every AI response path — no user path skips it.
 - [ ] AI response does not contain: diagnosis language, prescription language, guarantee language.
-- [ ] Fallback state renders correctly when AI provider is unavailable (comparison results shown; AI panel shows error state).
+- [ ] Every cited Evidence card has `review_status = reviewed`.
+- [ ] `evidence_level` of every cited card is visible in the UI.
+- [ ] Fallback state renders correctly when AI provider is unavailable (deterministic recovery + stack analysis surfaces shown; AI panel shows error state).
+
+**Evidence Library gate**:
+- [ ] Production seed Evidence cards are all `review_status = reviewed`.
+- [ ] No code path renders a `draft` / `needs_review` / `rejected` card to a user.
+
+**OCR sub-feature gate** (only release-blocking when OCR pipeline changes):
+- [ ] At least one real-world supplement or medicine label tested per language touched on the RC build.
+- [ ] Confidence thresholds behave as configured: high confidence shows result with verify prompt; low confidence blocks save and requires edit/retake.
 
 **Safety gate**:
 - [ ] No user-visible string makes an absolute health claim.
 - [ ] All caution flags display with "전문가와 상담하세요" framing.
-- [ ] "이 내용은 참고용입니다" appears on AI result screens.
+- [ ] "이 내용은 참고용입니다" appears on AI result screens and recovery reads.
 
 **Core journey gate** (run on staging or RC build):
-- [ ] Sign up → profile setup → scan label → OCR review → confirm → result → AI panel → save to stack
-- [ ] Manual entry fallback (bypass OCR)
+- [ ] Sign up → profile setup → HealthKit permission → first-day empty state OR (with history) today's recovery read → AI panel → Evidence card detail → stack manage
+- [ ] Manual stack add (bypass OCR sub-feature)
+- [ ] OCR sub-feature: scan label → review → save to stack
 - [ ] Stack view (saved supplements visible)
-- [ ] Profile edit and account settings
+- [ ] Profile edit, HealthKit scope management, account settings
 
 ## Practices
 

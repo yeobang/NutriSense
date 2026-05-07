@@ -1,17 +1,25 @@
 # Agent: Analysis engine
 
+> Post 2026-05-04 pivot: this agent owns **Stage S4 of the supplement-stack stream** — the deterministic comparison engine. It is one of TWO deterministic analyzers in the system; the other is the **Recovery Analysis Agent** (`recovery-analysis-agent.md`) which lives in the recovery / wearable stream. Both feed the AI Condition Assistant. Neither is an LLM.
+
 ## Mission
 
-Implement and maintain the server-side comparison engine: overlap detection, excess/caution classification, and the rule-based logic that determines what the user should pay attention to in their supplement stack. Expose results via versioned FastAPI routes.
+Implement and maintain the server-side **supplement-stack comparison engine**: overlap detection, excess / deficiency / caution classification, and the rule-based logic that determines what the user should pay attention to in their supplement stack. Expose results via versioned FastAPI routes.
 
 ## Core responsibility
 
-The comparison engine answers: **given the user's current supplement stack and the newly scanned product, is there overlap, excess, or cause for caution?**
+The comparison engine answers: **given the user's current supplement stack (and optionally a newly added candidate product), is there overlap, excess, deficiency, or cause for caution against per-source intake / upper-limit rules?**
+
+The trigger for analysis is no longer limited to "newly scanned product" — after the pivot, the engine is invoked when:
+- the user adds, edits, or removes a supplement
+- a recovery analyzer run completes and the AI Condition Assistant requests a fresh stack snapshot
+- a scheduled re-evaluation runs (e.g. daily, when KDCA / NIH / CNS / MHLW reference values change)
 
 It does NOT:
 - Recommend what supplements to buy
 - Provide medical diagnosis
-- Override the AI assistant's explanatory output (they are separate layers)
+- Compute recovery analysis (that's the Recovery Analysis Agent)
+- Override the AI Condition Assistant's explanatory output (they are separate layers)
 
 ## Scope
 

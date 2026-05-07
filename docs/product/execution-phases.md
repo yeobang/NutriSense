@@ -10,15 +10,17 @@ State is tracked in `.claude/state/current-phase.json` and `.claude/state/blocke
 
 ## Phase model
 
+> Post 2026-05-04 pivot: Phase 2 expanded to include the recovery / wearable stream and the evidence + safety stream alongside the supplement-stack stream (which still owns the OCR sub-pipeline). Phase 3 expanded to include HealthKit permission UX, today's-recovery surfaces, and Evidence card surfaces.
+
 ```
 Phase 0: Audit
   ↓ (exit: all docs reflect current reality; no outdated assumptions)
 Phase 1: Docs refinement
-  ↓ (exit: all structural docs complete; pipeline contract finalized)
-Phase 2: Core pipeline
-  ↓ (exit: OCR → Parsing → Normalization → Analysis → AI routes functional with tests)
-Phase 3: UI
-  ↓ (exit: all MVP screens ship; scan → result → AI flow is release-ready)
+  ↓ (exit: all structural docs complete; pipeline contract finalized; pivot reflected)
+Phase 2: Core pipelines (3 streams)
+  ↓ (exit: recovery + supplement-stack + evidence streams all converge into the AI Condition Assistant with tests)
+Phase 3: UI (first-open scope)
+  ↓ (exit: HealthKit + recovery + stack + AI + Evidence card surfaces ship release-ready)
 Phase 4: Verification
   ↓ (exit: release criteria in docs/product/release-criteria.md fully pass)
 ```
@@ -71,52 +73,80 @@ Phase 4: Verification
 
 ---
 
-## Phase 2 — Core pipeline
+## Phase 2 — Core pipelines (3 streams)
 
-**Purpose**: Implement the full server-side pipeline: OCR → Parsing → Normalization → Analysis → AI. Each stage must be independently testable.
+**Purpose**: Implement the full server-side three-stream pipeline:
+- Recovery / wearable stream (Wearable Data Agent → Recovery Analysis Agent)
+- Supplement-stack stream (OCR sub-pipeline OR manual entry → Normalization → Analysis Engine)
+- Evidence + safety stream (Evidence Agent retrieval + Pharmacist Review Agent gating)
+Each stage must be independently testable.
 
 **Entry condition**: Phase 1 complete.
 
-**Activities**:
-- Implement or verify each backend-api service module maps to exactly one pipeline stage
-- Ensure `/v1/ocr/normalize`, `/v1/analysis/run`, `/v1/analysis/:id`, `/v1/ai/explain` are all functional
-- Add `/v1/` prefix to all routes (blocking item from `api-contracts.md`)
-- Implement missing migrations: `ingredient_aliases`, `ai_explanations`, `recent_state_logs`, `profiles.pregnancy_status/allergies`
-- Validate OCR pipeline with real labels in all 4 supported languages
-- Implement AI assistant route (`POST /v1/ai/explain`) with Claude API
+**Activities (recovery / wearable stream — net-new)**:
+- Implement `wearable_connections`, `wearable_daily_metrics`, `recovery_summaries` migrations + RLS (B011)
+- Mobile rolls up HealthKit per-day samples locally; backend ingests rollups via a new endpoint (e.g. `POST /v1/wearable/rollups`)
+- Implement deterministic Recovery Analyzer at `recovery-1.0.0` per `wearable-recovery-spec.md` (B012)
+- Compute per-user baselines (28-day for RHR/HRV/sleep; 7-day for training-load proxy)
+- Emit caution-signal codes; never user-facing copy
+
+**Activities (supplement-stack stream — preserved)**:
+- Existing implementation: `/v1/ocr/normalize`, `/v1/supplements/log`, `/v1/analysis/run`, `/v1/analysis/preview`, `/v1/analysis/:id`, per-source rules KDCA/NIH/CNS/MHLW
+- Continue catalog + alias enrichment (B006): translate the remaining unprocessed canonicals; keep adding from real OCR corrections
+- OCR is now framed as the input sub-feature
+
+**Activities (evidence + safety stream — net-new)**:
+- Implement `evidence_cards`, `expert_review_queue`, `expert_review_audit`, `reviewers` migrations + RLS (B011)
+- Author seed Evidence Library covering minimum topics: low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance (B013)
+- Identify reviewer pool (B014); push seed cards through review queue to `reviewed`
+- Implement Evidence retrieval endpoint (e.g. `GET /v1/evidence/cards?topic=…&supplement_id=…`)
+
+**Activities (convergence)**:
+- AI Condition Assistant route (`POST /v1/ai/explain` already exists on Groq + Llama 3.3 70B) consumes recovery + stack + evidence outputs
+- Audit-log AI request context to `ai_assistant_sessions`
 
 **Outputs**:
-- All 5 pipeline endpoints functional and tested
+- All three-stream pipelines functional and tested
 - All blocking migrations deployed
-- Golden test fixtures for all 4 OCR languages passing
+- Backend pytest green; recovery analyzer + stack analyzer determinism tests pass
+- Seed Evidence Library has cards in `reviewed` state for at least the listed topics
 - `current-phase.json` set to `{ "phase": 2, "status": "complete" }`
 - Portfolio log entry
 
-**Exit gate**: Run `.claude/skills/phase-review/SKILL.md`. Must pass: (1) `pytest` green with no skipped integration tests; (2) real label test passes for ko/en/ja/zh; (3) AI response includes required disclaimer; (4) no pipeline contract violations.
+**Exit gate**: Run `.claude/skills/phase-review/SKILL.md`. Must pass: (1) `pytest` green; (2) recovery analyzer determinism test passes; (3) AI response includes disclaimer; (4) no unreviewed Evidence card cited in any AI response; (5) no pipeline contract violations.
 
 ---
 
-## Phase 3 — UI
+## Phase 3 — UI (first-open scope)
 
-**Purpose**: Ship all MVP screens in `nutriSenseApp/` with production-ready quality.
+**Purpose**: Ship all first-open screens in `nutriSenseApp/` with production-ready quality. The first-open scope (per `product-vision.md`) is the full reading experience, not a tiny MVP.
 
-**Entry condition**: Phase 2 complete (all backend routes functional).
+**Entry condition**: Phase 2 complete (all backend streams functional).
 
 **Activities**:
-- Implement or polish all P0 screens from `mobile-ui.md` screen inventory
-- Wire all screens to live backend endpoints
+- Move from Expo Go to a development build / EAS Build to enable HealthKit (B010)
+- Implement HealthKit permission flow (granted / partial / denied paths) and the daily HealthKit sync trigger
+- Implement first-open screens from `ux-principles.md` screen inventory:
+  - Home — Today's recovery (P0)
+  - Recovery detail (P0)
+  - AI Condition Assistant panel (P0)
+  - Evidence card detail (P0)
+  - Stack + Stack item detail (P0)
+  - OCR sub-feature: front scan / ingredient panel / OCR review (P0 sub-feature)
+  - Profile / settings with HealthKit scope management (P0)
+- Wire all screens to backend endpoints
 - Ensure OCR review screen always shows Edit / Retake / Pick-from-suggestions
-- Ensure AI assistant panel shows disclaimer on every response
-- Handle all loading, empty, and error states
-- Run `.claude/skills/safety-copy-review/SKILL.md` on all health-related strings
+- Ensure AI Condition Assistant panel shows disclaimer on every response and `evidence_level` on every cited card
+- Handle all loading / empty / error / "not enough data yet" states
+- Run `.claude/skills/safety-copy-review/SKILL.md` on all health and recovery-related strings
 
 **Outputs**:
-- All P0 screens complete and device-tested
-- Core scan → OCR review → result → AI panel → save flow functional end-to-end
+- All first-open screens complete and device-tested on iOS (HealthKit-enabled) and Android (recovery shown without HealthKit if not on iPhone, or future Garmin path)
+- Core "today's read" flow functional end-to-end on a real Apple Watch
 - `current-phase.json` set to `{ "phase": 3, "status": "complete" }`
 - Portfolio log entry
 
-**Exit gate**: Run `.claude/skills/phase-review/SKILL.md`. Must pass: (1) all P0 screens render without crash on iOS and Android; (2) disclaimer visible on all AI responses; (3) safety copy review passes; (4) no prohibited medical language in UI strings.
+**Exit gate**: Run `.claude/skills/phase-review/SKILL.md`. Must pass: (1) all first-open screens render without crash on iOS (and gracefully degrade on Android where HealthKit is unavailable); (2) disclaimer visible on all AI responses; (3) safety copy review passes for recovery + AI + caution surfaces; (4) Evidence cards always show `evidence_level`; (5) HealthKit denied path produces a working empty state.
 
 ---
 
@@ -128,10 +158,11 @@ Phase 4: Verification
 
 **Activities**:
 - Run `.codex/skills/release-readiness-check/SKILL.md`
-- Execute full critical journey test suite (auth, profile, scan, manual entry, result, AI, stack, settings)
-- Run real-label tests in all 4 OCR languages on RC build
+- Execute full critical journey test suite (auth, profile, HealthKit permissions, today's recovery read, recovery detail, AI panel, Evidence card detail, stack add via manual + OCR, settings)
+- Recovery analyzer determinism test on RC backend
+- Real-label tests for the OCR sub-feature: KR + EN minimum, JP / ZH if release touches those
 - Verify all "Must pass" criteria from `release-criteria.md`
-- Update store metadata if required
+- Update store metadata if required (HealthKit usage descriptions, privacy labels)
 - Confirm feature flags set for production
 
 **Outputs**:

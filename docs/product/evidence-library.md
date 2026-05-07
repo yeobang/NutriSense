@@ -1,0 +1,168 @@
+# Evidence Library — Specification
+
+> Created 2026-05-04 as part of the direction pivot. The Evidence Library is the trust layer of the AI Condition Assistant. AI explanations cite evidence cards; AI does not invent claims from raw research.
+
+## Purpose
+
+The Evidence Library is a curated, expert-reviewable store of claims that connect:
+- a recovery topic (e.g. "low HRV", "training load increase")
+- a supplement, lifestyle factor, or recommended response
+- the strength of the supporting evidence
+
+It exists because the AI Condition Assistant must ground every claim in something a pharmacist / clinician would defend. Without it, AI-generated guidance becomes a liability — a paper title is not a recommendation.
+
+## What an evidence card is
+
+```json
+{
+  "id": "<uuid>",
+  "topic": "low_hrv",
+  "related_metrics": ["hrv_sdnn_ms"],
+  "trigger_condition": {
+    "metric": "hrv_sdnn_ms",
+    "operator": "below_baseline_p25",
+    "delta_threshold": -15
+  },
+  "claim": "Reduced HRV often coincides with insufficient recovery; reviewing sleep, hydration, and training load is appropriate before considering supplement changes.",
+  "recommended_response": [
+    "review_sleep",
+    "review_hydration",
+    "review_training_intensity",
+    "consider_professional_review_if_persistent"
+  ],
+  "supplement_note": "Some evidence discusses magnesium in relation to sleep or muscle function, but individual response varies and routine supplementation is not a default recommendation.",
+  "evidence_level": "moderate",
+  "source_type": "guideline_summary",
+  "source_references": [
+    {"label": "ACSM training load guideline 2023 (summary)", "url": "https://...", "accessed_at": "2026-04-30"},
+    {"label": "Plews & Laursen, HRV-guided training overview", "url": "https://...", "accessed_at": "2026-04-30"}
+  ],
+  "reviewed_by": "<uuid of pharmacist / SME / null until reviewed>",
+  "review_status": "draft",
+  "last_reviewed_at": null,
+  "version": 1,
+  "deprecation_replaces": null,
+  "deprecation_reason": null,
+  "created_at": "2026-05-04T...",
+  "updated_at": "2026-05-04T..."
+}
+```
+
+## Field rules
+
+| Field | Rule |
+|---|---|
+| `topic` | Lowercase snake_case. From the topic taxonomy below. |
+| `related_metrics[]` | Wearable signal codes (see `wearable-recovery-spec.md`) and/or supplement canonical IDs. |
+| `trigger_condition` | Optional. When set, retrieval can match it against the user's recovery analyzer output. Soft contract — match is advisory, not hard. |
+| `claim` | One sentence, conservative, uncertainty-aware. No absolute or causal language ("X causes Y", "X improves Y"). |
+| `recommended_response[]` | From the response taxonomy below. Codes only — copy is rendered by the safety-copy layer. |
+| `supplement_note` | Optional. Soft framing ("some evidence discusses…", "individual response varies"). Never prescriptive. |
+| `evidence_level` | One of `low` \| `moderate` \| `high` \| `consensus_guideline`. Default `low`. |
+| `source_type` | One of `peer_reviewed_paper` \| `meta_analysis` \| `clinical_guideline` \| `regulatory_authority` \| `expert_summary` \| `internal_curation`. |
+| `review_status` | One of `draft` \| `needs_review` \| `reviewed` \| `rejected` \| `deprecated`. |
+| `version` | Integer. Bumped on substantive content change; previous version preserved for audit. |
+
+## Topic taxonomy (first-open seed)
+
+Cards expected in the first-open seed (drafts at minimum, ideally `reviewed` for the highest-frequency ones):
+
+**Recovery / wearable topics**
+- `elevated_resting_hr`
+- `low_hrv`
+- `insufficient_sleep`
+- `training_load_increase`
+- `caffeine_and_sleep`
+- `alcohol_and_recovery`
+- `hydration_and_electrolytes`
+
+**Supplement / nutrient topics (recovery context)**
+- `iron_and_endurance`
+- `vitamin_d_and_recovery`
+- `magnesium_and_sleep`
+- `magnesium_and_muscle_function`
+- `creatine_and_strength_recovery`
+- `omega_3_and_recovery`
+- `protein_intake_and_recovery`
+
+**Stack-pattern topics**
+- `multivitamin_overlap_with_single_mineral_supplements`
+- `vitamin_k2_and_anticoagulant_caution`
+- `iron_and_calcium_absorption_competition`
+- `pregnancy_supplement_caution_overview`
+
+This list is illustrative, not exhaustive. New topics enter via the review workflow.
+
+## Recommended response taxonomy
+
+Returned in `recommended_response[]`. Frontend / safety-copy layer maps each to localized copy.
+
+| Code | Meaning |
+|---|---|
+| `review_sleep` | Suggest reviewing sleep duration, timing, consistency |
+| `review_hydration` | Suggest reviewing fluid + electrolyte intake |
+| `review_caffeine` | Suggest reviewing caffeine timing and dose |
+| `review_alcohol` | Suggest reviewing alcohol intake |
+| `review_training_intensity` | Suggest considering a lower-intensity day |
+| `review_training_volume` | Suggest considering reduced training volume |
+| `review_stack_for_overlap` | Suggest reviewing supplement stack for ingredient overlap |
+| `review_stack_for_excess` | Suggest reviewing stack for ingredients above the upper limit |
+| `review_with_pharmacist` | Suggest reviewing with a pharmacist |
+| `review_with_physician` | Suggest reviewing with a physician |
+| `consider_professional_review_if_persistent` | If the pattern continues over time, suggest professional review |
+| `informational_only` | No recommended user action; this card adds context, not direction |
+
+## Retrieval contract
+
+The Evidence Agent receives a context bundle from the AI Condition Assistant pipeline:
+
+```json
+{
+  "active_topics": ["low_hrv", "training_load_increase"],
+  "active_supplements_canonical_ids": ["00000001-0000-0000-0000-000000000004", ...],
+  "user_constraints": {"medications": ["amiodarone"], "pregnancy": false}
+}
+```
+
+It returns a ranked list of evidence cards with:
+- `review_status = reviewed` for any card that becomes user-facing
+- `evidence_level` exposed alongside the card so the AI / UI can show "moderate evidence" / "expert summary"
+- the trigger_condition match flag so the AI can prefer cards whose trigger matches the user's actual state
+
+Rules:
+- Cards with `review_status != reviewed` MUST NOT enter user-facing AI output. They CAN be used internally for review queue prioritization.
+- A card with `evidence_level = low` may still be retrieved; the AI must phrase it more conservatively.
+- If `user_constraints.medications` matches a caution-keyword on a card, the caution flag is raised regardless of topic.
+
+## Authoring workflow
+
+1. **Draft** — author (engineer / SME) creates a card with `review_status = draft`. Source references attached.
+2. **Submit for review** — author flips to `needs_review`. Card appears in the pharmacist / expert queue.
+3. **Review** — reviewer rejects (with reason) → `rejected` and card is hidden, OR approves → `reviewed`, `reviewed_by` filled, `last_reviewed_at` set.
+4. **Use** — reviewed cards become eligible for retrieval.
+5. **Re-review** — cards with `last_reviewed_at` older than 12 months are flagged for re-review automatically.
+6. **Deprecate** — when superseded by a new card, set `review_status = deprecated`, `deprecation_replaces` to the new card's id, `deprecation_reason` filled.
+
+## Anti-patterns (must not happen)
+
+- A card whose `claim` says "supplement X improves metric Y". Always frame as discussion, association, or context.
+- A card with no `source_references` and `evidence_level >= moderate`.
+- Bypassing the review queue to push `review_status = reviewed` directly.
+- Citing the latest paper at user-facing surface without a card.
+- Mixing two unrelated topics in one card. One card, one topic.
+- Using `review_status = reviewed` for translated copy variations without re-reviewing the translation.
+
+## Storage
+
+`evidence_cards` table in Supabase. Service-role write only. RLS allows all authenticated users to read cards with `review_status = reviewed`. Internal review tooling uses a dedicated admin route (not yet specced; deferred to post-first-open).
+
+## Versioning
+
+`evidence_cards.version` increments on substantive change. Previous versions are preserved as a separate row with the same `id` only if reverting; otherwise content history lives in the audit log. AI assistant requests record the `(card_id, card_version)` pair so historical responses can be replayed against the exact card content used at the time.
+
+## Open questions
+
+- [ ] How are pharmacist / SME identities stored? `reviewed_by` is a UUID — pointing at what table?
+- [ ] Multi-language card content: one card with localized fields vs separate cards per language?
+- [ ] Auto-deprecation when a regulator updates a guideline (e.g. KDCA bumps an UL).
+- [ ] Exposing card sources to the user vs hiding them behind a "view evidence" affordance.

@@ -1,0 +1,102 @@
+# Development Journal
+
+날짜별로 개발 과정, 의사결정, 문제 해결, 검증, 남은 부채를 기록한다. 원본 사실 로그는 `docs/product/portfolio-log.md`에 보존하고, 이 문서는 포트폴리오에 재사용할 수 있는 흐름과 근거를 요약한다.
+
+## Entries
+
+### 2026-05-06 - 기존 portfolio-log 큐레이터 마이그레이션
+
+- **Context**: 기존 `docs/product/portfolio-log.md`에는 2026-04-11 프로젝트 OS 초기화부터 2026-05-06 Portfolio Curator 추가까지의 제품/하네스/기술 결정이 누적되어 있었다. 하지만 포트폴리오 관점에서는 날짜별 로그만으로는 제품 판단, 기술 선택, 문제 해결 흐름을 재사용하기 어렵다.
+- **Decision**: 기존 로그를 원본으로 유지하고, 주요 흐름을 `development-journal.md`, `idea-bank.md`, `technology-map.md`, `case-study-outline.md`에 재분류했다.
+- **Implementation evidence**: `docs/product/portfolio-log.md`, `docs/portfolio/development-journal.md`, `docs/portfolio/idea-bank.md`, `docs/portfolio/technology-map.md`, `docs/portfolio/case-study-outline.md`
+- **Why it matters**: 앞으로 포트폴리오를 작성할 때 단순 변경 내역이 아니라 "왜 이 제품 방향을 잡았는지", "어떤 기술 문제를 해결했는지", "어떤 검증을 거쳤는지"를 바로 꺼내 쓸 수 있다.
+- **Portfolio angle**: 개발 로그를 감사 기록과 스토리 재료로 분리한 사례. AI 에이전트 협업 프로젝트에서도 지속 가능한 기록 체계를 설계했다는 점을 보여준다.
+
+### 2026-05-06 - Portfolio Curator harness added
+
+- **Context**: NUTRISENSE는 Claude Code, OpenAI Codex, Gemini CLI가 같은 저장소에서 병렬로 작업하는 multi-tool harness를 사용한다. 기존에는 `docs/product/portfolio-log.md`가 제품/하네스 변경의 사실 로그 역할을 했지만, 나중에 포트폴리오나 기술 회고로 옮길 수 있는 "왜 이렇게 만들었는가"의 재료는 별도 구조가 없었다.
+- **Decision**: `Portfolio Curator` 역할을 추가하고, 사실 로그와 포트폴리오 큐레이션 문서를 분리했다. `docs/product/portfolio-log.md`는 append-only 감사 로그로 유지하고, `docs/portfolio/*`는 제품 아이디어, 기술 선택, 아키텍처 결정, UX 판단, 문제 해결 과정을 한국어로 누적하는 공간으로 정의했다.
+- **Implementation evidence**: `docs/harness/portfolio-curator.md`, `.claude/agents/portfolio-curator.md`, `docs/portfolio/README.md`, `docs/portfolio/development-journal.md`, `docs/portfolio/idea-bank.md`, `docs/portfolio/technology-map.md`, `docs/portfolio/case-study-outline.md`
+- **Why it matters**: 기능 개발 결과만 남기면 나중에 포트폴리오에서 중요한 판단 근거가 사라진다. 이 하네스는 여러 AI 에이전트가 같은 기준으로 개발 맥락을 남기게 하여, 제품 방향과 기술 선택의 연속성을 보존한다.
+- **Portfolio angle**: "AI 에이전트 여러 개를 단순 병렬로 쓰는 것이 아니라, 공유 문서/상태/역할/포트폴리오 로그로 운영 가능한 개발 시스템을 설계했다"는 사례로 확장할 수 있다.
+
+### 2026-05-05 - Recovery + Evidence + Mobile test precision pass
+
+- **Context**: 2026-05-04 pivot 이후 recovery stream, Evidence Library, AI Condition Assistant, HealthKit/mobile scaffold가 한 번에 확장되면서 테스트 부채가 커졌다.
+- **Decision**: backend service/route/AI branch test, live persona e2e, mobile Jest setup, HealthKit module extraction, OCR/recent-state/profile/result-summary 테스트를 순차적으로 보강했다.
+- **Implementation evidence**: `backend-api/tests/test_evidence_service.py`, `backend-api/tests/test_recovery_service.py`, `backend-api/tests/test_routes_recovery.py`, `backend-api/tests/test_ai_service_recovery.py`, `nutriSenseApp/__tests__/`, `nutriSenseApp/lib/healthkit.ts`, `nutriSenseApp/lib/profile-utils.ts`, `nutriSenseApp/lib/result-summary-utils.ts`
+- **Why it matters**: 건강/보충제 인접 제품은 "동작한다"보다 "잘못된 안전 문구나 분석 drift가 테스트로 잡힌다"가 더 중요하다. 특히 result-summary의 medical-safe copy branch를 순수 함수로 분리하고 30개 테스트로 잠근 점은 신뢰성 근거가 된다.
+- **Portfolio angle**: 사용자의 테스트 깊이 지적을 계기로, 모바일/백엔드/AI persistence까지 검증 범위를 넓힌 사례. 남은 debt도 로그에 명시해 신뢰도를 높였다.
+
+### 2026-05-05 - Live recovery stream and Evidence-grounded AI
+
+- **Context**: wearable/recovery/evidence schema와 recovery analyzer가 파일로 구현된 뒤, 실제 Supabase와 AI assistant 경로까지 이어지는 검증이 필요했다.
+- **Decision**: Supabase migrations를 live project에 적용하고, 28일 synthetic rollup 기반 recovery analyze -> today fetch -> AI explain e2e를 검증했다. Evidence Library는 reviewed card만 AI에 들어가도록 gated retrieval을 적용했다.
+- **Implementation evidence**: `supabase/migrations/20260504000100_wearable_recovery_schema.sql`, `supabase/migrations/20260504000200_evidence_review_schema.sql`, `supabase/migrations/20260504000300_ai_assistant_sessions.sql`, `backend-api/app/recovery/`, `backend-api/app/services/evidence_service.py`, `backend-api/app/services/ai_service.py`, `backend-api/app/api/routes/recovery.py`
+- **Why it matters**: AI가 직접 건강 판단을 만들지 않고 deterministic recovery analyzer와 reviewed evidence card를 설명하는 구조가 실제 route와 persistence까지 연결됐다.
+- **Portfolio angle**: "AI assistant를 analyzer가 아니라 evidence-grounded explanation layer로 제한했다"는 제품 안전/아키텍처 판단을 보여준다.
+
+### 2026-05-04 - Product direction pivot to recovery + supplement-stack assistant
+
+- **Context**: 초기 방향은 multilingual OCR supplement label assistant에 가까웠다. 하지만 OCR 자체는 차별화가 약하고, 사용자의 실제 니즈는 wearable recovery data와 supplement stack을 함께 해석하는 데 있었다.
+- **Decision**: NUTRISENSE를 Apple Health / Apple Watch-first recovery + supplement-stack assistant로 재정의했다. OCR은 supplement stack 입력을 빠르게 하는 sub-feature로 낮추고, AI assistant는 curated Evidence Library와 pharmacist/expert review gate를 받는 AI Condition Assistant로 확장했다.
+- **Implementation evidence**: `CLAUDE.md`, `AGENTS.md`, `docs/product/product-vision.md`, `docs/product/wearable-recovery-spec.md`, `docs/product/evidence-library.md`, `docs/product/pharmacist-review.md`, `.claude/agents/wearable-data-agent.md`, `.claude/agents/recovery-analysis-agent.md`, `.claude/agents/evidence-agent.md`, `.claude/agents/pharmacist-review-agent.md`
+- **Why it matters**: 기존 OCR/normalization 자산을 버리지 않고 제품 정체성을 더 강한 daily retention 흐름으로 이동했다. "오늘의 몸 상태"를 매일 열 이유로 만들고, supplement stack은 그 설명의 일부가 된다.
+- **Portfolio angle**: 기능 자산을 유지하면서 제품 포지셔닝을 pivot한 사례. 제품 전략, 정보 구조, 에이전트 라우팅, 데이터 모델이 함께 바뀐 결정이다.
+
+### 2026-05-04 - Multi-tool harness alignment
+
+- **Context**: Claude Code, Codex, Gemini CLI가 같은 저장소에서 작업하면서 지침, skill, state, portfolio log가 도구별로 갈라질 위험이 있었다.
+- **Decision**: `docs/contributor-principles.md`를 공통 원칙으로 두고, `docs/product/harness-multi-tool.md`와 `.gemini/`, `.codex/skills/*` stubs, shared `.claude/state/*` 구조를 통해 single source of truth를 만들었다.
+- **Implementation evidence**: `docs/contributor-principles.md`, `docs/product/harness-multi-tool.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.gemini/`, `.codex/skills/`
+- **Why it matters**: 프롬프트만으로는 여러 에이전트의 작업 맥락을 유지하기 어렵다. 공유 상태와 역할 라우팅, phase gate, portfolio log를 둔 점이 실제 운영 가능한 하네스가 된다.
+- **Portfolio angle**: "AI 도구를 많이 쓴다"가 아니라 "AI 도구들이 같은 운영 체계에서 협업하도록 설계했다"는 엔지니어링 사례다.
+
+### 2026-05-03 - Launch readiness, security, quota, provider split
+
+- **Context**: Gemini 2.5 Flash free tier가 실제로는 20 RPD로 관측되면서 OCR 테스트, AI explain, translation batch가 같은 quota를 소모하는 문제가 드러났다. 동시에 launch readiness를 위해 dependency/security, medical review checklist, OCR corpus harness, analysis matrix가 필요했다.
+- **Decision**: text AI assistant provider를 Groq Llama 3.3 70B로 전환하고 OCR은 Gemini 2.5 Flash에 유지했다. `pip-audit`, mobile `npm audit`, medical review checklist, OCR corpus manifest, 5 persona x 5 product analysis matrix를 추가했다.
+- **Implementation evidence**: `backend-api/app/services/ai_service.py`, `backend-api/app/config.py`, `backend-api/requirements.txt`, `docs/product/medical-review-checklist.md`, `docs/product/security-scan-2026-05-03.md`, `backend-api/tests/fixtures/ocr_corpus/`, `backend-api/tests/fixtures/analysis_matrix.json`
+- **Why it matters**: AI provider는 기능 품질뿐 아니라 quota, latency, 비용, 테스트 가능성의 문제다. OCR과 assistant generation을 분리해 각 provider의 장점을 쓰고, launch gate를 테스트/보안/리뷰 기준으로 구체화했다.
+- **Portfolio angle**: 외부 AI API quota 제약을 실제 운영 제약으로 보고 provider split과 검증 하네스를 설계한 사례.
+
+### 2026-05-02 - Rules, demographic analysis, catalog/i18n expansion, doc drift cleanup
+
+- **Context**: profile DOB/gender는 DB에 있었지만 API/mobile/analysis path가 이어지지 않았고, deterministic rules는 launch-priority nutrient coverage가 부족했다. 동시에 catalog와 docs가 실제 구현을 따라가지 못하는 drift가 있었다.
+- **Decision**: profile demographics API/mobile path를 연결하고, analysis engine에 age/sex-aware threshold resolution을 추가했다. Vitamin A, B-complex, iodine/selenium/copper/vitamin E/K2 등 rules coverage를 20 nutrients로 확장했다. DSLD 기반 catalog enrichment와 KR/JP/CN alias translation batch, localized canonical display, docs drift cleanup도 진행했다.
+- **Implementation evidence**: `backend-api/app/services/analysis_service.py`, `backend-api/app/analysis/engine.py`, `backend-api/app/analysis/rules/1.0.0-kdca.json`, `backend-api/app/analysis/rules/1.0.0-nih.json`, `backend-api/app/analysis/rules/1.0.0-cns.json`, `backend-api/app/analysis/rules/1.0.0-mhlw.json`, `nutriSenseApp/app/profile-setup.tsx`, `backend-api/app/services/normalization.py`, `docs/product/pre-launch-strategy-plan.md`
+- **Why it matters**: supplement analysis는 개인 프로필과 source-specific threshold 없이는 안전하게 동작하기 어렵다. catalog/alias 확장은 OCR 입력 품질을 높이고, docs drift cleanup은 다음 에이전트가 잘못된 전제로 작업하는 위험을 줄였다.
+- **Portfolio angle**: 데이터 모델, 규칙 엔진, multilingual normalization, 문서 운영을 함께 정리한 launch-readiness 사례.
+
+### 2026-05-01 - Reliability audit and DB-backed normalization
+
+- **Context**: 사용자가 "translation이 안 된다", "모든 ingredient가 포함으로만 보인다", "everything is failing" 같은 문제를 보고했다. 실제로 profile/AI/report endpoint 500, AI token truncation, analysis_results FK 누락, matcher false positive가 있었다.
+- **Decision**: backend e2e audit를 통해 500-class regression을 제거하고, normalization matcher를 live DB-backed lookup으로 바꿨다. fuzzy threshold를 0.60에서 0.88로 올리고, canonical name을 response에 싣고, parenthetical fallback을 추가했다. Gemini OCR output token도 4096으로 늘리고, dev tunnel은 ngrok-free에서 cloudflared로 전환했다.
+- **Implementation evidence**: `backend-api/app/services/profile_service.py`, `backend-api/app/services/ai_service.py`, `backend-api/app/services/report_service.py`, `backend-api/app/services/normalization.py`, `backend-api/app/services/ocr_service.py`, `backend-api/app/services/gemini_extractor.py`, `backend-api/start.bat`
+- **Why it matters**: 제품의 핵심 신뢰는 OCR 이후 ingredient가 정확히 canonical로 매핑되는 데 있다. 작은 fixture와 낮은 fuzzy threshold는 실제 라벨에서 위험한 오분류를 만들 수 있었다.
+- **Portfolio angle**: 사용자의 문제 보고를 계기로 시스템 전체를 audit하고, root cause를 데이터/threshold/API/persistence 계층별로 나눠 해결한 사례.
+
+### 2026-04-28 - Autonomous core loop, seed consolidation, remote DB connectivity
+
+- **Context**: 초기 scaffold 이후 analysis rules, multilingual aliases, e2e pipeline이 부족했고 Supabase remote DB 적용 경로도 정리되지 않았다.
+- **Decision**: autonomous core-logic loop로 per-life-stage analysis thresholds, multilingual ingredient resolution, e2e pipeline test를 연속 구현했다. Supabase seed directory를 CLI 기본 경로에 맞춰 `seed/`로 정리하고, remote DB direct hostname 대신 Supabase pooler URL을 사용했다.
+- **Implementation evidence**: `backend-api/app/analysis/rules/1.0.0.json`, `supabase/seed/ingredient_aliases_core.sql`, `supabase/seed/supplements_catalog_seed.sql`, `backend-api/tests/test_pipeline_e2e.py`, `supabase/.temp/pooler-url`
+- **Why it matters**: 핵심 분석/정규화 loop가 없으면 photo-first flow가 화면만 있고 제품 기능은 동작하지 않는다. seed apply 경로를 정리한 것도 재현 가능한 DB 운영의 기본이다.
+- **Portfolio angle**: 사용자 승인 없이 무작정 범위를 넓힌 것이 아니라, guardrail을 두고 core blocker만 순차적으로 해결한 autonomous development 사례.
+
+### 2026-04-27 - Project recovery and Gemini OCR VLM adoption
+
+- **Context**: 프로젝트 파일 일부가 유실되어 Expo config, Supabase migration, backend tests, shared components가 깨졌고, 기존 OCR은 Google Vision + regex 중심이었다.
+- **Decision**: Codex session history에서 missing files를 복구하고, OCR Stage 1을 Gemini 2.5 Flash VLM primary + Vision fallback 구조로 바꿨다. Expo prerender 문제는 Supabase auth storage를 platform-aware로 바꾸어 해결했다.
+- **Implementation evidence**: `nutriSenseApp/package.json`, `nutriSenseApp/app.json`, `supabase/migrations/20260421000100_profiles_pregnancy_allergies.sql`, `backend-api/app/services/gemini_extractor.py`, `backend-api/app/services/ocr_service.py`, `nutriSenseApp/lib/supabase.ts`
+- **Why it matters**: 프로젝트 복구는 개발 지속성을 회복했고, Gemini VLM 도입은 multilingual label layout을 regex보다 강하게 처리할 수 있게 했다.
+- **Portfolio angle**: 손상된 프로젝트를 복구하고, OCR provider architecture를 primary/fallback 구조로 재설계한 사례.
+
+### 2026-04-11 - Project OS and backend/supabase scaffold
+
+- **Context**: NUTRISENSE는 product intent, architecture boundaries, agent roles, skills, portfolio log가 없는 상태에서 시작했다.
+- **Decision**: `docs/product/` canon, `AGENTS.md`, `CLAUDE.md`, `.claude/agents/*`, `.claude/skills/*`, `.codex/skills/*`를 만들고, OCR provider를 Google Cloud Vision API로 결정했다. FastAPI backend와 Supabase migrations/RLS scaffold도 시작했다.
+- **Implementation evidence**: `docs/product/`, `AGENTS.md`, `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `.codex/skills/`, `backend-api/`, `supabase/`
+- **Why it matters**: 기능 구현 전 제품/에이전트 운영 체계를 먼저 만든 것이 이후 multi-tool harness와 portfolio log의 기반이 됐다.
+- **Portfolio angle**: 단순 앱 개발이 아니라, 제품 개발과 AI agent 협업을 위한 project operating system을 먼저 구축한 사례.
+

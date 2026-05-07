@@ -2,21 +2,39 @@
 
 Update this file with `.claude/state/project-state.json` after every task so the next agent can resume from current state.
 
-## Current Status (2026-05-02)
+## Current Status (2026-05-04 — POST DIRECTION PIVOT)
+
+> **Direction pivot 2026-05-04.** NUTRISENSE is now a **wearable-data-first recovery + supplement-stack assistant for active users**. The OCR pipeline survives as a sub-feature. See `docs/product/portfolio-log.md` 2026-05-04 entry for the canonical decision and `docs/product/product-vision.md` for the new identity.
 
 | Area | Status |
 |------|--------|
-| Backend API (`backend-api/`) | Phase 2 mostly complete: OCR normalize, DB-backed multilingual catalog matching, deterministic analysis, AI explanation, reports, profile routes, and cloudflared local tunnel are implemented. |
-| Mobile (`nutriSenseApp/`) | Phase 3 in progress: scan -> OCR review -> preview analysis -> AI result -> save flow is wired; recent-state capture remains a mobile blocker. |
-| Supabase | Core schema/migrations exist; live catalog was enriched to ~158 canonicals and 1100+ aliases. Remaining DB work is verification/formal seed reproducibility, not first-pass schema design. |
-| Docs | 2026-05-02 drift cleanup updated system architecture, engine rules, API contracts, pipeline contract, engineering harness, domain model, and i18n notes. |
-| QA | Backend unit suite should be re-run before release; previous Claude Code log reported 239 tests passing. |
+| Identity / harness docs | All identity files rewritten on 2026-05-04: CLAUDE.md, AGENTS.md, product-vision.md, plus net-new wearable-recovery-spec.md, evidence-library.md, pharmacist-review.md. Pipeline-contract, system-architecture, ux-principles, release-criteria, execution-phases, engine-rules, agent-team-playbook, i18n-localization, domain-model, api-contracts, pre-launch-strategy-plan all reflect the 3-stream model. |
+| Agent harness | 4 new agents added (wearable-data-agent, recovery-analysis-agent, evidence-agent, pharmacist-review-agent). ai-assistant renamed to AI Condition Assistant with expanded context. mobile-ui / project-orchestrator / qa-release rewritten for the post-pivot scope. ocr/parsing/normalization/analysis-engine relabelled as sub-feature stages. |
+| Backend API (`backend-api/`) | Pre-pivot work intact: OCR normalize, multilingual catalog matching, deterministic stack analysis, AI explanation (now Groq + Llama 3.3 70B), reports, profile (DOB/gender), per-source rules (kdca/nih/cns/mhlw), cloudflared dev tunnel. **Net-new for first-open**: Wearable rollup ingest, Recovery analyzer, Evidence retrieval, AI assistant card-citation wiring — none implemented yet (B011/B012/B013). |
+| Mobile (`nutriSenseApp/`) | Pre-pivot: scan → OCR review → preview → AI result → save flow is wired. **Net-new for first-open**: HealthKit permission UX, Today's recovery / Recovery detail / Evidence card detail screens. Move to development build / EAS Build is required for HealthKit (B010). |
+| Supabase | Existing schema intact. **New tables required for first-open** (B011): wearable_connections, wearable_daily_metrics, recovery_summaries, evidence_cards, expert_review_queue, expert_review_audit, reviewers, ai_assistant_sessions. |
+| Docs | 2026-05-04 pivot sweep landed across the entire `docs/product/` canon and `.claude/agents/`. Lower-priority drift items remaining: a few service-mapping anchors in pipeline-contract Stage definitions can still be tightened. |
+| QA | Backend unit suite should be re-run before any RC; previous Claude Code log reported 284 tests passing post-Groq switch. **New gates required** (`release-criteria.md`, `qa-release.md`): HealthKit permission paths, recovery determinism, Evidence reviewed-only, AI cited-card audit. |
 
-**Official phase**: Phase 2 `in_progress`; Phase 3 mobile work is partially underway.
+**Official phase**: Phase 2 `in_progress` (post-pivot scope expanded). Phase 3 first-open mobile screens not yet started for HealthKit / recovery / evidence surfaces.
 
 ---
 
 ## Last Completed Work (2026-05-02)
+
+**2026-05-06 Portfolio Curator harness**
+
+- Added `docs/harness/portfolio-curator.md` as the shared playbook for turning implementation evidence into Korean portfolio-ready material.
+- Added `.claude/agents/portfolio-curator.md` and wired the role into `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `docs/product/harness-multi-tool.md`, `.claude/agents/project-orchestrator.md`, `.claude/agents/portfolio-ops.md`, and `.gemini/agents/README.md`.
+- Added `docs/portfolio/README.md`, `development-journal.md`, `idea-bank.md`, `technology-map.md`, and `case-study-outline.md`.
+- Logged the harness decision in `docs/product/portfolio-log.md`. Existing `portfolio-log.md` remains the factual audit log; `docs/portfolio/*` is now the reusable portfolio source-material layer.
+
+**2026-05-06 Portfolio log migration**
+
+- Migrated the historical `docs/product/portfolio-log.md` entries into the new Portfolio Curator structure.
+- `development-journal.md` now summarizes the full 2026-04-11 to 2026-05-06 development arc by major product/harness/technical milestones.
+- `idea-bank.md`, `technology-map.md`, and `case-study-outline.md` now contain reusable Korean portfolio material grounded in the existing log.
+- Added a new `docs/product/portfolio-log.md` entry for the migration itself.
 
 **T1.1 backend profile demographics exposure**
 
@@ -95,11 +113,12 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Complete T5.1/T5.2 outside the repo: choose hosting and issue Gemini paid-tier key.
-2. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/`.
-3. Configure mobile Detox or an equivalent Expo E2E harness for T3.4.
-4. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
-5. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
+1. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
+2. Complete T5.1/T5.2 outside the repo: choose hosting and issue Gemini paid-tier key.
+3. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/`.
+4. Configure mobile Detox or an equivalent Expo E2E harness for T3.4.
+5. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
+6. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
 
 ---
 

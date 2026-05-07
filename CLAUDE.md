@@ -2,6 +2,24 @@
 
 This file orients Claude Code to how work is organized in this monorepo. Keep it concise; detailed rules live in `docs/product/` and `.claude/skills/*/SKILL.md`.
 
+## Coding principles (load first)
+
+Read [`docs/contributor-principles.md`](docs/contributor-principles.md) before any non-trivial work. Four short rules:
+1. **Think before coding** — surface assumptions and tradeoffs; ask if unclear.
+2. **Simplicity first** — minimum code; no speculative abstractions.
+3. **Surgical changes** — every changed line must trace to the user's request.
+4. **Goal-driven execution** — define a verification checkpoint for each step.
+
+These complement (do not replace) the working agreements below.
+
+## Multi-tool harness
+
+This repo is also developed from OpenAI Codex CLI and Gemini CLI. State / agents / skills / portfolio log are shared. See [`docs/product/harness-multi-tool.md`](docs/product/harness-multi-tool.md) for the full model. Claude-specific assets:
+
+- **Agents**: canonical at [`.claude/agents/`](.claude/agents/). These are also the source of truth for Codex / Gemini routing.
+- **Skills**: canonical at [`.claude/skills/`](.claude/skills/). Codex / Gemini stubs reference these.
+- **State**: [`.claude/state/`](.claude/state/) — shared by every tool.
+
 ## Repository layout
 
 ```
@@ -10,6 +28,8 @@ v0-nutrisense-ui-design/← Design reference ONLY — not the production impleme
 backend-api/            ← FastAPI: OCR pipeline, ingredient normalization, comparison engine, AI assistant layer
 supabase/               ← Schema, migrations, RLS policies, seeds
 docs/product/           ← Product canon: vision, architecture, UX, engine rules, release criteria
+docs/harness/           ← Shared harness playbooks, including Portfolio Curator
+docs/portfolio/         ← Korean portfolio source material: journal, idea bank, technology map, case-study outline
 .claude/agents/         ← Agent role definitions
 .claude/skills/         ← Claude skill playbooks
 .codex/skills/          ← Codex skill playbooks
@@ -45,12 +65,14 @@ docs/product/           ← Product canon: vision, architecture, UX, engine rule
 5. **Health copy**: any user-visible string about supplements, medicines, dosing, or outcomes must pass `.claude/skills/safety-copy-review/SKILL.md`. This applies to both supplement and medicine label content. Prefer "참고용입니다" framing over prescriptive language.
 6. **Before implementing**: run `.claude/skills/spec-hardening/SKILL.md` on any new spec to catch gaps before writing code.
 7. **Cross-package work**: log the decision in `docs/product/portfolio-log.md` via **Portfolio ops** agent.
-8. **Docs drift**: if package reality changes, update `docs/product/` in the same pass.
-9. **Phase awareness**: read `.claude/state/session-brief.md` first — it gives the complete current state in one file. Then `.claude/state/current-phase.json` and `.claude/state/blockers.json` for detail. Do not start Phase N+1 work before Phase N exit gates pass.
-10. **State and portfolio update after every task**: after completing any task that modifies code, adds a screen, adds an endpoint, or changes product behavior — always execute the following three steps before ending the response:
+8. **Portfolio curator**: when meaningful product ideas, architecture decisions, harness patterns, UX rationale, problem-solving lessons, or portfolio-worthy implementations appear, follow `docs/harness/portfolio-curator.md` and update the relevant `docs/portfolio/*` file. Portfolio notes are Korean by default and must be grounded in actual files, tests, verification commands, failures, or resolved blockers.
+9. **Docs drift**: if package reality changes, update `docs/product/` in the same pass.
+10. **Phase awareness**: read `.claude/state/session-brief.md` first — it gives the complete current state in one file. Then `.claude/state/current-phase.json` and `.claude/state/blockers.json` for detail. Do not start Phase N+1 work before Phase N exit gates pass.
+11. **State and portfolio update after every task**: after completing any task that modifies code, adds a screen, adds an endpoint, or changes product behavior — always execute the following three steps before ending the response:
     1. Update `.claude/state/project-state.json` → set `last_completed_step` (date, owner, summary of what changed).
     2. If a blocker was resolved, move it from `open_blockers` to `resolved_blockers` in `.claude/state/blockers.json`.
     3. Append a dated entry to `docs/product/portfolio-log.md` following the `### YYYY-MM-DD — Title` format (Decision, Rationale, Owner, Links). Cross-package or backend+mobile work always warrants an entry. Pure UI-only tweaks within the same screen may be batched into one entry per session.
+    4. If the work has reusable portfolio value, update `docs/portfolio/*` using `docs/harness/portfolio-curator.md`.
     Do NOT skip this step even for "small" changes. If uncertain whether something is worth logging, log it.
 
 ## Agents
@@ -65,143 +87,155 @@ Reusable playbooks: `.claude/skills/<name>/SKILL.md` (Claude Code) and `.codex/s
 
 # Product Definition: NUTRISENSE
 
-**Tagline:** Know what to take. Know what to skip.
+**Tagline:** Today's recovery, your stack, one read.
 
-NUTRISENSE is a **mobile-first AI supplement and label assistant**. Users photograph a supplement or medicine label in any of four supported languages. The app extracts and standardizes the ingredients, compares them against the user's current supplement stack and health profile, and provides AI-assisted, safety-oriented guidance.
+NUTRISENSE is a **mobile-first AI recovery and supplement-stack assistant for active users** — runners, cyclists, lifters, anyone who exercises and tracks their body. The product reads Apple Watch / Apple Health recovery data, takes the user's current supplement stack, factors in profile, conditions, medications, and recent subjective state, and produces a conservative, evidence-grounded reading of how the body is doing today and which stack items deserve a second look.
 
-**The primary value is practical understanding and safety checking — not generic recommendation.**
+**Primary value**: turn raw wearable data + a messy supplement shelf into a daily, practical, safety-bounded read — not a diagnosis, not a prescription, not a generic recommendation engine.
 
 This product is:
-- A photo-first supplement and medicine label interpreter (Korean, English, Japanese, Chinese)
-- A multilingual ingredient standardization tool
-- A stack overlap and caution detector
-- An AI assistant that explains labels and suggests practical next steps using the user's profile, conditions, medications, allergies, pregnancy status, and recent state
+- A wearable-data-first AI condition assistant (sleep, HR, resting HR, HRV, training load, optional respiration)
+- A supplement-stack manager: stack, daily intake totals, overlap/excess/deficiency hints, caution flags
+- A multilingual ingredient normalizer (KR/EN/JP/CN) **as a sub-feature** that supports fast supplement-stack input via OCR or imported / foreign products
+- An evidence-informed assistant that grounds explanations in a curated Evidence Library and uses pharmacist-/expert-reviewed safety copy
 
 This product is NOT:
-- A supplement shopping marketplace
-- A subscription or e-commerce service
-- A general wellness super-app
-- A calorie or fitness tracker
-- A diagnosis tool or treatment advisor
-- A replacement for doctors or pharmacists
-- A product claiming medical certainty
+- A diagnosis or treatment tool
+- A medical device or replacement for clinicians
+- A supplement shopping marketplace or subscription
+- A generic wellness super-app or calorie/fitness tracker
+- A "label translation app" — multilingual OCR is an input convenience, not the identity
+- An automatic "latest-paper" recommender — research enters only through the curated Evidence Library
 
 ---
 
 ## Core User Flow
 
 ```
-Capture recent state (optional: fatigue, poor sleep, stress, stomach discomfort)
-  → Scan product front → identify / match product in catalog
-  → Scan ingredient panel → OCR extracts text (Korean / English / Japanese / Chinese)
-  → Editable parsed ingredient review (confirm, correct, or retake)
-  → Standardize ingredients to canonical names
-  → Compare against current stack → overlap / excess / caution flags
-  → AI assistant: explain label, flag cautions, suggest next steps
-      (uses user profile + conditions + medications + recent state)
-  → Save product to stack (optional)
+Connect Apple Health / Apple Watch (sleep, HR, resting HR, HRV, workouts)
+  → Build / edit supplement stack (manual entry OR OCR from a label photo)
+  → (Optional) capture recent state (fatigue, poor sleep, stress, soreness, low appetite)
+  → Open today's read:
+      Wearable Recovery Analysis (deterministic baseline comparison)
+    + Supplement Stack Analysis  (deterministic overlap/excess/caution)
+    + Evidence Library retrieval (curated, reviewed cards)
+    + Profile + conditions + medications + recent state
+        → AI Condition Assistant assembles the context
+        → Conservative, evidence-grounded summary + practical next steps
+        → Professional consultation flag when appropriate
 ```
 
-The UX has two distinct scan steps: a **front scan** to identify the product and a **ingredient panel scan** to feed the OCR pipeline. Recent state is captured before or at the start of the scan flow so the AI assistant can use it.
+OCR is invoked from the supplement-stack input path — not as the front door of the product. Multilingual OCR remains useful for imported / travel / foreign products and stays as a sub-feature behind the manual-entry path.
 
 ---
 
 ## Primary Output Model
 
-Every result surface must answer these questions in order:
+Every "today's read" surface answers these in order:
 
-1. **What is this?** — translated/standardized label summary
-2. **What matters?** — key ingredients highlighted
-3. **Does it overlap?** — comparison against current stack
-4. **Should I be cautious?** — excess, conflict, or caution flags
-5. **What next?** — AI-suggested practical actions
+1. **How does my body look today?** — recovery summary vs personal baseline (sleep, resting HR, HRV, training load), softened with uncertainty language.
+2. **What might explain it?** — possible contributing factors from the deterministic recovery analyzer, framed as candidates not causes.
+3. **Does my supplement stack overlap or stand out?** — overlap / excess / deficiency hints from the stack analyzer.
+4. **Should I be cautious?** — caution flags rooted in interactions, conditions, medications, pregnancy, and Evidence Library entries.
+5. **What can I check next?** — practical, conservative actions (sleep, hydration, caffeine/alcohol, training intensity, stack review, professional consultation).
 
-The old "Reduce / Keep / Consider Adding" structure is secondary. The primary output is **understand → compare → act**.
+Raw classification codes (`reduce` / `keep` / `consider_adding`) and raw biometric numbers are inputs to questions 1–4 — they are never surfaced verbatim as the answer.
 
 ---
 
 ## Analysis Priority
 
-When the comparison engine runs, prioritize:
+When today's read is computed, the deterministic engine prioritizes:
 
-1. Duplicate / overlap detection across current stack
-2. Excess risk (quantity above safe threshold)
-3. Caution flags (conditions, medications, pregnancy)
-4. Ingredient identification failures (low confidence / unmatched)
-5. Intake timing suggestions (secondary; not required for MVP)
-6. Cost optimization (future; not MVP)
+1. Recovery burden signals against the user's own baseline (HRV decrease, resting HR elevation, sleep deficit, training-load increase) **and** their interaction with subjective state.
+2. Supplement-stack duplicate / overlap across the active stack.
+3. Excess risk (quantity above the regulator's UL for the user's age × sex × life-stage × pregnancy).
+4. Caution flags driven by conditions, medications, pregnancy, and Evidence Library trigger conditions.
+5. Ingredient identification failures (low confidence / unmatched) routed to the OCR review screen.
+6. Intake timing suggestions (secondary).
+7. Cost optimization (future, not first-open scope).
 
 ---
 
-## AI Assistant Role
+## AI Condition Assistant Role
 
-The AI assistant is **not a generic chatbot**. It is a contextual decision-support assistant.
+The AI assistant is **not a generic chatbot, not a diagnostic engine, and not the analyzer**. It is a contextual decision-support layer that **explains** the deterministic outputs and curated evidence in plain language.
 
 Context it receives:
-- User profile (age, sex, conditions, medications, allergies, pregnancy status)
-- Current supplement stack
-- Extracted ingredients from the scanned product
-- Overlap / excess / caution results from the rules engine
-- Recent state the user reported (fatigue, poor sleep, stress, stomach discomfort)
+- User profile (age, sex, exercise type, exercise frequency, conditions, medications, allergies, pregnancy status, preferred reference source)
+- Wearable recovery snapshot (sleep, HR, resting HR, HRV, recent workouts, training-load proxy, optional respiration; with baseline comparison)
+- Recent state the user reported (fatigue, poor sleep, stress, soreness, low appetite)
+- Current supplement stack and per-stack analysis (overlap / excess / deficiency / caution)
+- Evidence Library cards retrieved for the active topics (e.g. low HRV, training-load increase, magnesium-and-sleep)
+- Pharmacist-/expert-reviewed safety copy templates
 - User's question (optional)
 
 The AI must:
-- Explain what the label contains and why it matters
-- Clarify overlap or caution results in plain language
-- Suggest practical next steps (review with a professional, reduce, avoid combining, timing notes)
-- Be concise, empathetic, and clear about uncertainty
+- Explain today's recovery picture against the user's baseline, with explicit uncertainty
+- Surface possible contributing factors as candidates, not causes
+- Walk through stack overlap / excess / caution in plain language
+- Suggest conservative, practical next steps (sleep, hydration, caffeine/alcohol, training adjustment, stack review, professional consultation)
+- Quote / paraphrase Evidence Library claims at their stated evidence level — never invent stronger framing
+- Always include the disclaimer
 
 The AI must NOT:
-- Act as a diagnostic tool
-- Prescribe medications
-- Claim medical certainty
-- Override the deterministic comparison engine
+- Diagnose, treat, or prescribe
+- Tell the user to start, change, or stop a medication
+- Claim a single supplement will improve any biometric
+- Override the deterministic recovery or stack analyzer
+- Cite a paper that hasn't entered the curated Evidence Library
 
 ---
 
 ## Data Strategy
 
-We do NOT assume a complete prebuilt product database at launch.
+We do NOT assume a complete prebuilt product database at launch, and we do NOT assume a complete supplement-recovery research base at launch.
 
 The system starts with:
-- OCR extraction from user-uploaded labels
-- User review and correction
-- Structured storage of confirmed products and ingredients
-- Gradual internal database growth from real usage
+- Apple HealthKit integration (sleep, HR, resting HR, HRV, workouts, optional respiration)
+- User-edited supplement stacks (manual entry as primary, OCR as fast input)
+- A curated Evidence Library populated by topic (recovery metric × supplement / lifestyle factor)
+- Pharmacist / expert review queue for safety copy and evidence cards
+- Per-source intake/upper-limit rules (KDCA / NIH / CNS / MHLW), defaulting to KDCA for KR users
 
-We maintain:
-- Canonical ingredient table (internal names, units)
-- Multilingual aliases table (Korean, English, Japanese, Chinese names for each ingredient)
-- Unit normalization table
-- User-confirmed product records (curated over time)
+The data grows from:
+- User corrections on OCR results (alias seeding)
+- New Evidence Library cards entering through the review workflow
+- Wearable-data baselines maturing as the user accumulates history
 
 We do NOT:
-- Copy competitor product databases
+- Copy competitor product / supplement databases
 - Scrape third-party supplement catalogs
-- Claim full product database coverage at launch
+- Auto-promote raw papers into user-facing claims (only curated cards, only after review)
+- Persist raw biometric streams beyond what's needed for baseline computation and audit
 
 ---
 
 ## UX Rules
 
-1. **Mobile-first.** The mobile app is the product. Web is secondary.
-2. **Photo-first.** The fastest path to value is photographing a label.
-3. **Understand first, optimize second.** Make the label legible before suggesting changes.
-4. **Low cognitive load.** No complex dashboards at MVP. Direct flow.
-5. **Trustworthy, not clinical-heavy.** Safe and clear, not intimidating.
-6. **Korean UX tone.** Use "~할 수 있습니다" framing over prescriptive claims.
-7. **Medical-safe wording.** No absolute claims. "참고용입니다" framing.
-8. **Recent state matters.** The AI should account for fatigue, poor sleep, stress, etc.
+1. **Mobile-first.** Native iOS for HealthKit; Android wearable-source story is secondary.
+2. **Wearable-first.** The fastest path to value is the daily recovery read; supplement input is the second action.
+3. **Understand first, optimize second.** Explain today's body picture before suggesting changes.
+4. **Low cognitive load.** No dense dashboards; one daily read screen, drill-down on demand.
+5. **Conservative by default.** Uncertainty-aware language; "may", "consider", "review with"; never "this means".
+6. **Trustworthy, not clinical-heavy.** Safe and clear, not intimidating; avoid medicalized visual styling.
+7. **Korean UX tone.** "~할 수 있습니다" framing over prescriptive claims.
+8. **Medical-safe wording.** No absolute claims; "참고용입니다" disclaimer required on every AI surface.
+9. **Recent state matters.** Subjective state from the user is a peer signal alongside HealthKit data.
+10. **OCR is a tool, not the identity.** OCR review screen still surfaces Edit / Retake / Pick-from-suggestions, but it's reached from the stack input path — not the home tab.
 
 ---
 
 ## Release Quality
 
-UI must be production-ready:
+First-open quality bar:
 
-- Polished layout
-- Loading, empty, and error states on every screen
+- Apple HealthKit permission flow handled cleanly (granted / partial / denied paths all have a real screen)
+- Polished layouts on the daily read, recovery detail, supplement stack, and stack item screens
+- Loading / empty / error / "not enough data yet" states on every screen
 - Animation consistency
 - Korean UX tone
-- Medical-safe copy
-- OCR review screen always surfaces: Edit, Retake, and Pick-from-suggestions affordances
+- Medical-safe copy across **all** AI-generated surfaces and recovery surfaces
+- OCR review screen surfaces Edit / Retake / Pick-from-suggestions
+- Evidence Library cards never appear without their evidence_level and review status
+- AI output never appears without the disclaimer block

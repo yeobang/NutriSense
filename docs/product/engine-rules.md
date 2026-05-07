@@ -2,23 +2,22 @@
 
 <!-- Update when: new analysis categories are added, scoring methodology changes, OCR provider changes, supported languages change, or unit conversion rules are revised. -->
 
-Rules for analysis services, OCR normalization, ingredient standardization, and anything that computes or transforms user-facing numbers and classifications. These rules apply to `backend-api` (FastAPI service) and any edge function that computes health-related data.
+> Post 2026-05-04 pivot: this document covers the **supplement-stack analysis engine** (Stage S4 in the supplement-stack stream). The deterministic **recovery analyzer** has its own contract in `wearable-recovery-spec.md`. Both analyzers are deterministic, both feed the AI Condition Assistant, and neither is an LLM. This document remains canonical for the supplement-stack engine specifically.
 
-## Primary output model
+Rules for the supplement-stack analysis engine: deterministic comparison of the user's current stack against per-source intake / upper-limit values, multilingual ingredient standardization, OCR normalization (sub-feature input). Apply to `backend-api` (FastAPI service) and any edge function that computes supplement-related numbers and classifications.
 
-Every result produced by this engine answers these questions in order:
+## Primary output model (supplement-stack stream)
 
-1. **What is this?** — translated and standardized label summary (supplement or medicine label)
-2. **What matters?** — key ingredients, quantities, categories
-3. **Does it overlap?** — comparison against the user's current stack
-4. **Should I be cautious?** — excess risk, condition/medication cautions, pregnancy cautions
-5. **What next?** — basis for AI-assisted practical guidance
+The supplement-stack analyzer's output feeds questions 3 and 4 of the top-level "today's read" output model defined in `product-vision.md`:
 
-The classification vocabulary (`reduce`, `keep`, `consider_adding`, `unclassified`) and `reason_code` values are **machine-readable outputs** of this model, not the user-facing primary output. The mobile app translates them into the five-question answer above. The AI assistant explains them in plain language. Never surface raw classification codes directly to users.
+3. **Does my supplement stack overlap or stand out?** — overlap / excess / deficiency flags
+4. **Should I be cautious?** — caution flags from interactions / conditions / medications / pregnancy / Evidence-Library-linked rules
+
+The classification vocabulary (`reduce`, `keep`, `consider_adding`, `unclassified`) and `reason_code` values are **machine-readable outputs** of the engine, not user-facing copy. The mobile app and the AI Condition Assistant render them into Korean (or the user's preferred language) explanation. Never surface raw classification codes directly to users.
 
 ## Scope
 
-This engine covers **supplement and medicine labels**. The OCR pipeline, ingredient standardization, and comparison engine apply to both categories. Caution rules for medicine labels must be especially conservative — the app must always recommend professional consultation when medicine labels are involved.
+This engine covers **supplements and medicine labels** as input. The deterministic comparison applies to both categories. Caution rules for medicine labels must be especially conservative — the app must always recommend professional consultation when a medicine entry is in scope. This engine does NOT cover wearable / recovery analysis (see `wearable-recovery-spec.md` Recovery Analyzer contract).
 
 ## Absolute rules (never break)
 

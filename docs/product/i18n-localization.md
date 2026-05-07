@@ -2,11 +2,13 @@
 
 <!-- Update when: a new supported language is added, locale file structure changes, or OCR language support expands. -->
 
-NUTRISENSE supports multilingual supplement label understanding as a core product feature. This document defines the strategy for both the **app UI language** and **label input language**.
+> Post 2026-05-04 pivot: multilingual support is **a stack-input convenience**, not the product identity. NUTRISENSE is a wearable-data-first recovery + supplement-stack assistant; the multilingual OCR sub-feature exists because users buy supplements internationally and the supplement-stack stream needs to ingest those labels accurately. This document remains the authority on app UI language + label input language strategy.
+
+NUTRISENSE supports multilingual supplement label input as a sub-feature inside the supplement-stack stream. This document defines the strategy for both the **app UI language** and **label input language**.
 
 These are two distinct problems:
 - **App UI language**: the language the app's interface is displayed in
-- **Label input language**: the language(s) on the supplement label being scanned
+- **Label input language** (sub-feature): the language(s) on the supplement label being scanned via the OCR sub-pipeline
 
 ---
 
@@ -26,9 +28,11 @@ Japanese and Chinese app UI are out of scope for MVP. The app can parse Korean, 
 
 ---
 
-## Label input languages (OCR)
+## Label input languages (OCR sub-feature)
 
-Supported for MVP:
+> The OCR sub-pipeline (Stages S1–S3 in the supplement-stack stream) supports four languages so users can add supplements they buy abroad. Multilingual canonical-name resolution is handled by the matcher in `app/services/normalization.py` against the DB-backed `ingredient_aliases` table (~1100 rows across ko/en/ja/zh as of 2026-05-02).
+
+Supported for first-open:
 
 | Language | Code | Label format |
 |----------|------|-------------|

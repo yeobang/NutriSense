@@ -1,9 +1,15 @@
 {
   "phase": 2,
-  "phase_name": "Core pipeline",
+  "phase_name": "Core pipeline (post-pivot: recovery + supplement-stack)",
   "status": "in_progress",
   "started_at": "2026-04-22",
   "completed_at": null,
   "exit_gate_passed": false,
-  "notes": "Phase 2 backend pipeline is mostly implemented: OCR normalize, DB-backed multilingual catalog matching, deterministic analysis, AI explanation, reports, profile routes, and per-source reference files exist. 2026-05-02 cleanup added OCR prompt hints, logged KR/JP/CN alias enrichment, and reconciled docs with actual API/code. Remaining blockers: B002 formal Supabase verification/seed reproducibility, B004 production backend hosting decision, B005 medical review before stable rules promotion, B006 remaining 47 alias translations plus ongoing curation, and B008 recent-state mobile capture."
+  "notes": "2026-05-04 product-direction pivot logged in portfolio-log. NUTRISENSE is now a wearable-data-first recovery + supplement-stack assistant; OCR pipeline survives as a sub-feature. Phase 2 scope expanded: existing OCR/analysis/AI work stays implemented (Gemini OCR, Groq AI explain, normalization, per-source rules, profile dob/gender, analysis_results, reports). New blocking work for first-open: B010 HealthKit native integration via dev build, B011 wearable/recovery/evidence schema migrations, B012 Recovery Analysis engine module, B013 Evidence Library seed via Pharmacist Review queue, B014 reviewer pool identification. Pre-pivot blockers retained: B002 Supabase verification, B004 hosting, B005 medical review, B006 remaining alias translations, B008 mobile recent-state capture (now promoted to peer signal alongside HealthKit).",
+  "doc_pivot_status": {
+    "identity_rewritten": ["CLAUDE.md", "AGENTS.md", "docs/product/product-vision.md"],
+    "new_canonical_docs": ["docs/product/wearable-recovery-spec.md", "docs/product/evidence-library.md", "docs/product/pharmacist-review.md"],
+    "new_agent_files": ["wearable-data-agent.md", "recovery-analysis-agent.md", "evidence-agent.md", "pharmacist-review-agent.md"],
+    "deferred_to_next_turns": ["pipeline-contract.md", "system-architecture.md", "ux-principles.md", "release-criteria.md", "execution-phases.md", "engine-rules.md", "agent-team-playbook.md", "i18n-localization.md", "domain-model.md", "api-contracts.md", "mobile-ui.md", "ai-assistant.md", "project-orchestrator.md", "qa-release.md", "parsing-agent.md", "normalization-agent.md", "ocr-agent.md", "analysis-engine.md", "pre-launch-strategy-plan.md", "session-brief.md"]
+  }
 }

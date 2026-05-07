@@ -6,17 +6,38 @@ How to use the repository's **agents** and **skills** together for multi-step wo
 
 ## Roles (see `AGENTS.md` for the full table)
 
-### Pipeline agents (Stage 1–5)
+### Pipeline agents (post-pivot 3-stream model)
 
 Each pipeline agent has strict single responsibility and explicit I/O. See `docs/product/pipeline-contract.md`.
 
+**Recovery / wearable stream** (NEW post 2026-05-04 pivot):
+
 | Role | Agent file | Stage | Primary skill |
 |------|------------|-------|--------------|
-| OCR Agent | `.claude/agents/ocr-agent.md` | 1 | `ocr-normalization` |
-| Parsing Agent | `.claude/agents/parsing-agent.md` | 2 | `parser-contract` |
-| Normalization Agent | `.claude/agents/normalization-agent.md` | 3 | `normalization-mapping` |
-| Analysis Agent | `.claude/agents/analysis-engine.md` | 4 | `fastapi-analysis-engine` |
-| AI Assistant Agent | `.claude/agents/ai-assistant.md` | 5 | `safety-copy-review` |
+| Wearable Data Agent | `.claude/agents/wearable-data-agent.md` | R1 | (new — wearable-rollup-spec) |
+| Recovery Analysis Agent | `.claude/agents/recovery-analysis-agent.md` | R2 | (new — recovery-rules-1.0.0) |
+
+**Supplement-stack stream** (OCR sub-pipeline + manual entry → analysis):
+
+| Role | Agent file | Stage | Primary skill |
+|------|------------|-------|--------------|
+| OCR Agent | `.claude/agents/ocr-agent.md` | S1 (sub-feature) | `ocr-normalization` |
+| Parsing Agent | `.claude/agents/parsing-agent.md` | S2 (sub-feature) | `parser-contract` |
+| Normalization Agent | `.claude/agents/normalization-agent.md` | S3 | `normalization-mapping` |
+| Analysis Engine Agent | `.claude/agents/analysis-engine.md` | S4 | `fastapi-analysis-engine` |
+
+**Evidence + safety stream** (NEW post-pivot):
+
+| Role | Agent file | Stage | Primary skill |
+|------|------------|-------|--------------|
+| Evidence Agent | `.claude/agents/evidence-agent.md` | E1 | (new — evidence-card-authoring) |
+| Pharmacist Review Agent | `.claude/agents/pharmacist-review-agent.md` | E2 | (new — review-queue-routing) |
+
+**Convergence**:
+
+| Role | Agent file | Stage | Primary skill |
+|------|------------|-------|--------------|
+| AI Condition Assistant | `.claude/agents/ai-assistant.md` | C1 | `safety-copy-review` |
 
 ### Platform agents
 
@@ -30,20 +51,33 @@ Each pipeline agent has strict single responsibility and explicit I/O. See `docs
 
 ## Typical flows
 
-### New supplement or medicine label scan feature
+### "Today's read" feature work (POST-PIVOT TOP FLOW)
 
 1. **Portfolio ops** — log the decision if cross-package.
-2. **OCR Agent** — Vision API language hints, confidence thresholds.
+2. **Wearable Data Agent** — if HealthKit scope, rollup logic, or baseline windowing changes.
+3. **Recovery Analysis Agent** — if caution-signal vocabulary or recovery-rules version changes.
+4. **Evidence Agent** — if new topic / card needed. Submits to review queue.
+5. **Pharmacist Review Agent** — routes new cards / safety copy to a qualified reviewer.
+6. **Analysis Engine Agent** — if stack analysis changes propagate to recovery context.
+7. **AI Condition Assistant** — if context assembly or prompt template changes; always route through Safety review.
+8. **Mobile UI** — Today's recovery, recovery detail, AI panel, evidence card detail.
+9. **Safety review** — if health-related strings changed.
+10. **QA & release** — recovery determinism test, AI gate, evidence gate, real-device HealthKit test on RC build.
+
+### New supplement-stack input feature (OCR sub-pipeline)
+
+1. **Portfolio ops** — log the decision if cross-package.
+2. **OCR Agent** — VLM/Vision API hints, confidence thresholds.
 3. **Parsing Agent** — de-noise rules, structure detection for any new label format.
 4. **Normalization Agent** — alias lookup updates, unit normalization if new units appear.
 5. **Supabase & data** — if tables or storage buckets change.
-6. **Analysis Agent** — if comparison rules or caution detection change.
-7. **AI Assistant Agent** — if AI context or prompt template changes; always route through Safety review after.
-8. **Mobile UI** — screens and integration.
+6. **Analysis Engine Agent** — if comparison rules or caution detection change.
+7. **AI Condition Assistant** — if AI context changes; route through Safety review after.
+8. **Mobile UI** — OCR review screen + stack input path.
 9. **Safety review** — if health-related strings changed.
-10. **QA & release** — real supplement and medicine label test per supported language on RC build.
+10. **QA & release** — real supplement and medicine label test per supported language on RC build (sub-feature gate; not a release blocker for releases that don't touch OCR).
 
-### New supported language
+### New supported language (sub-feature)
 
 1. **OCR Agent** — add language hint to Vision API call.
 2. **Parsing Agent** — add de-noise rules for the new language.

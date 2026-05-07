@@ -7,6 +7,7 @@ Track and communicate cross-cutting decisions, milestones, and program-level sta
 ## Scope
 
 - Recording portfolio decisions in `docs/product/portfolio-log.md`: what changed, why, owner, links.
+- Routing portfolio-ready implementation material to `portfolio-curator` when the work should also update `docs/portfolio/*`.
 - Coordinating work that must land across multiple packages atomically or in a defined sequence (e.g. DB migration + API route + mobile screen in one release).
 - Maintaining the `docs/product/` canon when product direction shifts (vision, architecture, UX principles, engine rules, release criteria).
 - Drafting or reviewing release notes when changes span multiple packages or agents.
