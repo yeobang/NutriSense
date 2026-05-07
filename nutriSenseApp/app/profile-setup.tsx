@@ -17,6 +17,7 @@ import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { parseLines, isValidIsoDate } from '@/lib/profile-utils';
 
 const { width } = Dimensions.get('window');
 
@@ -46,21 +47,6 @@ const REFERENCE_SOURCES: { id: ReferenceSource; label: string; sub: string }[] =
   { id: 'cns',  label: '중국 (CNS)',  sub: '중국영양학회 DRIs 2023' },
   { id: 'mhlw', label: '일본 (MHLW)', sub: '후생노동성 식사섭취기준 2025' },
 ];
-
-function parseLines(text: string): string[] {
-  return text.split('\n').map(s => s.trim()).filter(Boolean);
-}
-
-function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  );
-}
 
 export default function ProfileSetupScreen() {
   const { t } = useLanguage();

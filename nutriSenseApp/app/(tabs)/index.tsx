@@ -16,36 +16,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSupplementLogs';
 import { useProfile } from '@/hooks/useProfile';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
+import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
 
 // Nutrient overview only renders once the user has at least one supplement
 // log — otherwise we'd be showing fabricated numbers with no source.
-
-const SUPPLEMENT_COLORS = [
-  { color: '#FEF3C7', iconColor: '#F59E0B' },
-  { color: '#DCFCE7', iconColor: '#22C55E' },
-  { color: '#EBF3EE', iconColor: '#3F7D58' },
-  { color: '#FEE2E2', iconColor: '#EF4444' },
-  { color: '#F3F4F6', iconColor: '#6B7280' },
-  { color: '#FDF4FF', iconColor: '#A855F7' },
-];
-
-function getSupplementColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  }
-  return SUPPLEMENT_COLORS[hash % SUPPLEMENT_COLORS.length];
-}
-
-function getInitials(name: string | null | undefined): string {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
-}
 
 export default function DashboardScreen() {
   const { t } = useLanguage();

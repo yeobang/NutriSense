@@ -26,6 +26,18 @@ import {
   type AnalysisPreviewResponse,
 } from '@/lib/backend-api';
 import { createUuid } from '@/lib/ids';
+import {
+  buildDecisionSummary,
+  buildPrimaryLabel,
+  classificationLabel,
+  classificationTone,
+  overallStatusIcon,
+  overallStatusLabel,
+  overallStatusTone,
+  parseQuantity,
+  reasonLabel,
+  sortByPriority,
+} from '@/lib/result-summary-utils';
 import { BorderRadius, Colors, Spacing, Typography } from '@/constants/theme';
 
 type UiState = 'loading' | 'ready' | 'saving' | 'error';
@@ -601,106 +613,13 @@ function AiAssistantCard({
 }
 
 // ─────────────────────────────────────────────
-// Pure helpers
+// Screen-only helper (depends on theme colors, kept inline)
 // ─────────────────────────────────────────────
-
-function buildDecisionSummary(
-  overallStatus: string | undefined,
-  hasDuplicate: boolean,
-  hasOverLimit: boolean,
-  hasMissingOrUnmatched: boolean
-): string {
-  // incomplete — can't fully classify
-  if (overallStatus === 'incomplete' || hasMissingOrUnmatched) {
-    return '일부 성분을 분류하지 못했습니다. 수량 정보가 없거나 표준 성분과 매칭되지 않은 항목이 있습니다. 라벨 원문을 직접 확인하고 추가 여부를 판단하세요.';
-  }
-
-  // both duplicate and over limit
-  if (hasDuplicate && hasOverLimit) {
-    return '중복과 상한치 초과 성분이 모두 발견됐습니다. 기존 스택과 함께 복용할 경우 총 섭취량이 크게 늘어날 수 있습니다. 추가 전 전문가 상담을 권장합니다.';
-  }
-
-  // over limit only
-  if (hasOverLimit) {
-    return '일부 성분이 권장 상한치를 초과합니다. 단독으로도 기준을 넘기 때문에 주의가 필요합니다. 추가 전 전문가와 상담하거나 다른 제품을 검토하세요.';
-  }
-
-  // duplicate only
-  if (hasDuplicate) {
-    return '현재 스택과 겹치는 성분이 있습니다. 중복 복용 시 해당 성분의 총 섭취량이 늘어납니다. 기존 제품과의 조합을 확인한 뒤 추가 여부를 결정하세요.';
-  }
-
-  // on_track — safe to add
-  return '이 제품은 현재 스택에 잘 맞습니다. 중복되거나 상한치를 초과하는 성분이 없습니다. 지금 바로 스택에 추가해도 무리가 없습니다.';
-}
-
-function parseQuantity(value: string): number | null {
-  const parsed = parseFloat(value.trim());
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function sortByPriority(items: AnalysisClassificationItem[]): AnalysisClassificationItem[] {
-  const order: Record<string, number> = { reduce: 0, unclassified: 1, consider_adding: 2, keep: 3 };
-  return [...items].sort((a, b) => (order[a.classification] ?? 2) - (order[b.classification] ?? 2));
-}
-
-function buildPrimaryLabel(overallStatus: string | undefined, isSaving: boolean): string {
-  if (isSaving) return '저장 중...';
-  if (overallStatus === 'attention_needed') return '확인 후 저장';
-  return '저장';
-}
 
 function heroGradient(status: string | undefined): [string, string] {
   if (status === 'on_track') return [Colors.keep, Colors.accent];
   if (status === 'attention_needed') return [Colors.warning, Colors.highlight];
   return ['#0A1D45', '#1B478B'];
-}
-
-function overallStatusLabel(status: string | undefined): string {
-  if (status === 'on_track') return '복용 가능';
-  if (status === 'attention_needed') return '주의 필요';
-  return '분류 불완전';
-}
-
-function overallStatusTone(status: string | undefined): 'keep' | 'warning' | 'info' {
-  if (status === 'on_track') return 'keep';
-  if (status === 'attention_needed') return 'warning';
-  return 'info';
-}
-
-function overallStatusIcon(status: string | undefined) {
-  if (status === 'on_track') return 'checkmark-circle-outline' as const;
-  if (status === 'attention_needed') return 'alert-circle-outline' as const;
-  return 'help-circle-outline' as const;
-}
-
-function classificationLabel(classification: string): string {
-  switch (classification) {
-    case 'reduce': return '줄이기 권장';
-    case 'keep': return '적정 범위';
-    case 'consider_adding': return '추가 고려';
-    default: return '미분류';
-  }
-}
-
-function classificationTone(classification: string): 'reduce' | 'keep' | 'info' | 'warning' {
-  switch (classification) {
-    case 'reduce': return 'reduce';
-    case 'keep': return 'keep';
-    case 'consider_adding': return 'info';
-    default: return 'warning';
-  }
-}
-
-function reasonLabel(reasonCode: AnalysisClassificationItem['reason_code']): string {
-  switch (reasonCode) {
-    case 'DUPLICATE_NUTRIENT': return '현재 스택과 중복됩니다';
-    case 'ABOVE_UPPER_LIMIT': return '권장 상한치를 초과합니다';
-    case 'BELOW_REFERENCE_INTAKE': return '권장 섭취량보다 낮습니다';
-    case 'MISSING_QUANTITY': return '수량 정보가 없어 확인이 필요합니다';
-    case 'UNMATCHED_CATALOG': return '표준 성분으로 매칭되지 않았습니다';
-    case 'WITHIN_RANGE': return '권장 범위 안에 있습니다';
-  }
 }
 
 // ─────────────────────────────────────────────
