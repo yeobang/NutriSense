@@ -1,0 +1,356 @@
+"""Recovery service — wearable rollup ingest + recovery analyzer orchestration.
+
+Owns the persistence side of the recovery / wearable stream:
+  - upsert per-day rollups into wearable_daily_metrics (POST /v1/wearable/rollups)
+  - compute per-user baselines over the rolling 28-day / 7-day windows
+  - run the deterministic engine
+  - persist the result into recovery_summaries
+
+Engine itself lives in `app.recovery.engine` and is pure-Python, deterministic,
+no IO. This module is the IO + orchestration layer.
+"""
+
+from __future__ import annotations
+
+import logging
+import statistics
+import uuid
+from datetime import date, datetime, timedelta
+from typing import Iterable, Optional
+
+from supabase import Client
+
+from app.core.errors import internal_error, not_found
+from app.recovery.engine import MIN_BASELINE_DAYS, RULES_VERSION, analyze
+from app.recovery.models import (
+    MetricSnapshot,
+    RecentState,
+    RecoveryAnalyzerInput,
+    RecoveryAnalyzerOutput,
+)
+from app.schemas.recovery import (
+    RecoverySummary,
+    WearableDailyRollup,
+)
+
+logger = logging.getLogger(__name__)
+
+
+# Rolling window sizes match docs/product/wearable-recovery-spec.md.
+BASELINE_WINDOW_DAYS = 28
+TRAINING_LOAD_WINDOW_DAYS = 7
+
+
+# ---------------------------------------------------------------------------
+# Wearable rollup ingest
+# ---------------------------------------------------------------------------
+
+
+def upsert_wearable_rollups(
+    *,
+    user_id: str,
+    source: str,
+    rollups: list[WearableDailyRollup],
+    supabase: Client,
+) -> int:
+    """Upsert a batch of per-day rollups. Returns the count accepted."""
+    if not rollups:
+        return 0
+
+    payload = []
+    for r in rollups:
+        payload.append({
+            "user_id": user_id,
+            "source": source,
+            "metric_date": r.metric_date.isoformat(),
+            "sleep_hours": r.sleep_hours,
+            "resting_hr_bpm": r.resting_hr_bpm,
+            "hrv_sdnn_ms": r.hrv_sdnn_ms,
+            "respiration_rate": r.respiration_rate,
+            "workouts_summary": r.workouts_summary.model_dump(),
+            "training_load_7d": r.training_load_7d,
+        })
+
+    try:
+        resp = (
+            supabase.table("wearable_daily_metrics")
+            .upsert(payload, on_conflict="user_id,source,metric_date")
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("upsert_wearable_rollups failed for user=%s: %s", user_id, exc)
+        raise internal_error("Failed to persist wearable rollups")
+
+    return len(resp.data or [])
+
+
+# ---------------------------------------------------------------------------
+# Baseline computation
+# ---------------------------------------------------------------------------
+
+
+def _percentile(values: list[float], p: float) -> Optional[float]:
+    """Compute the p-th percentile (0..100). Returns None for empty input."""
+    if not values:
+        return None
+    sorted_values = sorted(values)
+    if len(sorted_values) == 1:
+        return sorted_values[0]
+    # statistics.quantiles uses 100 cuts → returns 99 boundaries; equivalent to
+    # percentile via index. Use n=4 for quartiles.
+    if p == 50:
+        return statistics.median(sorted_values)
+    if p in (25, 75):
+        cuts = statistics.quantiles(sorted_values, n=4, method="inclusive")
+        return cuts[0] if p == 25 else cuts[2]
+    # Fallback: linear interpolation
+    k = (len(sorted_values) - 1) * (p / 100.0)
+    f = int(k)
+    c = min(f + 1, len(sorted_values) - 1)
+    return sorted_values[f] + (sorted_values[c] - sorted_values[f]) * (k - f)
+
+
+def _outlier_filtered(values: list[Optional[float]], *, lo: float, hi: float) -> list[float]:
+    """Strip None + values outside [lo, hi]. Per spec: e.g. RHR < 30 or > 120 is dropped."""
+    return [v for v in values if v is not None and lo <= v <= hi]
+
+
+def _baseline_snapshot(
+    today_value: Optional[float],
+    history: list[Optional[float]],
+    *,
+    lo: float,
+    hi: float,
+) -> MetricSnapshot:
+    """Build a MetricSnapshot from today's value + historical values."""
+    cleaned = _outlier_filtered(history, lo=lo, hi=hi)
+    if today_value is None or today_value < lo or today_value > hi:
+        today_clean: Optional[float] = None
+    else:
+        today_clean = today_value
+
+    p50 = _percentile(cleaned, 50)
+    p25 = _percentile(cleaned, 25) if len(cleaned) >= 2 else None
+    p75 = _percentile(cleaned, 75) if len(cleaned) >= 2 else None
+
+    return MetricSnapshot(
+        today=today_clean,
+        baseline_p50=p50,
+        baseline_p25=p25,
+        baseline_p75=p75,
+        n_days=len(cleaned),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Public: orchestrate an analyzer run end-to-end
+# ---------------------------------------------------------------------------
+
+
+# Outlier guards per signal — values outside these ranges are excluded from
+# baseline. Tuned conservatively to drop sensor errors without truncating real
+# variability.
+OUTLIER_GUARDS = {
+    "resting_hr_bpm":   (30.0, 120.0),
+    "hrv_sdnn_ms":      (5.0, 250.0),
+    "sleep_hours":      (0.5, 14.0),
+    "training_load_7d": (0.0, 5000.0),
+    "respiration_rate": (5.0, 30.0),
+}
+
+
+def _load_metric_history(
+    *,
+    user_id: str,
+    as_of: date,
+    supabase: Client,
+) -> tuple[dict[str, Optional[float]], dict[str, list[Optional[float]]]]:
+    """Fetch today's rollup (None if missing) and the 28-day history.
+
+    Returns (today_values, history_values) keyed by signal name.
+    """
+    window_start = as_of - timedelta(days=BASELINE_WINDOW_DAYS)
+    rows = (
+        supabase.table("wearable_daily_metrics")
+        .select("metric_date, sleep_hours, resting_hr_bpm, hrv_sdnn_ms, "
+                "respiration_rate, training_load_7d")
+        .eq("user_id", user_id)
+        .gte("metric_date", window_start.isoformat())
+        .lte("metric_date", as_of.isoformat())
+        .execute()
+        .data
+        or []
+    )
+
+    today_iso = as_of.isoformat()
+    today_values: dict[str, Optional[float]] = {
+        "sleep_hours": None,
+        "resting_hr_bpm": None,
+        "hrv_sdnn_ms": None,
+        "respiration_rate": None,
+        "training_load_7d": None,
+    }
+    history_values: dict[str, list[Optional[float]]] = {k: [] for k in today_values}
+
+    for r in rows:
+        is_today = r["metric_date"] == today_iso
+        for key in today_values:
+            v = r.get(key)
+            if is_today:
+                today_values[key] = v
+            else:
+                history_values[key].append(v)
+
+    return today_values, history_values
+
+
+def _build_engine_input(
+    *,
+    user_id: str,
+    as_of: date,
+    today_values: dict[str, Optional[float]],
+    history_values: dict[str, list[Optional[float]]],
+    recent_state: Optional[RecentState],
+) -> RecoveryAnalyzerInput:
+    metrics: dict[str, MetricSnapshot] = {}
+    for key, guard in OUTLIER_GUARDS.items():
+        lo, hi = guard
+        metrics[key] = _baseline_snapshot(
+            today_values.get(key),
+            history_values.get(key, []),
+            lo=lo,
+            hi=hi,
+        )
+
+    # Derive missing-signals list from the snapshots themselves.
+    missing: list[str] = []
+    for key, snap in metrics.items():
+        if snap.today is None:
+            missing.append(key)
+        elif snap.n_days < MIN_BASELINE_DAYS:
+            missing.append(f"{key}_baseline_short")
+
+    return RecoveryAnalyzerInput(
+        user_id=user_id,
+        as_of=as_of.isoformat(),
+        metrics=metrics,
+        recent_state=recent_state or RecentState(),
+        missing_signals=missing,
+    )
+
+
+def _persist_summary(
+    *,
+    user_id: str,
+    as_of: date,
+    engine_input: RecoveryAnalyzerInput,
+    output: RecoveryAnalyzerOutput,
+    supabase: Client,
+) -> RecoverySummary:
+    summary_id = str(uuid.uuid4())
+    payload = {
+        "id": summary_id,
+        "user_id": user_id,
+        "as_of": as_of.isoformat(),
+        "recovery_status": output.recovery_status,
+        "uncertainty_level": output.uncertainty_level,
+        "caution_signals": [s.model_dump() for s in output.caution_signals],
+        "suggested_focus_areas": output.suggested_focus_areas,
+        "subjective_state_alignment": output.subjective_state_alignment,
+        "missing_data_warnings": output.missing_data_warnings,
+        "input_snapshot": engine_input.model_dump(),
+        "rules_version": output.rules_version,
+    }
+    try:
+        resp = (
+            supabase.table("recovery_summaries")
+            .upsert(payload, on_conflict="user_id,as_of")
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("persist recovery_summary failed for user=%s as_of=%s: %s", user_id, as_of, exc)
+        raise internal_error("Failed to persist recovery summary")
+
+    row = (resp.data or [{}])[0]
+    return RecoverySummary(
+        id=row.get("id", summary_id),
+        user_id=user_id,
+        as_of=as_of,
+        recovery_status=output.recovery_status,
+        uncertainty_level=output.uncertainty_level,
+        caution_signals=output.caution_signals,
+        suggested_focus_areas=output.suggested_focus_areas,
+        subjective_state_alignment=output.subjective_state_alignment,
+        missing_data_warnings=output.missing_data_warnings,
+        rules_version=output.rules_version,
+        created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+            if row.get("created_at") else datetime.utcnow(),
+    )
+
+
+def run_recovery_analysis(
+    *,
+    user_id: str,
+    as_of: Optional[date],
+    recent_state: Optional[RecentState],
+    supabase: Client,
+) -> RecoverySummary:
+    target = as_of or date.today()
+
+    today_values, history_values = _load_metric_history(
+        user_id=user_id, as_of=target, supabase=supabase
+    )
+    engine_input = _build_engine_input(
+        user_id=user_id,
+        as_of=target,
+        today_values=today_values,
+        history_values=history_values,
+        recent_state=recent_state,
+    )
+    output = analyze(engine_input)
+    return _persist_summary(
+        user_id=user_id,
+        as_of=target,
+        engine_input=engine_input,
+        output=output,
+        supabase=supabase,
+    )
+
+
+def fetch_today_recovery(
+    *,
+    user_id: str,
+    supabase: Client,
+) -> Optional[RecoverySummary]:
+    """Latest recovery_summaries row for the user, or None if no runs exist."""
+    try:
+        resp = (
+            supabase.table("recovery_summaries")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("as_of", desc=True)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("fetch_today_recovery failed for user=%s: %s", user_id, exc)
+        raise internal_error("Failed to fetch recovery summary")
+
+    rows = resp.data or []
+    if not rows:
+        return None
+    row = rows[0]
+    return RecoverySummary(
+        id=row["id"],
+        user_id=row["user_id"],
+        as_of=date.fromisoformat(row["as_of"]),
+        recovery_status=row["recovery_status"],
+        uncertainty_level=row["uncertainty_level"],
+        caution_signals=row.get("caution_signals") or [],
+        suggested_focus_areas=row.get("suggested_focus_areas") or [],
+        subjective_state_alignment=row.get("subjective_state_alignment") or "neutral",
+        missing_data_warnings=row.get("missing_data_warnings") or [],
+        rules_version=row.get("rules_version") or RULES_VERSION,
+        created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+            if row.get("created_at") else datetime.utcnow(),
+    )

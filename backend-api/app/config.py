@@ -33,13 +33,20 @@ class Settings(BaseSettings):
     analysis_rules_version: str = "1.0.0"
 
     # ---------------------------------------------------------------------------
-    # Gemini — primary VLM for OCR extraction (Stage 1+2 combined) AND the
-    # AI assistant (Stage 5, /v1/ai/explain). Same key is reused for both.
-    # Free tier: 1,500 req/day. Get key: https://aistudio.google.com/apikey
-    # If not set, OCR falls back to Google Cloud Vision + regex pipeline; the
-    # AI assistant route returns 502 AI_PROVIDER_ERROR.
+    # Gemini — primary VLM for OCR extraction (Stage 1+2). Used by gemini_extractor.
+    # Free tier on `gemini-2.5-flash` is ~20 RPD per project (verified via 429
+    # RESOURCE_EXHAUSTED 2026-05-02). If unset, OCR falls back to Google Cloud
+    # Vision + regex pipeline.
     # ---------------------------------------------------------------------------
     gemini_api_key: str = ""
+
+    # ---------------------------------------------------------------------------
+    # Groq — primary text LLM for the AI assistant (Stage 5, /v1/ai/explain*).
+    # Free tier: ~30 RPM, 14,400 RPD per model. Llama 3.3 70B is the current
+    # model. OpenAI-compatible API. If unset, /v1/ai/explain returns 502.
+    # Get key: https://console.groq.com (no credit card required for free tier).
+    # ---------------------------------------------------------------------------
+    groq_api_key: str = ""
 
     # ---------------------------------------------------------------------------
     # CORS

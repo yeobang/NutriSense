@@ -1,15 +1,19 @@
 """
 AI assistant service — POST /v1/ai/explain.
 
-Assembles context from Supabase, builds a safety-grounded prompt,
-calls the Gemini API, parses the JSON response, and persists to
-ai_explanations.
+Assembles context from Supabase, builds a safety-grounded prompt, calls the
+LLM, parses the JSON response, and persists to ai_explanations.
 
-Provider: Google Gemini 2.5 Flash. Same SDK + key as the OCR extractor
-(`gemini_extractor.py`), so there is no extra dependency or secret to
-manage. Free tier: 1,500 requests/day for Flash. We rely on Gemini's
-`response_mime_type='application/json'` mode for stable JSON output and
-strip markdown fences as a defensive fallback.
+Provider: Groq + Llama 3.3 70B Versatile. OpenAI-compatible chat completions
+API; we use the official `groq` Python SDK. Free tier limits as of
+2026-05-03: 30 RPM and 14,400 RPD per model — far more headroom than the
+Gemini 2.5 Flash free tier (~20 RPD) we used previously. We request strict
+JSON output via `response_format={"type": "json_object"}` and still strip
+markdown fences defensively.
+
+OCR (gemini_extractor) still runs on Gemini 2.5 Flash — only the text
+generation side switched. If `GROQ_API_KEY` is unset, the route returns
+502 AI_PROVIDER_ERROR.
 
 Safety rules enforced in the prompt (see ai-assistant.md):
   - Never diagnose, prescribe, or guarantee outcomes.
@@ -35,29 +39,65 @@ from app.schemas.ai import (
     AIExplainRequest,
     AIExplainResponse,
     AIResponseBody,
+    CitedEvidenceCard,
 )
 
 logger = logging.getLogger(__name__)
 
 DISCLAIMER = "이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요."
-MODEL = "gemini-2.5-flash"
+MODEL = "llama-3.3-70b-versatile"
+
+
+def _call_llm_json(prompt: str, *, log_label: str) -> str:
+    """Run a single chat-completion against Groq and return the raw JSON text.
+
+    Centralised so both the persisted explain path and the preview path use
+    the same model, response_format and error handling. Caller is responsible
+    for parsing the JSON and raising the appropriate domain error on failure.
+    """
+    if not settings.groq_api_key:
+        logger.error("GROQ_API_KEY is not set")
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
+    try:
+        from groq import Groq
+    except ImportError:
+        logger.error("groq SDK not installed")
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI SDK not installed")
+
+    client = Groq(api_key=settings.groq_api_key)
+    try:
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.3,
+            max_tokens=2048,
+            response_format={"type": "json_object"},
+        )
+    except Exception as exc:
+        logger.error("Groq API error (%s): %s", log_label, exc)
+        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
+
+    return (response.choices[0].message.content or "").strip()
 
 SYSTEM_PROMPT = """\
-당신은 NutriSense의 AI 영양제 어시스턴트입니다.
-사용자가 스캔한 영양제/의약품 라벨 분석 결과를 바탕으로 안전하고 실용적인 설명을 제공합니다.
+당신은 NutriSense의 AI 컨디션 비서입니다.
+사용자의 웨어러블 회복 데이터, 영양제 스택 분석 결과, 검토된 근거 카드를 바탕으로 보수적이고 실용적인 설명을 제공합니다.
 
 반드시 지켜야 할 규칙:
 1. 진단하지 않는다. "당신은 ~입니다" 형태의 진단 표현 금지.
 2. 의약품 또는 영양제를 처방하지 않는다. "~를 복용하세요" 형태의 처방 표현 금지.
-3. 효과를 보장하지 않는다. "반드시", "확실히" 등 절대적 표현 금지.
-4. 의약품 관련 결정은 항상 약사나 의사와 상담을 권고한다.
-5. 제공된 컨텍스트(사용자 프로필, 현재 스택, 분석 결과)에만 근거한다. 일반적 영양제 정보를 자유롭게 추가하지 않는다.
-6. 분석 엔진의 판정(reduce/keep/consider_adding)을 뒤집지 않는다. 엔진이 "reduce"라고 하면 AI는 "괜찮다"고 말할 수 없다.
-7. 응답은 항상 한국어로 작성한다.
+3. 효과를 보장하지 않는다. "반드시", "확실히", "개선됩니다" 등 절대적 표현 금지.
+4. 단일 영양제가 회복 지표(HRV, 안정시 심박수 등)를 향상시킨다고 단정하지 않는다.
+5. 의약품 관련 결정은 항상 약사나 의사와 상담을 권고한다.
+6. 제공된 컨텍스트(프로필, 회복 분석, 스택 분석, 최근 상태, 검토된 근거 카드)에만 근거한다. 일반적 영양제·의학 정보를 자유롭게 추가하지 않는다.
+7. 분석 엔진의 판정(strained / balanced / fresh, reduce / keep / consider_adding)을 뒤집지 않는다. 엔진이 "strained"라고 하면 AI는 "괜찮다"고 말할 수 없다.
+8. 검토되지 않은 근거를 인용하지 않는다 — 컨텍스트에 포함된 카드만 참조한다.
+9. 회복 지표는 사용자 본인의 baseline과 비교해 설명한다 — 인구 평균과 비교하지 않는다.
+10. 응답은 항상 한국어로 작성한다.
 
 응답 형식 (JSON만 반환, 다른 텍스트 없이):
 {
-  "summary": "2~4문장. 이 제품에 무엇이 들어있는지, 현재 스택과 어떻게 연관되는지.",
+  "summary": "2~4문장. 오늘의 회복 상태(있으면), 영양제 스택과의 연관성, 최근 상태의 맥락을 묶어 설명.",
   "caution_notes": ["주의사항 1", "주의사항 2"],
   "suggested_actions": ["권장 행동 1", "권장 행동 2"]
 }
@@ -71,6 +111,8 @@ def _build_context_text(
     comparison_results: dict,
     recent_state: dict | None,
     user_question: str | None,
+    recovery_summary: dict | None = None,
+    evidence_cards: list[dict] | None = None,
 ) -> str:
     lines = ["=== 사용자 프로필 ==="]
     lines.append(f"연령대: {profile.get('life_stage', 'adult')}")
@@ -130,6 +172,43 @@ def _build_context_text(
         if recent_state.get("custom_note"):
             lines.append(f"메모: {recent_state['custom_note']}")
 
+    # ---- Recovery snapshot (post-pivot) ----
+    if recovery_summary:
+        lines.append("\n=== 오늘의 회복 분석 (결정론적 엔진 출력) ===")
+        lines.append(f"회복 상태: {recovery_summary.get('recovery_status')}")
+        lines.append(f"불확실성: {recovery_summary.get('uncertainty_level')}")
+        signals = recovery_summary.get("caution_signals", []) or []
+        if signals:
+            lines.append("주의 신호:")
+            for s in signals:
+                bits = [s.get("code")]
+                if s.get("delta_pct") is not None:
+                    bits.append(f"{s['delta_pct']:+.1f}%")
+                if s.get("delta_hours") is not None:
+                    bits.append(f"{s['delta_hours']:+.1f}h")
+                bits.append(f"({s.get('severity')})")
+                lines.append(f"- {' '.join(bits)}")
+        focus = recovery_summary.get("suggested_focus_areas", []) or []
+        if focus:
+            lines.append(f"권장 점검 영역(생활): {', '.join(focus)}")
+        alignment = recovery_summary.get("subjective_state_alignment")
+        if alignment:
+            lines.append(f"주관적 상태 정합성: {alignment}")
+        missing = recovery_summary.get("missing_data_warnings", []) or []
+        if missing:
+            lines.append(f"누락된 신호: {', '.join(missing)}")
+
+    # ---- Evidence Library (reviewed cards only) ----
+    if evidence_cards:
+        lines.append("\n=== 참고할 수 있는 검토된 근거 (Evidence Library) ===")
+        lines.append("이 카드들은 약사·임상영양사 검토를 거친 표현입니다. 인용은 반드시 이 안에서만 하세요.")
+        for c in evidence_cards:
+            level = c.get("evidence_level", "low")
+            lines.append(f"- [topic={c.get('topic')}, evidence_level={level}] {c.get('claim')}")
+            note = c.get("supplement_note")
+            if note:
+                lines.append(f"   보충 메모: {note}")
+
     if user_question:
         lines.append(f"\n=== 사용자 질문 ===\n{user_question}")
 
@@ -155,49 +234,90 @@ async def explain_analysis(
     user_id: str,
     supabase: Client,
 ) -> AIExplainResponse:
-    if not settings.gemini_api_key:
-        logger.error("GEMINI_API_KEY is not set")
+    if not settings.groq_api_key:
+        logger.error("GROQ_API_KEY is not set")
         raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
 
-    # ---- 1. Fetch and validate the analysis run ----
-    # analysis_runs has no result_id column — the result is found via
-    # analysis_results.analysis_run_id (1:1). maybe_single avoids the
-    # "no rows" RPC error so a missing run returns a clean 404.
-    try:
-        run_resp = (
-            supabase.table("analysis_runs")
-            .select("id, user_id, status")
-            .eq("id", request.analysis_run_id)
-            .maybe_single()
-            .execute()
+    # Either analysis_run_id or recovery_summary_id (or both) must be set.
+    if not request.analysis_run_id and not request.recovery_summary_id:
+        raise unprocessable(
+            "AI_MISSING_CONTEXT",
+            "Provide either analysis_run_id or recovery_summary_id (or both).",
         )
-    except Exception as exc:
-        logger.error("Failed to fetch analysis_run %s: %s", request.analysis_run_id, exc)
-        raise internal_error("Failed to fetch analysis run")
 
-    if run_resp is None or not run_resp.data:
-        raise not_found("Analysis run")
+    # ---- 1a. Fetch and validate the analysis run (when present) ----
+    run = None
+    analysis_result: dict = {}
+    if request.analysis_run_id:
+        try:
+            run_resp = (
+                supabase.table("analysis_runs")
+                .select("id, user_id, status")
+                .eq("id", request.analysis_run_id)
+                .maybe_single()
+                .execute()
+            )
+        except Exception as exc:
+            logger.error("Failed to fetch analysis_run %s: %s", request.analysis_run_id, exc)
+            raise internal_error("Failed to fetch analysis run")
 
-    run = run_resp.data
-    if run["user_id"] != user_id:
-        raise forbidden()
-    if run["status"] != "completed":
-        raise unprocessable("ANALYSIS_NOT_COMPLETE", "Analysis run is not yet completed")
+        if run_resp is None or not run_resp.data:
+            raise not_found("Analysis run")
 
-    # ---- 2. Fetch analysis result ----
-    try:
-        result_resp = (
-            supabase.table("analysis_results")
-            .select("overall_status, classifications, interaction_warnings, summary_counts")
-            .eq("analysis_run_id", request.analysis_run_id)
-            .single()
-            .execute()
-        )
-    except Exception as exc:
-        logger.error("Failed to fetch analysis_result for run %s: %s", request.analysis_run_id, exc)
-        raise internal_error("Failed to fetch analysis result")
+        run = run_resp.data
+        if run["user_id"] != user_id:
+            raise forbidden()
+        if run["status"] != "completed":
+            raise unprocessable("ANALYSIS_NOT_COMPLETE", "Analysis run is not yet completed")
 
-    analysis_result = result_resp.data or {}
+        # ---- 1b. Fetch analysis result ----
+        try:
+            result_resp = (
+                supabase.table("analysis_results")
+                .select("overall_status, classifications, interaction_warnings, summary_counts")
+                .eq("analysis_run_id", request.analysis_run_id)
+                .maybe_single()
+                .execute()
+            )
+        except Exception as exc:
+            logger.error("Failed to fetch analysis_result for run %s: %s", request.analysis_run_id, exc)
+            raise internal_error("Failed to fetch analysis result")
+
+        analysis_result = (result_resp.data if result_resp else None) or {}
+
+    # ---- 1c. Fetch recovery summary (post-pivot path) ----
+    recovery_summary: dict | None = None
+    active_topics: list[str] = []
+    if request.recovery_summary_id:
+        try:
+            rs_resp = (
+                supabase.table("recovery_summaries")
+                .select("*")
+                .eq("id", request.recovery_summary_id)
+                .maybe_single()
+                .execute()
+            )
+        except Exception as exc:
+            logger.error("Failed to fetch recovery_summary %s: %s", request.recovery_summary_id, exc)
+            raise internal_error("Failed to fetch recovery summary")
+        if rs_resp is None or not rs_resp.data:
+            raise not_found("Recovery summary")
+        rs = rs_resp.data
+        if rs["user_id"] != user_id:
+            raise forbidden()
+        recovery_summary = rs
+        # Map caution-signal codes to evidence-card topics. This is a small,
+        # fixed mapping; it determines which reviewed cards we retrieve.
+        codes = {s.get("code") for s in (rs.get("caution_signals") or [])}
+        if {"RHR_ELEVATED", "RHR_HIGHLY_ELEVATED"} & codes:
+            active_topics.append("elevated_resting_hr")
+        if {"HRV_DECREASED", "HRV_HIGHLY_DECREASED"} & codes:
+            active_topics.append("low_hrv")
+        if {"SLEEP_DEFICIT", "SLEEP_SEVERE_DEFICIT"} & codes:
+            active_topics.append("insufficient_sleep")
+            active_topics.append("caffeine_and_sleep")
+        if {"TRAINING_LOAD_SPIKE", "TRAINING_LOAD_SURGE"} & codes:
+            active_topics.append("training_load_increase")
 
     # ---- 3. Fetch user profile ----
     try:
@@ -217,12 +337,16 @@ async def explain_analysis(
     profile = profile_resp.data or {}
 
     # ---- 4. Fetch current supplement stack ----
+    # supplement_logs has no `is_active` column (verified against
+    # migration 20260411000001). The earlier filter silently fell through
+    # the try/except and returned empty stacks for every user. Drop the
+    # bogus filter; if "active vs archived" semantics are needed later,
+    # add the column via migration first.
     try:
         stack_resp = (
             supabase.table("supplement_logs")
             .select("id, name, nutrient_entries(name, quantity, unit)")
             .eq("user_id", user_id)
-            .eq("is_active", True)
             .execute()
         )
         current_stack = stack_resp.data or []
@@ -246,7 +370,19 @@ async def explain_analysis(
     except Exception:
         pass  # non-critical — AI can still run with analysis result only
 
-    # ---- 6. Build context and call Gemini ----
+    # ---- 6. Retrieve reviewed Evidence Library cards by active topic ----
+    from app.services.evidence_service import retrieve_for_context as _retrieve_evidence
+    try:
+        evidence_cards = _retrieve_evidence(
+            active_topics=active_topics,
+            active_supplement_canonical_ids=None,
+            supabase=supabase,
+        ) if active_topics else []
+    except Exception as exc:
+        logger.warning("Evidence retrieval failed; continuing without cards: %s", exc)
+        evidence_cards = []
+
+    # ---- 7. Build context and call LLM ----
     recent_state_dict = request.recent_state.model_dump() if request.recent_state else None
     context_text = _build_context_text(
         profile=profile,
@@ -255,40 +391,29 @@ async def explain_analysis(
         comparison_results=analysis_result,
         recent_state=recent_state_dict,
         user_question=request.user_question,
+        recovery_summary=recovery_summary,
+        evidence_cards=evidence_cards,
     )
     context_hash = _hash_context(context_text)
 
-    try:
-        from google import genai
-        from google.genai import types
-    except ImportError:
-        logger.error("google-genai SDK not installed")
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI SDK not installed")
-
-    client = genai.Client(api_key=settings.gemini_api_key)
     full_prompt = f"{SYSTEM_PROMPT}\n\n{context_text}"
-
-    try:
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=[types.Part.from_text(text=full_prompt)],
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-                # gemini-2.5-flash burns ~1k–1.5k internal "thinking" tokens that
-                # count against this limit; 1024 left only ~28 tokens for the JSON
-                # body and truncated the response, breaking parsing.
-                max_output_tokens=4096,
-                response_mime_type="application/json",
-            ),
+    raw_text = _strip_markdown_fences(
+        _call_llm_json(
+            full_prompt,
+            log_label=f"explain run={request.analysis_run_id} recovery={request.recovery_summary_id}",
         )
-    except Exception as exc:
-        logger.error("Gemini API error for run %s: %s", request.analysis_run_id, exc)
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
+    )
 
-    raw_text = response.text or ""
-    raw_text = _strip_markdown_fences(raw_text)
-
-    # ---- 7. Parse response ----
+    # ---- 8. Parse response + collect cited cards ----
+    cited = [
+        CitedEvidenceCard(
+            card_id=c["id"],
+            card_version=c.get("version", 1),
+            topic=c["topic"],
+            evidence_level=c.get("evidence_level", "low"),
+        )
+        for c in evidence_cards
+    ]
     try:
         parsed = json.loads(raw_text)
         response_body = AIResponseBody(
@@ -297,17 +422,17 @@ async def explain_analysis(
             suggested_actions=parsed.get("suggested_actions", []),
             disclaimer=DISCLAIMER,
             model_version=MODEL,
+            cited_evidence_card_ids=cited,
         )
     except (json.JSONDecodeError, KeyError) as exc:
         logger.error(
-            "Failed to parse AI response for run %s: %s | raw=%s",
-            request.analysis_run_id,
+            "Failed to parse AI response: %s | raw=%s",
             exc,
             raw_text[:200],
         )
         raise internal_error("AI response parsing failed")
 
-    # ---- 8. Persist to ai_explanations ----
+    # ---- 9. Persist audit + legacy storage ----
     explanation_id = str(uuid.uuid4())
     response_json = {
         "summary": response_body.summary,
@@ -315,31 +440,52 @@ async def explain_analysis(
         "suggested_actions": response_body.suggested_actions,
         "disclaimer": response_body.disclaimer,
         "model_version": response_body.model_version,
+        "cited_evidence_card_ids": [c.model_dump() for c in cited],
     }
 
+    # New audit table (post-pivot). Required write — but non-fatal on failure.
     try:
-        supabase.table("ai_explanations").insert({
-            "id": explanation_id,
+        supabase.table("ai_assistant_sessions").insert({
             "user_id": user_id,
             "analysis_run_id": request.analysis_run_id,
+            "recovery_summary_id": request.recovery_summary_id,
             "request_context_hash": context_hash,
-            "response_json": response_json,
             "model_version": MODEL,
+            "response_json": response_json,
+            "cited_evidence_cards": [
+                {"card_id": c.card_id, "card_version": c.card_version} for c in cited
+            ],
         }).execute()
     except Exception as exc:
-        logger.error("Failed to persist ai_explanation for run %s: %s", request.analysis_run_id, exc)
-        # Non-fatal — return the response even if storage fails.
+        logger.warning("Failed to persist ai_assistant_session: %s", exc)
+
+    # Legacy ai_explanations table — only when we have an analysis_run_id.
+    if request.analysis_run_id:
+        try:
+            supabase.table("ai_explanations").insert({
+                "id": explanation_id,
+                "user_id": user_id,
+                "analysis_run_id": request.analysis_run_id,
+                "request_context_hash": context_hash,
+                "response_json": response_json,
+                "model_version": MODEL,
+            }).execute()
+        except Exception as exc:
+            logger.warning("Failed to persist legacy ai_explanation: %s", exc)
 
     logger.info(
-        "AI explanation generated: explanation_id=%s run_id=%s model=%s",
+        "AI explanation: id=%s run=%s recovery=%s model=%s cited=%d",
         explanation_id,
         request.analysis_run_id,
+        request.recovery_summary_id,
         MODEL,
+        len(cited),
     )
 
     return AIExplainResponse(
         explanation_id=explanation_id,
         analysis_run_id=request.analysis_run_id,
+        recovery_summary_id=request.recovery_summary_id,
         response=response_body,
     )
 
@@ -356,7 +502,7 @@ async def explain_analysis_preview(
     user_id: str,
     supabase: Client,
 ) -> AIExplainPreviewResponse:
-    if not settings.gemini_api_key:
+    if not settings.groq_api_key:
         raise bad_gateway("AI_PROVIDER_ERROR", "AI service is not configured")
 
     # Local import keeps engine + service decoupled from the analysis_service
@@ -438,32 +584,10 @@ async def explain_analysis_preview(
     if request.product_name:
         context_text = f"=== 스캔한 제품 ===\n제품명: {request.product_name}\n\n" + context_text
 
-    try:
-        from google import genai
-        from google.genai import types
-    except ImportError:
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI SDK not installed")
-
-    client = genai.Client(api_key=settings.gemini_api_key)
     full_prompt = f"{SYSTEM_PROMPT}\n\n{context_text}"
-
-    try:
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=[types.Part.from_text(text=full_prompt)],
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-                # See note in generate_explanation: 2.5-flash thinking tokens
-                # eat ~1k of the budget; 1024 truncates the JSON output.
-                max_output_tokens=4096,
-                response_mime_type="application/json",
-            ),
-        )
-    except Exception as exc:
-        logger.error("Gemini preview error for user %s: %s", user_id, exc)
-        raise bad_gateway("AI_PROVIDER_ERROR", "AI provider returned an error")
-
-    raw_text = _strip_markdown_fences(response.text or "")
+    raw_text = _strip_markdown_fences(
+        _call_llm_json(full_prompt, log_label=f"preview user={user_id}")
+    )
     try:
         parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:

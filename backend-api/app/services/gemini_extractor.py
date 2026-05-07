@@ -1,7 +1,7 @@
 """
 Gemini Vision extractor — replaces Google Cloud Vision + LLM normalizer.
 
-Calls Gemini 2.0 Flash with the label image directly. The model:
+Calls Gemini 2.5 Flash with the label image directly. The model:
   - reads the image (handles any angle, lighting, multi-language)
   - extracts raw text for the audit trail
   - returns structured ingredient JSON in one shot
@@ -9,8 +9,11 @@ Calls Gemini 2.0 Flash with the label image directly. The model:
 No intermediate OCR noise, no regex fragility. Falls back to
 Google Cloud Vision + regex pipeline if GEMINI_API_KEY is not set.
 
-Free tier: 1,500 requests/day via Google AI Studio (no billing required).
-  Get key: https://aistudio.google.com/apikey
+Quota note: Google AI Studio free tier for `gemini-2.5-flash` is currently
+~20 requests/day per project (verified 2026-05-02 via 429 RESOURCE_EXHAUSTED
+error code with quotaValue: '20'). Sufficient for solo dev testing only.
+Beta and production deployments need a paid-tier key (Pay-as-you-go) — get
+one at https://aistudio.google.com/apikey or via GCP billing.
 """
 
 from __future__ import annotations

@@ -13,19 +13,34 @@ class RecentStateInput(BaseModel):
     poor_sleep: bool = False
     stress: bool = False
     stomach_discomfort: bool = False
+    # Post-pivot extension fields (additive, optional). Not all callers send these yet.
+    soreness: bool = False
+    low_appetite: bool = False
     custom_note: str | None = Field(None, max_length=200)
 
 
+class CitedEvidenceCard(BaseModel):
+    """Trace of which Evidence Library card was cited in this AI response."""
+
+    card_id: str
+    card_version: int
+    topic: str
+    evidence_level: str
+
+
 class AIExplainRequest(BaseModel):
-    analysis_run_id: str = Field(..., description="Must belong to the authenticated user and be completed")
+    # Either analysis_run_id (legacy stack-only path) or recovery_summary_id
+    # (post-pivot path) is allowed. Both may be set; service merges contexts.
+    analysis_run_id: str | None = Field(
+        None,
+        description="Must belong to the authenticated user and be completed. Optional after 2026-05-04 pivot.",
+    )
+    recovery_summary_id: str | None = Field(
+        None,
+        description="Optional recovery analyzer output to ground today's-read explanation in.",
+    )
     recent_state: RecentStateInput | None = None
     user_question: str | None = Field(None, max_length=500)
-
-
-class AIExplainResponse(BaseModel):
-    explanation_id: str
-    analysis_run_id: str
-    response: AIResponseBody
 
 
 class AIResponseBody(BaseModel):
@@ -34,6 +49,15 @@ class AIResponseBody(BaseModel):
     suggested_actions: list[str]
     disclaimer: str
     model_version: str
+    cited_evidence_card_ids: list[CitedEvidenceCard] = Field(default_factory=list)
+
+
+class AIExplainResponse(BaseModel):
+    explanation_id: str
+    # Either analysis_run_id or recovery_summary_id (or both) — at least one.
+    analysis_run_id: str | None = None
+    recovery_summary_id: str | None = None
+    response: AIResponseBody
 
 
 # ---------------------------------------------------------------------------
