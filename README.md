@@ -1,88 +1,99 @@
-# NUTRISENSE — mobile app
+# NUTRISENSE
 
-Primary product surface. Built with Expo / React Native + Expo Router.
+**Tagline**: Today's recovery, your stack, one read.
 
-**Tagline**: Know what to take. Know what to skip.
+NUTRISENSE is a **mobile-first AI recovery and supplement-stack assistant for active users** — runners, cyclists, lifters, anyone who exercises and tracks their body. The product reads Apple Watch / Apple Health recovery data, takes the user's current supplement stack, factors in profile, conditions, medications, and recent subjective state, and produces a conservative, evidence-grounded reading of how the body is doing today and which stack items deserve a second look.
 
-## What this app does
+## What it is
 
-Users photograph a supplement or medicine label in Korean, English, Japanese, or Chinese. The app extracts and standardizes the ingredients, compares them against the user's current supplement stack and health profile, and provides AI-assisted safety guidance.
+- A wearable-data-first AI condition assistant (sleep, HR, resting HR, HRV, training load, optional respiration)
+- A supplement-stack manager: stack, daily intake totals, overlap / excess / deficiency hints, caution flags
+- A multilingual ingredient normalizer (KR / EN / JP / CN) **as a sub-feature** that supports fast supplement-stack input via OCR or imported / foreign products
+- An evidence-informed assistant grounded in a curated Evidence Library and pharmacist-reviewed safety copy
 
-Core flow: **Photo → OCR review → Comparison → AI explanation → Action**
+## What it is NOT
 
-## Package context
+- A diagnosis or treatment tool
+- A medical device or replacement for clinicians
+- A supplement marketplace, subscription, or generic wellness super-app
+- A "label translation app" — multilingual OCR is an input convenience, not the identity
+- An automatic latest-paper recommender — research enters only through the curated Evidence Library
 
-This is one of three active packages:
+## Core user flow
 
 ```
-nutriSenseApp/       ← THIS PACKAGE — primary product surface
-backend-api/         ← OCR normalization, analysis engine, AI assistant route
-supabase/            ← Schema, migrations, RLS
+Connect Apple Health / Apple Watch (sleep, HR, RHR, HRV, workouts)
+  → Build / edit supplement stack (manual entry OR OCR from a label photo)
+  → (Optional) capture recent state (fatigue, poor sleep, stress, soreness, low appetite)
+  → Open today's read:
+      Wearable Recovery Analysis (deterministic baseline comparison)
+    + Supplement Stack Analysis  (deterministic overlap / excess / caution)
+    + Evidence Library retrieval (curated, reviewed cards)
+    + Profile + conditions + medications + recent state
+        → AI Condition Assistant assembles the context
+        → Conservative, evidence-grounded summary + practical next steps
+        → Professional consultation flag when appropriate
 ```
 
-`v0-nutrisense-ui-design/` is a design reference only — do not copy its code.
+## Repository layout
 
-## Prerequisites
-
-- Node.js 20+
-- Expo CLI: `npm install -g expo`
-- iOS Simulator (Xcode) or Android Emulator
-
-## Setup
-
-```bash
-npm install
-cp .env.example .env   # fill in Supabase and backend-api values
-npx expo start
+```
+nutriSenseApp/          ← Primary product surface (Expo / React Native)
+backend-api/            ← FastAPI: OCR pipeline, normalization, recovery engine,
+                          evidence service, AI Condition Assistant
+supabase/               ← Schema, migrations, RLS policies, seeds
+v0-nutrisense-ui-design/← Design reference ONLY — not the production implementation
+docs/product/           ← Product canon: vision, architecture, UX, engine rules,
+                          wearable-recovery-spec, evidence-library, pharmacist-review,
+                          healthkit-dev-build, release criteria
+docs/portfolio/         ← Korean portfolio source material (curated)
+.claude/ .codex/ .gemini/← Multi-tool harness (agents + skills + state)
 ```
 
-Required environment variables (in `.env`):
+## Quick start
 
-| Variable | Purpose |
-|----------|---------|
-| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous key |
-| `EXPO_PUBLIC_BACKEND_API_URL` | backend-api base URL (e.g. `http://localhost:8000`) |
+| Package | How to start |
+|---------|--------------|
+| `nutriSenseApp/` | `npm install && npx expo start` (see `nutriSenseApp/README.md`) |
+| `backend-api/` | `pip install -r requirements.txt && uvicorn app.main:app --reload` |
+| `supabase/` | `supabase db push --linked --include-all` (or local dev with `supabase start`) |
 
-## Running
+Each package has its own README / setup instructions; this root file is the index.
 
-```bash
-npx expo start            # start Metro bundler
-npx expo start --ios      # open iOS simulator
-npx expo start --android  # open Android emulator
-npx tsc --noEmit          # type check
-npx eslint .              # lint
-```
+## Status (as of 2026-05-07)
 
-## Screen map (MVP)
+- **Backend**: Recovery engine `recovery-1.0.0` shipped, evidence service review-gated, AI Condition Assistant grounded in recovery + evidence + cited cards, 350+ pytest pass.
+- **Mobile**: 22 Jest suites / 160 tests pass; HealthKit module extracted (`lib/healthkit.ts`); B010 dev-build install pending (`docs/product/healthkit-dev-build.md`).
+- **Schema**: 5 new migrations applied to live Supabase (wearable rollup / evidence cards / AI sessions / immutable trigger fix / recent-state extend).
+- **External blockers**: real Apple Watch e2e (B010 EAS dev build), pharmacist reviewer pool (B014), backend hosting decision (B004), provisional rule promotion via medical review (B005).
 
-| Screen | Priority | Notes |
-|--------|----------|-------|
-| Splash | P0 | Auto-navigate to login or home |
-| Login / Sign up | P0 | Supabase Auth |
-| Profile setup | P0 | Age, sex, conditions, medications, allergies |
-| Home | P0 | Scan CTA (primary), recent scans, stack summary |
-| Camera / Upload | P0 | Camera capture or gallery; language hint selection |
-| OCR review | P0 | Editable ingredients; Edit / Retake / Pick-from-suggestions always visible |
-| Result summary | P0 | Standardized label, stack overlap, caution flags |
-| AI assistant panel | P0 | Recent state input, AI explanation, disclaimer |
-| Save to stack | P0 | Confirm product + ingredient entries |
-| Stack | P1 | View and manage saved supplements |
-| History | P1 | Past scans and analyses |
-| Profile / settings | P1 | Edit profile, account deletion |
+## Key rules (load these first)
 
-## Key rules
+1. **No deterministic logic in the mobile app** — recovery, comparison, caution detection, and AI grounding live in `backend-api`. The app renders results.
+2. **AI output never appears without the disclaimer** — every AI surface must include: `"이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요."`
+3. **Conservative by default** — uncertainty-aware language; "may", "consider", "review with"; never "this means".
+4. **Evidence Library is review-gated** — only `review_status='reviewed'` cards reach the user.
+5. **OCR review is mandatory** — never auto-commit OCR results past the user review screen.
+6. **Per-day rollups only** — the mobile app never POSTs per-minute samples to the backend.
+7. **Korean UX tone** — `"~할 수 있습니다"` framing over prescriptive claims.
 
-- **No business logic in the app.** All comparison, caution detection, and AI logic lives in `backend-api`. The app renders results.
-- **OCR review is mandatory.** The app must never auto-commit OCR results past the user review screen.
-- **Disclaimer is always visible.** Every AI assistant response must show: "이 내용은 참고용입니다. 의약품이나 의료 결정에 대해서는 전문가와 상담하세요."
-- **4 OCR languages.** Labels in Korean, English, Japanese, and Chinese are all supported. The app UI is Korean-first, English-second.
-- **Medicine labels included.** The app handles supplement and medicine labels — not supplements only.
+## Coding principles
+
+Read [`docs/contributor-principles.md`](docs/contributor-principles.md) before any non-trivial work:
+1. **Think before coding** — surface assumptions and tradeoffs; ask if unclear.
+2. **Simplicity first** — minimum code; no speculative abstractions.
+3. **Surgical changes** — every changed line must trace to the user's request.
+4. **Goal-driven execution** — define a verification checkpoint for each step.
 
 ## References
 
-- Agent: `.claude/agents/mobile-ui.md`
-- Skill: `.claude/skills/expo-ui-polish/SKILL.md`
-- UX principles: `docs/product/ux-principles.md`
-- Product intent: `docs/product/product-vision.md`
-- Pipeline: `docs/product/pipeline-contract.md`
+- Product intent: [`docs/product/product-vision.md`](docs/product/product-vision.md)
+- Wearable signal taxonomy + retention: [`docs/product/wearable-recovery-spec.md`](docs/product/wearable-recovery-spec.md)
+- Evidence Library: [`docs/product/evidence-library.md`](docs/product/evidence-library.md)
+- Pharmacist review process: [`docs/product/pharmacist-review.md`](docs/product/pharmacist-review.md)
+- HealthKit dev build (B010): [`docs/product/healthkit-dev-build.md`](docs/product/healthkit-dev-build.md)
+- Pipeline contract (5 stages): [`docs/product/pipeline-contract.md`](docs/product/pipeline-contract.md)
+- Release criteria: [`docs/product/release-criteria.md`](docs/product/release-criteria.md)
+- Multi-tool harness: [`docs/product/harness-multi-tool.md`](docs/product/harness-multi-tool.md)
+- Portfolio curator: [`docs/harness/portfolio-curator.md`](docs/harness/portfolio-curator.md)
+- Agent definitions: [`AGENTS.md`](AGENTS.md), [`.claude/agents/`](.claude/agents/)
