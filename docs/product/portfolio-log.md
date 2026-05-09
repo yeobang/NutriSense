@@ -26,6 +26,31 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Mobile RecoveryTodayCard: wearable-first home tab surface
+
+- **Decision**: Build the user-visible primary surface for the wearable-first product. Every prior PR landed engine + orchestration in the backend; this PR turns it into a screen the user actually sees on the home tab. The component is fixture-driven so it works *today* without B010 (native HealthKit dev build).
+- **Stack**:
+  - [`lib/backend-api.ts`](../../nutriSenseApp/lib/backend-api.ts): typed `RecoveryTodayResponse` / `RecoverySummary` / `EvidenceCardRef` mirrors the backend pydantic shape; `fetchRecoveryToday(session)` client function.
+  - [`hooks/useRecoveryToday.ts`](../../nutriSenseApp/hooks/useRecoveryToday.ts): session-aware load + retry. Fixture-mode short-circuit (`EXPO_PUBLIC_USE_HEALTH_FIXTURE=1`) returns the synthetic strained-day payload without auth/network — this is the path for B010-blocked dev and stakeholder demos.
+  - [`lib/recovery-fixture.ts`](../../nutriSenseApp/lib/recovery-fixture.ts): synthetic payload (4 cautions / 5 focus areas / 3 evidence cards including a supplement_note). Korean only per direction.
+  - [`lib/recovery-display.ts`](../../nutriSenseApp/lib/recovery-display.ts): the *single bridge* from engine codes (`RHR_HIGHLY_ELEVATED`, `magnesium_and_sleep`, `stack_review`, ...) to Korean labels. Every code has a deterministic raw-string fallback so an unknown code never fabricates copy. Engine never localises; components never paraphrase.
+  - [`components/recovery/RecoveryTodayCard.tsx`](../../nutriSenseApp/components/recovery/RecoveryTodayCard.tsx): 4-state component — loading skeleton / error-with-retry / cold-start (null summary OR `insufficient_data`) / ready-with-cautions+focus-chips+expandable-evidence-cards. Mandatory '참고용 정보입니다…' disclaimer renders verbatim on every state per CLAUDE.md medical-safe rule.
+  - [`components/shared/Card.tsx`](../../nutriSenseApp/components/shared/Card.tsx): added optional `testID` prop (backward-compatible).
+  - [`app/(tabs)/index.tsx`](../../nutriSenseApp/app/(tabs)/index.tsx): card inserted at the top of the home tab — first content the user sees after the gradient header. The legacy fabricated `82/100` score above it stays for now (separate cleanup PR); the new card is the wearable-first primary surface.
+- **What this changes for product feel**:
+  - First-open of the app now leads with the user's actual recovery state, not a fabricated score.
+  - Strained-day reading shows: status headline + caution signals in Korean (e.g. "안정시 심박이 평소보다 많이 높아요 +12.4%", "깊은 수면이 평소보다 부족해요 -0.6시간") + actionable focus chips (수면 점검 / 영양제 점검 / 강도 조절) + tappable evidence cards with cited claims, 근거 강도, 출처 type.
+  - Cold-start has its own UX ("데이터가 더 모이면 알려드릴게요") — never a fake number.
+- **Verification**:
+  - `npm test --prefix nutriSenseApp` → **215 / 215 pass** (was 176; +39: 18 `recovery-display.test.ts`, 9 `recovery-today-card.test.tsx`, 5 `use-recovery-today.test.tsx`, dashboard mock update, +6 backend tests from prior PR).
+  - `tsc --noEmit` clean.
+  - No backend change.
+- **Owner**: Claude
+- **What this unblocks next**:
+  - Stakeholder demo of the full daily-read flow with `EXPO_PUBLIC_USE_HEALTH_FIXTURE=1` — no Apple Watch needed.
+  - Pharmacist preview of evidence-card rendering (content review can use the live UI to spot copy issues before publishing).
+  - B010 native HealthKit dev build is now downstream of a working UI rather than a blocker for it.
+
 ### 2026-05-10 — Recovery → Evidence Library auto-orchestration
 
 - **Decision**: Move the caution-code → evidence-topic mapping out of `ai_service.py` (where it only fired when `/v1/ai/explain` was explicitly called) into the recovery engine itself, and expose the result through `/v1/recovery/today` so the mobile daily-read card renders the 근거 section in one round-trip.

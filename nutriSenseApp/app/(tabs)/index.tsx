@@ -15,7 +15,9 @@ import { Card } from '@/components/shared/Card';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSupplementLogs';
 import { useProfile } from '@/hooks/useProfile';
+import { useRecoveryToday } from '@/hooks/useRecoveryToday';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
+import { RecoveryTodayCard } from '@/components/recovery/RecoveryTodayCard';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
 
 // Nutrient overview only renders once the user has at least one supplement
@@ -25,6 +27,7 @@ export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
   const { logs, isLoading: logsLoading } = useSupplementLogs();
+  const recovery = useRecoveryToday();
   const fadeIn = useRef(new Animated.Value(0)).current;
 
   const displayName = profile?.full_name ?? null;
@@ -75,6 +78,18 @@ export default function DashboardScreen() {
         </LinearGradient>
 
         <Animated.View style={{ opacity: fadeIn }}>
+          {/* Today's recovery — wearable-first primary surface (CLAUDE.md
+              wearable-recovery-spec). Renders skeleton / cold-start / error /
+              ready states from the deterministic engine output + matched
+              evidence cards. */}
+          <RecoveryTodayCard
+            summary={recovery.data?.summary ?? null}
+            evidenceCards={recovery.data?.evidence_cards ?? []}
+            isLoading={recovery.isLoading}
+            error={recovery.error}
+            onRetry={recovery.refetch}
+          />
+
           {/* Quick stats */}
           <View style={styles.statsRow}>
             <StatCard icon="medical-outline" label={t.dashboard.supplements} value={logsLoading ? '-' : String(logs.length)} sub={t.dashboard.today} color={Colors.primary} />

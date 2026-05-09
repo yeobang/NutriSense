@@ -272,3 +272,66 @@ export function previewAiExplain(
     body: JSON.stringify(body),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Recovery / wearable surface
+// ---------------------------------------------------------------------------
+
+export type RecoveryStatus =
+  | 'strained'
+  | 'balanced'
+  | 'fresh'
+  | 'insufficient_data';
+
+export type UncertaintyLevel = 'low' | 'medium' | 'high';
+
+export type SubjectiveAlignment = 'consistent' | 'divergent' | 'neutral';
+
+export interface CautionSignal {
+  code: string;
+  delta_pct?: number | null;
+  delta_hours?: number | null;
+  severity: 'caution' | 'info';
+}
+
+export interface RecoverySummary {
+  id: string;
+  user_id: string;
+  as_of: string; // ISO YYYY-MM-DD
+  recovery_status: RecoveryStatus;
+  uncertainty_level: UncertaintyLevel;
+  caution_signals: CautionSignal[];
+  suggested_focus_areas: string[];
+  subjective_state_alignment: SubjectiveAlignment;
+  missing_data_warnings: string[];
+  suggested_evidence_topics: string[];
+  rules_version: string;
+  created_at: string;
+}
+
+export interface EvidenceCardRef {
+  id: string;
+  topic: string;
+  claim: string;
+  evidence_level: 'low' | 'moderate' | 'high' | 'consensus_guideline';
+  source_type:
+    | 'peer_reviewed_paper'
+    | 'meta_analysis'
+    | 'clinical_guideline'
+    | 'regulatory_authority'
+    | 'expert_summary'
+    | 'internal_curation';
+  supplement_note?: string | null;
+  related_metrics: string[];
+  recommended_response: string[];
+}
+
+export interface RecoveryTodayResponse {
+  summary: RecoverySummary | null;
+  as_of: string | null;
+  evidence_cards: EvidenceCardRef[];
+}
+
+export function fetchRecoveryToday(session: Session | null) {
+  return backendFetch<RecoveryTodayResponse>('/v1/recovery/today', session);
+}

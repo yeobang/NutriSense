@@ -41,6 +41,17 @@ jest.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: mockProfile }),
 }));
 
+// Recovery hook is exercised by its own test file. Here we just stub it so
+// the dashboard renders without trying to fetch.
+jest.mock('@/hooks/useRecoveryToday', () => ({
+  useRecoveryToday: () => ({
+    data: null,
+    isLoading: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
+}));
+
 jest.mock('@/components/shared/SkeletonLoader', () => {
   const React = require('react');
   const { View } = require('react-native');

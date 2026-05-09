@@ -7,20 +7,24 @@ interface CardProps {
   style?: ViewStyle | ViewStyle[];
   variant?: 'default' | 'elevated' | 'outlined' | 'filled' | 'soft' | 'floating';
   padding?: number;
+  testID?: string;
 }
 
-export function Card({ children, style, variant = 'default', padding = 16 }: CardProps) {
+export function Card({ children, style, variant = 'default', padding = 16, testID }: CardProps) {
   return (
-    <View style={[
-      styles.base,
-      variant === 'elevated' && styles.elevated,
-      variant === 'outlined' && styles.outlined,
-      variant === 'filled' && styles.filled,
-      variant === 'soft' && styles.soft,
-      variant === 'floating' && styles.floating,
-      { padding },
-      style as ViewStyle,
-    ]}>
+    <View
+      testID={testID}
+      style={[
+        styles.base,
+        variant === 'elevated' && styles.elevated,
+        variant === 'outlined' && styles.outlined,
+        variant === 'filled' && styles.filled,
+        variant === 'soft' && styles.soft,
+        variant === 'floating' && styles.floating,
+        { padding },
+        style as ViewStyle,
+      ]}
+    >
       {children}
     </View>
   );
