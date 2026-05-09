@@ -66,6 +66,16 @@ def _is_asleep(value: str) -> bool:
     }
 
 
+# Stage buckets — modern Apple Watch records each minute as one of these.
+# Legacy "Asleep" / "AsleepUnspecified" (Garmin Connect, older Apple Health) is
+# treated as "total only" — we cannot split it into stages.
+SLEEP_STAGE_BUCKETS = {
+    "HKCategoryValueSleepAnalysisAsleepDeep": "deep",
+    "HKCategoryValueSleepAnalysisAsleepREM":  "rem",
+    "HKCategoryValueSleepAnalysisAsleepCore": "core",
+}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("xml", help="Path to Apple Health export.xml")
@@ -118,6 +128,11 @@ def main() -> int:
     # two devices (e.g. Apple Watch + Garmin Connect) both record the same
     # sleep period.
     daily_sleep_intervals: dict[date, list[tuple[datetime, datetime]]] = defaultdict(list)
+    # day -> stage_bucket -> list of intervals. Used to split total sleep
+    # into deep / rem / core. Legacy "Unspecified" intervals do NOT land here.
+    daily_sleep_stage_intervals: dict[date, dict[str, list[tuple[datetime, datetime]]]] = defaultdict(
+        lambda: {"deep": [], "rem": [], "core": []}
+    )
     daily_workouts: dict[date, list[dict]] = defaultdict(list)
 
     hrv_days: set[date] = set()
@@ -178,6 +193,12 @@ def main() -> int:
                     # Dedupe identical (start, end) pairs across sources.
                     if iv not in daily_sleep_intervals[day]:
                         daily_sleep_intervals[day].append(iv)
+                    # Stage-bucket the modern values; legacy Unspecified/Asleep
+                    # contribute to total only.
+                    bucket = SLEEP_STAGE_BUCKETS.get(value)
+                    if bucket is not None:
+                        if iv not in daily_sleep_stage_intervals[day][bucket]:
+                            daily_sleep_stage_intervals[day][bucket].append(iv)
 
             elem.clear()
         elif tag == "Workout":
@@ -341,6 +362,18 @@ def main() -> int:
                 return s[mid]
             return (s[mid - 1] + s[mid]) / 2
 
+        def _percentile(values: list[float], p: float) -> float | None:
+            """Linear-interpolated percentile. p in 0..100."""
+            if not values:
+                return None
+            s = sorted(values)
+            if len(s) == 1:
+                return s[0]
+            k = (len(s) - 1) * (p / 100.0)
+            f = int(k)
+            c = min(f + 1, len(s) - 1)
+            return s[f] + (s[c] - s[f]) * (k - f)
+
         def _intensity_proxy(workouts: list[dict]) -> float:
             # Simple: total minutes weighted 1.0 per minute, capped (matches mobile-side rule)
             return float(sum(w["minutes"] for w in workouts))
@@ -351,17 +384,30 @@ def main() -> int:
             samples = daily_samples.get(cur, {"hrv": [], "hr": [], "rhr": [], "resp": []})
             workouts = daily_workouts.get(cur, [])
             sleep_h = _merge_intervals_hours(daily_sleep_intervals.get(cur, []))
+            stages = daily_sleep_stage_intervals.get(cur, {"deep": [], "rem": [], "core": []})
+            deep_h = _merge_intervals_hours(stages["deep"])
+            rem_h = _merge_intervals_hours(stages["rem"])
+            core_h = _merge_intervals_hours(stages["core"])
             rhr = _median(samples["rhr"])
             if rhr is None and samples["hr"]:
                 # Fall back to the lowest 10% of HR samples on the day.
                 hrs = sorted(samples["hr"])
                 low = hrs[: max(1, len(hrs) // 10)]
                 rhr = sum(low) / len(low) if low else None
+            hr_p10 = _percentile(samples["hr"], 10) if samples["hr"] else None
+            hr_p50 = _percentile(samples["hr"], 50) if samples["hr"] else None
+            hr_p90 = _percentile(samples["hr"], 90) if samples["hr"] else None
             rollups.append(
                 {
                     "metric_date": cur.isoformat(),
                     "sleep_hours": round(sleep_h, 2) if sleep_h > 0 else None,
+                    "deep_sleep_hours": round(deep_h, 2) if deep_h > 0 else None,
+                    "rem_sleep_hours": round(rem_h, 2) if rem_h > 0 else None,
+                    "core_sleep_hours": round(core_h, 2) if core_h > 0 else None,
                     "resting_hr_bpm": round(rhr, 1) if rhr is not None else None,
+                    "hr_p10_bpm": round(hr_p10, 1) if hr_p10 is not None else None,
+                    "hr_p50_bpm": round(hr_p50, 1) if hr_p50 is not None else None,
+                    "hr_p90_bpm": round(hr_p90, 1) if hr_p90 is not None else None,
                     "hrv_sdnn_ms": round(_median(samples["hrv"]), 1) if samples["hrv"] else None,
                     "respiration_rate": round(_median(samples["resp"]), 2) if samples["resp"] else None,
                     "workouts_summary": {

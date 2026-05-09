@@ -302,7 +302,7 @@ class TestDeterminism:
             sleep=(7.5, 7.0, 7.5, 8.0, 28),
         ))
         assert out.rules_version == RULES_VERSION
-        assert RULES_VERSION == "recovery-1.0.0"
+        assert RULES_VERSION == "recovery-1.1.0"
 
 
 # ---------------------------------------------------------------------------
@@ -335,3 +335,201 @@ class TestMissingSignals:
         )
         out = analyze(payload)
         assert out.recovery_status == "fresh"
+
+
+# ---------------------------------------------------------------------------
+# Trend evaluators (recovery-1.1.0)
+# ---------------------------------------------------------------------------
+
+
+def _trend_payload(*, hrv_recent=None, hrv_baseline=None, hrv_today=None,
+                   rhr_recent=None, rhr_baseline=None, rhr_today=None,
+                   recent_n=7, baseline_n=28) -> RecoveryAnalyzerInput:
+    """Build a payload with trend-aware HRV/RHR snapshots. Other key signals
+    are pinned to a clean baseline so the trend code is what fires."""
+    metrics: dict[str, MetricSnapshot] = {
+        "resting_hr_bpm": MetricSnapshot(
+            today=rhr_today if rhr_today is not None else 58,
+            baseline_p50=rhr_baseline if rhr_baseline is not None else 58,
+            baseline_p25=(rhr_baseline or 58) - 3,
+            baseline_p75=(rhr_baseline or 58) + 3,
+            n_days=baseline_n,
+            recent_p50=rhr_recent,
+            recent_n_days=recent_n,
+        ),
+        "hrv_sdnn_ms": MetricSnapshot(
+            today=hrv_today if hrv_today is not None else 55,
+            baseline_p50=hrv_baseline if hrv_baseline is not None else 55,
+            baseline_p25=(hrv_baseline or 55) - 5,
+            baseline_p75=(hrv_baseline or 55) + 5,
+            n_days=baseline_n,
+            recent_p50=hrv_recent,
+            recent_n_days=recent_n,
+        ),
+        "sleep_hours": MetricSnapshot(
+            today=7.5, baseline_p50=7.5, baseline_p25=7.0, baseline_p75=8.0, n_days=baseline_n
+        ),
+    }
+    return RecoveryAnalyzerInput(
+        user_id="u1", as_of="2026-05-04", metrics=metrics, recent_state=RecentState()
+    )
+
+
+class TestHRVDowntrend:
+    def test_hrv_downtrend_at_minus_10_pct(self):
+        # 7d median (50ms) is 10% below 28d baseline (55.6ms ~ 50/0.9). Today clean.
+        out = analyze(_trend_payload(hrv_recent=50.0, hrv_baseline=55.6, hrv_today=55.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "HRV_DOWNTREND" in codes
+
+    def test_hrv_strong_downtrend_at_minus_20_pct(self):
+        out = analyze(_trend_payload(hrv_recent=44.0, hrv_baseline=55.0, hrv_today=55.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "HRV_STRONG_DOWNTREND" in codes
+        assert "HRV_DOWNTREND" not in codes  # mutually exclusive — strong wins
+
+    def test_no_trend_when_recent_window_too_thin(self):
+        # Only 3 of last 7 days had data — below MIN_RECENT_DAYS=4, score skipped
+        out = analyze(_trend_payload(
+            hrv_recent=44.0, hrv_baseline=55.0, hrv_today=55.0, recent_n=3
+        ))
+        codes = [s.code for s in out.caution_signals]
+        assert all("HRV_DOWNTREND" not in c for c in codes)
+        assert all("HRV_STRONG_DOWNTREND" not in c for c in codes)
+
+    def test_no_trend_when_recent_p50_missing(self):
+        out = analyze(_trend_payload(hrv_recent=None, hrv_baseline=55.0, hrv_today=55.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "HRV_DOWNTREND" not in codes
+
+
+class TestRHRUptrend:
+    def test_rhr_uptrend_at_plus_5_pct(self):
+        # 7d median (62) is +5.1% above 28d baseline (59). Today clean (vs P75=62).
+        out = analyze(_trend_payload(rhr_recent=62.0, rhr_baseline=59.0, rhr_today=58.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "RHR_UPTREND" in codes
+
+    def test_rhr_strong_uptrend_at_plus_10_pct(self):
+        out = analyze(_trend_payload(rhr_recent=66.0, rhr_baseline=59.0, rhr_today=58.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "RHR_STRONG_UPTREND" in codes
+
+
+class TestTrendStatusEscalation:
+    def test_two_trend_signals_alone_make_strained(self):
+        # HRV down + RHR up — two cautions, no single-day flags. Should hit strained.
+        out = analyze(_trend_payload(
+            hrv_recent=44.0, hrv_baseline=55.0, hrv_today=55.0,
+            rhr_recent=62.0, rhr_baseline=59.0, rhr_today=58.0,
+        ))
+        codes = [s.code for s in out.caution_signals]
+        assert "HRV_STRONG_DOWNTREND" in codes
+        assert "RHR_UPTREND" in codes
+        assert out.recovery_status == "strained"
+
+    def test_trend_codes_pull_in_stack_review_focus(self):
+        out = analyze(_trend_payload(hrv_recent=44.0, hrv_baseline=55.0, hrv_today=55.0))
+        assert "stack_review" in out.suggested_focus_areas
+
+    def test_rules_version_bumped(self):
+        out = analyze(_trend_payload())
+        assert out.rules_version == "recovery-1.1.0"
+
+
+# ---------------------------------------------------------------------------
+# Sleep stage evaluators (recovery-1.1.0 / ROI #1)
+# ---------------------------------------------------------------------------
+
+
+def _stage_payload(*, deep_today=None, deep_p25=None, deep_p50=None,
+                   rem_today=None, rem_p25=None, rem_p50=None,
+                   include_hrv=True) -> RecoveryAnalyzerInput:
+    """Build a payload that covers KEY_SIGNALS so we can score sleep-stage
+    optionals. include_hrv toggles HRV presence; without HRV the engine
+    short-circuits to insufficient_data and no stage signal can fire."""
+    metrics: dict[str, MetricSnapshot] = {
+        "resting_hr_bpm": MetricSnapshot(today=58, baseline_p50=58, baseline_p25=55, baseline_p75=62, n_days=28),
+        "sleep_hours":    MetricSnapshot(today=7.5, baseline_p50=7.5, baseline_p25=7.0, baseline_p75=8.0, n_days=28),
+    }
+    if include_hrv:
+        metrics["hrv_sdnn_ms"] = MetricSnapshot(today=55, baseline_p50=55, baseline_p25=50, baseline_p75=60, n_days=28)
+    if deep_today is not None:
+        metrics["deep_sleep_hours"] = MetricSnapshot(
+            today=deep_today,
+            baseline_p25=deep_p25 if deep_p25 is not None else 1.0,
+            baseline_p50=deep_p50 if deep_p50 is not None else 1.2,
+            baseline_p75=(deep_p50 or 1.2) + 0.3,
+            n_days=28,
+        )
+    if rem_today is not None:
+        metrics["rem_sleep_hours"] = MetricSnapshot(
+            today=rem_today,
+            baseline_p25=rem_p25 if rem_p25 is not None else 1.5,
+            baseline_p50=rem_p50 if rem_p50 is not None else 1.8,
+            baseline_p75=(rem_p50 or 1.8) + 0.3,
+            n_days=28,
+        )
+    return RecoveryAnalyzerInput(
+        user_id="u1", as_of="2026-05-04", metrics=metrics, recent_state=RecentState()
+    )
+
+
+class TestDeepSleep:
+    def test_low_deep_sleep_at_minus_24min_under_p25(self):
+        # P25 = 1.0h, today = 0.6h → -0.4h delta = LOW_DEEP_SLEEP
+        out = analyze(_stage_payload(deep_today=0.6, deep_p25=1.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "LOW_DEEP_SLEEP" in codes
+
+    def test_low_deep_sleep_severe_at_minus_48min(self):
+        out = analyze(_stage_payload(deep_today=0.2, deep_p25=1.0))
+        codes = [s.code for s in out.caution_signals]
+        assert "LOW_DEEP_SLEEP_SEVERE" in codes
+        assert "LOW_DEEP_SLEEP" not in codes  # severe wins
+
+    def test_normal_deep_sleep_no_signal(self):
+        out = analyze(_stage_payload(deep_today=1.1, deep_p25=1.0))
+        codes = [s.code for s in out.caution_signals]
+        assert all("DEEP_SLEEP" not in c for c in codes)
+
+    def test_deep_sleep_skipped_when_hrv_missing(self):
+        # KEY_SIGNALS gating: HRV missing → insufficient_data short-circuit,
+        # stage evaluators never run.
+        out = analyze(_stage_payload(deep_today=0.2, deep_p25=1.0, include_hrv=False))
+        assert out.recovery_status == "insufficient_data"
+        assert out.caution_signals == []
+
+    def test_low_deep_sleep_alone_makes_balanced(self):
+        # One caution signal → balanced
+        out = analyze(_stage_payload(deep_today=0.5, deep_p25=1.0))
+        assert out.recovery_status == "balanced"
+
+    def test_two_stage_signals_make_strained(self):
+        # Both deep + REM very low → 2 cautions (LOW_DEEP_SLEEP_SEVERE + LOW_REM_SLEEP)
+        out = analyze(_stage_payload(
+            deep_today=0.2, deep_p25=1.0,
+            rem_today=0.5, rem_p25=1.5,
+        ))
+        codes = [s.code for s in out.caution_signals]
+        assert "LOW_DEEP_SLEEP_SEVERE" in codes
+        assert "LOW_REM_SLEEP" in codes
+        # REM is `info` severity though → only 1 caution-severity → balanced not strained
+        assert out.recovery_status == "balanced"
+
+    def test_low_deep_sleep_pulls_in_stack_review_focus(self):
+        out = analyze(_stage_payload(deep_today=0.5, deep_p25=1.0))
+        assert "stack_review" in out.suggested_focus_areas
+
+
+class TestREMSleep:
+    def test_low_rem_is_info_severity(self):
+        out = analyze(_stage_payload(rem_today=0.9, rem_p25=1.5))
+        rem_signals = [s for s in out.caution_signals if s.code == "LOW_REM_SLEEP"]
+        assert len(rem_signals) == 1
+        assert rem_signals[0].severity == "info"
+
+    def test_rem_above_p25_no_signal(self):
+        out = analyze(_stage_payload(rem_today=1.6, rem_p25=1.5))
+        codes = [s.code for s in out.caution_signals]
+        assert "LOW_REM_SLEEP" not in codes

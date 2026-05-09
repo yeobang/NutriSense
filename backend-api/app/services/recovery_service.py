@@ -64,7 +64,13 @@ def upsert_wearable_rollups(
             "source": source,
             "metric_date": r.metric_date.isoformat(),
             "sleep_hours": r.sleep_hours,
+            "deep_sleep_hours": r.deep_sleep_hours,
+            "rem_sleep_hours": r.rem_sleep_hours,
+            "core_sleep_hours": r.core_sleep_hours,
             "resting_hr_bpm": r.resting_hr_bpm,
+            "hr_p10_bpm": r.hr_p10_bpm,
+            "hr_p50_bpm": r.hr_p50_bpm,
+            "hr_p90_bpm": r.hr_p90_bpm,
             "hrv_sdnn_ms": r.hrv_sdnn_ms,
             "respiration_rate": r.respiration_rate,
             "workouts_summary": r.workouts_summary.model_dump(),
@@ -121,8 +127,14 @@ def _baseline_snapshot(
     *,
     lo: float,
     hi: float,
+    recent: Optional[list[Optional[float]]] = None,
 ) -> MetricSnapshot:
-    """Build a MetricSnapshot from today's value + historical values."""
+    """Build a MetricSnapshot from today's value + historical values.
+
+    `history` is the full baseline window (e.g. last 28 days excluding today).
+    `recent` is the trailing sub-window (e.g. last 7 days excluding today) used
+    to compute `recent_p50` for trend evaluation. Pass `None` to skip.
+    """
     cleaned = _outlier_filtered(history, lo=lo, hi=hi)
     if today_value is None or today_value < lo or today_value > hi:
         today_clean: Optional[float] = None
@@ -133,12 +145,21 @@ def _baseline_snapshot(
     p25 = _percentile(cleaned, 25) if len(cleaned) >= 2 else None
     p75 = _percentile(cleaned, 75) if len(cleaned) >= 2 else None
 
+    recent_p50: Optional[float] = None
+    recent_n = 0
+    if recent is not None:
+        recent_clean = _outlier_filtered(recent, lo=lo, hi=hi)
+        recent_p50 = _percentile(recent_clean, 50)
+        recent_n = len(recent_clean)
+
     return MetricSnapshot(
         today=today_clean,
         baseline_p50=p50,
         baseline_p25=p25,
         baseline_p75=p75,
         n_days=len(cleaned),
+        recent_p50=recent_p50,
+        recent_n_days=recent_n,
     )
 
 
@@ -154,9 +175,17 @@ OUTLIER_GUARDS = {
     "resting_hr_bpm":   (30.0, 120.0),
     "hrv_sdnn_ms":      (5.0, 250.0),
     "sleep_hours":      (0.5, 14.0),
+    "deep_sleep_hours": (0.0, 5.0),     # >5h of deep sleep is implausible
+    "rem_sleep_hours":  (0.0, 5.0),
     "training_load_7d": (0.0, 5000.0),
     "respiration_rate": (5.0, 30.0),
+    "hr_p10_bpm":       (30.0, 120.0),
+    "hr_p50_bpm":       (40.0, 140.0),
+    "hr_p90_bpm":       (50.0, 200.0),
 }
+
+
+RECENT_TREND_WINDOW_DAYS = 7
 
 
 def _load_metric_history(
@@ -164,16 +193,23 @@ def _load_metric_history(
     user_id: str,
     as_of: date,
     supabase: Client,
-) -> tuple[dict[str, Optional[float]], dict[str, list[Optional[float]]]]:
-    """Fetch today's rollup (None if missing) and the 28-day history.
+) -> tuple[
+    dict[str, Optional[float]],
+    dict[str, list[Optional[float]]],
+    dict[str, list[Optional[float]]],
+]:
+    """Fetch today's rollup (None if missing), the full 28-day baseline window,
+    and the trailing 7-day recent sub-window.
 
-    Returns (today_values, history_values) keyed by signal name.
+    Returns (today_values, history_values, recent_values) keyed by signal name.
+    Both history and recent EXCLUDE today.
     """
     window_start = as_of - timedelta(days=BASELINE_WINDOW_DAYS)
     rows = (
         supabase.table("wearable_daily_metrics")
-        .select("metric_date, sleep_hours, resting_hr_bpm, hrv_sdnn_ms, "
-                "respiration_rate, training_load_7d")
+        .select("metric_date, sleep_hours, deep_sleep_hours, rem_sleep_hours, "
+                "core_sleep_hours, resting_hr_bpm, hr_p10_bpm, hr_p50_bpm, "
+                "hr_p90_bpm, hrv_sdnn_ms, respiration_rate, training_load_7d")
         .eq("user_id", user_id)
         .gte("metric_date", window_start.isoformat())
         .lte("metric_date", as_of.isoformat())
@@ -183,25 +219,40 @@ def _load_metric_history(
     )
 
     today_iso = as_of.isoformat()
+    recent_cutoff_iso = (as_of - timedelta(days=RECENT_TREND_WINDOW_DAYS)).isoformat()
+
     today_values: dict[str, Optional[float]] = {
         "sleep_hours": None,
+        "deep_sleep_hours": None,
+        "rem_sleep_hours": None,
         "resting_hr_bpm": None,
+        "hr_p10_bpm": None,
+        "hr_p50_bpm": None,
+        "hr_p90_bpm": None,
         "hrv_sdnn_ms": None,
         "respiration_rate": None,
         "training_load_7d": None,
     }
     history_values: dict[str, list[Optional[float]]] = {k: [] for k in today_values}
+    recent_values: dict[str, list[Optional[float]]] = {k: [] for k in today_values}
 
     for r in rows:
         is_today = r["metric_date"] == today_iso
+        in_recent = (
+            not is_today
+            and r["metric_date"] > recent_cutoff_iso
+            and r["metric_date"] < today_iso
+        )
         for key in today_values:
             v = r.get(key)
             if is_today:
                 today_values[key] = v
             else:
                 history_values[key].append(v)
+                if in_recent:
+                    recent_values[key].append(v)
 
-    return today_values, history_values
+    return today_values, history_values, recent_values
 
 
 def _build_engine_input(
@@ -211,6 +262,7 @@ def _build_engine_input(
     today_values: dict[str, Optional[float]],
     history_values: dict[str, list[Optional[float]]],
     recent_state: Optional[RecentState],
+    recent_values: Optional[dict[str, list[Optional[float]]]] = None,
 ) -> RecoveryAnalyzerInput:
     metrics: dict[str, MetricSnapshot] = {}
     for key, guard in OUTLIER_GUARDS.items():
@@ -220,6 +272,7 @@ def _build_engine_input(
             history_values.get(key, []),
             lo=lo,
             hi=hi,
+            recent=(recent_values or {}).get(key) if recent_values else None,
         )
 
     # Derive missing-signals list from the snapshots themselves.
@@ -297,7 +350,7 @@ def run_recovery_analysis(
 ) -> RecoverySummary:
     target = as_of or date.today()
 
-    today_values, history_values = _load_metric_history(
+    today_values, history_values, recent_values = _load_metric_history(
         user_id=user_id, as_of=target, supabase=supabase
     )
     engine_input = _build_engine_input(
@@ -305,6 +358,7 @@ def run_recovery_analysis(
         as_of=target,
         today_values=today_values,
         history_values=history_values,
+        recent_values=recent_values,
         recent_state=recent_state,
     )
     output = analyze(engine_input)

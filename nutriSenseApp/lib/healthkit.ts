@@ -30,7 +30,17 @@ export interface ScopeResult {
 export interface DailyRollup {
   metric_date: string; // ISO YYYY-MM-DD (user-local day)
   sleep_hours: number | null;
+  // Sleep stage split (ROI #1). null when the wearable source didn't record
+  // stage data (legacy Apple Watch values / Garmin Connect "Asleep").
+  deep_sleep_hours?: number | null;
+  rem_sleep_hours?: number | null;
+  core_sleep_hours?: number | null;
   resting_hr_bpm: number | null;
+  // Intra-day HR percentile distribution (ROI #2). Optional — older rollups
+  // and minimal HealthKit setups may not have these.
+  hr_p10_bpm?: number | null;
+  hr_p50_bpm?: number | null;
+  hr_p90_bpm?: number | null;
   hrv_sdnn_ms: number | null;
   respiration_rate: number | null;
   workouts_summary: { count: number; total_minutes: number; intensity_proxy: number };

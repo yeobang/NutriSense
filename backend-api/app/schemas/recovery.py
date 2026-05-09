@@ -39,7 +39,17 @@ class WearableDailyRollup(BaseModel):
 
     metric_date: date
     sleep_hours: Optional[float] = None
+    # Sleep stage split (ROI #1, recovery-1.1.0). NULL when the source did
+    # not record stage data (legacy Apple Watch / Garmin Connect "Asleep").
+    deep_sleep_hours: Optional[float] = None
+    rem_sleep_hours: Optional[float] = None
+    core_sleep_hours: Optional[float] = None
     resting_hr_bpm: Optional[float] = None
+    # Intra-day HR percentile distribution (ROI #2). Stored now so the
+    # baseline matures; the evaluator that consumes them lands in a follow-up.
+    hr_p10_bpm: Optional[float] = None
+    hr_p50_bpm: Optional[float] = None
+    hr_p90_bpm: Optional[float] = None
     hrv_sdnn_ms: Optional[float] = None
     respiration_rate: Optional[float] = None
     workouts_summary: WorkoutsSummary = Field(default_factory=WorkoutsSummary)

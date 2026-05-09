@@ -24,7 +24,16 @@ const SOURCE = 'apple_health_export_xml' as const satisfies WearableSource;
 export interface AppleHealthExportRollupRaw {
   metric_date: string;
   sleep_hours: number | null;
+  // Sleep stage split — only present when the source recorded stages.
+  deep_sleep_hours?: number | null;
+  rem_sleep_hours?: number | null;
+  core_sleep_hours?: number | null;
   resting_hr_bpm: number | null;
+  // Intra-day HR percentile distribution — script may emit when per-minute
+  // HR samples are dense enough on the day.
+  hr_p10_bpm?: number | null;
+  hr_p50_bpm?: number | null;
+  hr_p90_bpm?: number | null;
   hrv_sdnn_ms: number | null;
   respiration_rate: number | null;
   workouts_summary: {
@@ -93,7 +102,13 @@ function coerceRollup(input: unknown, index: number): AppleHealthExportRollupRaw
   return {
     metric_date: r.metric_date,
     sleep_hours: nullableNumber(r.sleep_hours, `rollups[${index}].sleep_hours`),
+    deep_sleep_hours: nullableNumber(r.deep_sleep_hours, `rollups[${index}].deep_sleep_hours`),
+    rem_sleep_hours: nullableNumber(r.rem_sleep_hours, `rollups[${index}].rem_sleep_hours`),
+    core_sleep_hours: nullableNumber(r.core_sleep_hours, `rollups[${index}].core_sleep_hours`),
     resting_hr_bpm: nullableNumber(r.resting_hr_bpm, `rollups[${index}].resting_hr_bpm`),
+    hr_p10_bpm: nullableNumber(r.hr_p10_bpm, `rollups[${index}].hr_p10_bpm`),
+    hr_p50_bpm: nullableNumber(r.hr_p50_bpm, `rollups[${index}].hr_p50_bpm`),
+    hr_p90_bpm: nullableNumber(r.hr_p90_bpm, `rollups[${index}].hr_p90_bpm`),
     hrv_sdnn_ms: nullableNumber(r.hrv_sdnn_ms, `rollups[${index}].hrv_sdnn_ms`),
     respiration_rate: nullableNumber(r.respiration_rate, `rollups[${index}].respiration_rate`),
     workouts_summary: {
@@ -125,7 +140,13 @@ function toDailyRollup(r: AppleHealthExportRollupRaw): DailyRollup {
   return {
     metric_date: r.metric_date,
     sleep_hours: r.sleep_hours,
+    deep_sleep_hours: r.deep_sleep_hours ?? null,
+    rem_sleep_hours: r.rem_sleep_hours ?? null,
+    core_sleep_hours: r.core_sleep_hours ?? null,
     resting_hr_bpm: r.resting_hr_bpm,
+    hr_p10_bpm: r.hr_p10_bpm ?? null,
+    hr_p50_bpm: r.hr_p50_bpm ?? null,
+    hr_p90_bpm: r.hr_p90_bpm ?? null,
     hrv_sdnn_ms: r.hrv_sdnn_ms,
     respiration_rate: r.respiration_rate,
     workouts_summary: {

@@ -22,7 +22,7 @@ from app.recovery.models import (
     RecoveryAnalyzerOutput,
 )
 
-RULES_VERSION = "recovery-1.0.0"
+RULES_VERSION = "recovery-1.1.0"
 
 # Minimum baseline history needed to score a signal. Below this we report
 # `insufficient_data` for the run rather than fabricate a reading.
@@ -36,9 +36,24 @@ HRV_DECREASED_PCT = -0.15       # -15% under baseline_p25
 HRV_HIGHLY_DECREASED_PCT = -0.30
 SLEEP_DEFICIT_HOURS = -1.0      # -1.0h under baseline_p25
 SLEEP_SEVERE_DEFICIT_HOURS = -2.0
+# Stage thresholds (ROI #1). Deep sleep is the strongest single recovery
+# stage signal; REM is secondary. Both compare against the user's own P25 to
+# stay personalised — population norms are misleading for athletes.
+DEEP_SLEEP_DEFICIT_HOURS = -0.4   # -24min under personal P25
+DEEP_SLEEP_SEVERE_DEFICIT_HOURS = -0.8
+REM_SLEEP_DEFICIT_HOURS = -0.5
 TRAINING_LOAD_SPIKE_PCT = 0.30  # +30% over baseline_p75
 TRAINING_LOAD_SURGE_PCT = 0.60
 RESPIRATION_ELEVATED_PCT = 0.15
+
+# Trend thresholds — last 7 days (excluding today) vs the 28-day baseline_p50.
+# A downtrend means the user has been *sustaining* a worse value, not just
+# spiking today. Distinct from the single-day comparison codes above.
+HRV_DOWNTREND_PCT = -0.10        # 7d median ≥ 10% below 28d baseline median
+HRV_STRONG_DOWNTREND_PCT = -0.20
+RHR_UPTREND_PCT = 0.05           # 7d median ≥ 5% above 28d baseline median
+RHR_STRONG_UPTREND_PCT = 0.10
+MIN_RECENT_DAYS = 4              # need at least 4 of the last 7 days to score
 
 # Status thresholds — count of `caution`-severity signals that flips the
 # overall status. Tuned conservatively: even one caution signal moves us off
@@ -149,6 +164,43 @@ def _eval_training_load(snap: MetricSnapshot | None) -> list[CautionSignal]:
     return []
 
 
+def _eval_deep_sleep(snap: MetricSnapshot | None) -> list[CautionSignal]:
+    """Deep sleep is the strongest single stage signal for recovery — it's
+    when most of the parasympathetic restoration happens. We compare today's
+    deep sleep to the user's own P25 (10-day variability anchor) so the rule
+    is personal, not population-wide."""
+    if not _signal_ready(snap):
+        return []
+    assert snap is not None and snap.today is not None
+    p25, _ = _resolve_iqr(snap)
+    ref = p25 if p25 is not None else snap.baseline_p50
+    if ref is None:
+        return []
+    delta_hours = snap.today - ref
+    if delta_hours <= DEEP_SLEEP_SEVERE_DEFICIT_HOURS:
+        return [CautionSignal(code="LOW_DEEP_SLEEP_SEVERE", delta_hours=round(delta_hours, 2), severity="caution")]
+    if delta_hours <= DEEP_SLEEP_DEFICIT_HOURS:
+        return [CautionSignal(code="LOW_DEEP_SLEEP", delta_hours=round(delta_hours, 2), severity="caution")]
+    return []
+
+
+def _eval_rem_sleep(snap: MetricSnapshot | None) -> list[CautionSignal]:
+    """REM is secondary to deep — it tracks cognitive recovery / mood / memory
+    consolidation. We score it as `info` rather than `caution` to keep the
+    bar high for status escalation."""
+    if not _signal_ready(snap):
+        return []
+    assert snap is not None and snap.today is not None
+    p25, _ = _resolve_iqr(snap)
+    ref = p25 if p25 is not None else snap.baseline_p50
+    if ref is None:
+        return []
+    delta_hours = snap.today - ref
+    if delta_hours <= REM_SLEEP_DEFICIT_HOURS:
+        return [CautionSignal(code="LOW_REM_SLEEP", delta_hours=round(delta_hours, 2), severity="info")]
+    return []
+
+
 def _eval_respiration(snap: MetricSnapshot | None) -> list[CautionSignal]:
     if snap is None or snap.today is None:
         return []
@@ -159,6 +211,52 @@ def _eval_respiration(snap: MetricSnapshot | None) -> list[CautionSignal]:
     delta = _pct_delta(snap.today, snap.baseline_p50)
     if delta >= RESPIRATION_ELEVATED_PCT:
         return [CautionSignal(code="RESPIRATION_ELEVATED", delta_pct=round(delta * 100, 1), severity="info")]
+    return []
+
+
+def _trend_ready(snap: MetricSnapshot | None) -> bool:
+    """A trend score requires both a recent sub-window median and a baseline
+    median to compare against. We also require the baseline to be at least the
+    spec's MIN_BASELINE_DAYS — otherwise the comparison is noise vs noise."""
+    if snap is None:
+        return False
+    if snap.recent_p50 is None or snap.baseline_p50 is None:
+        return False
+    if snap.n_days < MIN_BASELINE_DAYS:
+        return False
+    if snap.recent_n_days < MIN_RECENT_DAYS:
+        return False
+    return True
+
+
+def _eval_hrv_trend(snap: MetricSnapshot | None) -> list[CautionSignal]:
+    """HRV downtrend = the last 7 days' HRV median is sustained below the
+    28-day baseline median. Reads as 'you're not just having a bad day; your
+    HRV has been suppressed for the past week.' Distinct from HRV_DECREASED
+    (a one-day excursion vs P25)."""
+    if not _trend_ready(snap):
+        return []
+    assert snap is not None and snap.recent_p50 is not None and snap.baseline_p50 is not None
+    delta = _pct_delta(snap.recent_p50, snap.baseline_p50)
+    if delta <= HRV_STRONG_DOWNTREND_PCT:
+        return [CautionSignal(code="HRV_STRONG_DOWNTREND", delta_pct=round(delta * 100, 1), severity="caution")]
+    if delta <= HRV_DOWNTREND_PCT:
+        return [CautionSignal(code="HRV_DOWNTREND", delta_pct=round(delta * 100, 1), severity="caution")]
+    return []
+
+
+def _eval_rhr_trend(snap: MetricSnapshot | None) -> list[CautionSignal]:
+    """RHR uptrend = the last 7 days' RHR median is sustained above the
+    28-day baseline median. Reads as 'your resting heart rate has been
+    elevated for the past week.' Distinct from RHR_ELEVATED (one-day spike)."""
+    if not _trend_ready(snap):
+        return []
+    assert snap is not None and snap.recent_p50 is not None and snap.baseline_p50 is not None
+    delta = _pct_delta(snap.recent_p50, snap.baseline_p50)
+    if delta >= RHR_STRONG_UPTREND_PCT:
+        return [CautionSignal(code="RHR_STRONG_UPTREND", delta_pct=round(delta * 100, 1), severity="caution")]
+    if delta >= RHR_UPTREND_PCT:
+        return [CautionSignal(code="RHR_UPTREND", delta_pct=round(delta * 100, 1), severity="caution")]
     return []
 
 
@@ -201,6 +299,15 @@ _FOCUS_BY_CODE: dict[str, tuple[str, ...]] = {
     "TRAINING_LOAD_SPIKE":   ("training_volume",),
     "TRAINING_LOAD_SURGE":   ("training_volume", "training_intensity"),
     "RESPIRATION_ELEVATED":  ("hydration",),
+    # Sleep-stage signals (ROI #1).
+    "LOW_DEEP_SLEEP":        ("sleep", "stack_review"),
+    "LOW_DEEP_SLEEP_SEVERE": ("sleep", "training_intensity", "stack_review"),
+    "LOW_REM_SLEEP":         ("sleep",),
+    # Trend codes — sustained drift across a week, not a one-day excursion.
+    "HRV_DOWNTREND":         ("sleep", "training_intensity", "stack_review"),
+    "HRV_STRONG_DOWNTREND":  ("sleep", "training_intensity", "stack_review", "professional_review_if_persistent"),
+    "RHR_UPTREND":           ("sleep", "hydration", "training_intensity", "stack_review"),
+    "RHR_STRONG_UPTREND":    ("sleep", "hydration", "training_intensity", "stack_review", "professional_review_if_persistent"),
 }
 
 
@@ -259,6 +366,14 @@ def analyze(payload: RecoveryAnalyzerInput) -> RecoveryAnalyzerOutput:
     signals += _eval_sleep(metrics.get("sleep_hours"))
     signals += _eval_training_load(metrics.get("training_load_7d"))
     signals += _eval_respiration(metrics.get("respiration_rate"))
+    # Sleep-stage evaluators (ROI #1). Optional signals — gracefully skipped
+    # when the source didn't record stages (legacy AW / Garmin only).
+    signals += _eval_deep_sleep(metrics.get("deep_sleep_hours"))
+    signals += _eval_rem_sleep(metrics.get("rem_sleep_hours"))
+    # Trend evaluators — same signals, different question: "Is this a one-day
+    # excursion or a sustained drift across the past week?"
+    signals += _eval_hrv_trend(metrics.get("hrv_sdnn_ms"))
+    signals += _eval_rhr_trend(metrics.get("resting_hr_bpm"))
 
     caution_count = sum(1 for s in signals if s.severity == "caution")
     if caution_count >= STRAINED_CAUTION_COUNT:

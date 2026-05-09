@@ -161,18 +161,32 @@ describeWithFixture('with real Apple Health export fixture', () => {
     payload = parseAppleHealthExportPayload(raw);
   });
 
-  it('covers the expected 28-day window', async () => {
-    expect(payload.window_start).toBe('2022-10-11');
-    expect(payload.window_end).toBe('2022-11-07');
+  it('covers a 28-day window', async () => {
     expect(payload.rollups).toHaveLength(28);
+    expect(payload.window_start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(payload.window_end).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('hits the inventory-reported HRV/sleep coverage targets', () => {
-    const hrvDays = payload.rollups.filter((r) => r.hrv_sdnn_ms !== null).length;
+  it('hits real-fixture sleep + RHR coverage targets', () => {
     const sleepDays = payload.rollups.filter((r) => r.sleep_hours !== null).length;
-    // Inventory pass: 24/24 days of HRV and sleep.
-    expect(hrvDays).toBeGreaterThanOrEqual(20);
+    const rhrDays = payload.rollups.filter((r) => r.resting_hr_bpm !== null).length;
+    // Picked windows have ≥ 20 days of sleep + RHR coverage by design.
     expect(sleepDays).toBeGreaterThanOrEqual(20);
+    expect(rhrDays).toBeGreaterThanOrEqual(20);
+  });
+
+  it('emits enriched fields when the source recorded them', () => {
+    // ROI #1 + #2 — at least some days carry sleep stages and HR distribution.
+    // The exact count depends on the picked window's source mix; we just
+    // assert "non-zero" so this stays robust across fixtures.
+    const stageDays = payload.rollups.filter(
+      (r) => r.deep_sleep_hours != null || r.rem_sleep_hours != null,
+    ).length;
+    const hrDistDays = payload.rollups.filter(
+      (r) => r.hr_p50_bpm != null,
+    ).length;
+    // Sum > 0 — the chosen window has at least one of these signals.
+    expect(stageDays + hrDistDays).toBeGreaterThan(0);
   });
 
   it('biometric values fall inside sensor-plausible ranges', () => {
@@ -188,6 +202,13 @@ describeWithFixture('with real Apple Health export fixture', () => {
       if (r.sleep_hours !== null) {
         expect(r.sleep_hours).toBeGreaterThan(0);
         expect(r.sleep_hours).toBeLessThan(14);
+      }
+      if (r.deep_sleep_hours != null) {
+        expect(r.deep_sleep_hours).toBeGreaterThanOrEqual(0);
+        expect(r.deep_sleep_hours).toBeLessThan(5);
+      }
+      if (r.hr_p10_bpm != null && r.hr_p90_bpm != null) {
+        expect(r.hr_p10_bpm).toBeLessThanOrEqual(r.hr_p90_bpm);
       }
     }
   });

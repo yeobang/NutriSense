@@ -41,6 +41,18 @@ class MetricSnapshot(BaseModel):
         0,
         description="Number of distinct days that contributed to the baseline.",
     )
+    recent_p50: Optional[float] = Field(
+        None,
+        description=(
+            "Median over the *recent* sub-window (last 7 days excluding today). "
+            "Used by the trend evaluator to detect a sustained drift away from "
+            "the longer baseline_p50 — distinct from a one-day excursion."
+        ),
+    )
+    recent_n_days: int = Field(
+        0,
+        description="Number of days that contributed to recent_p50.",
+    )
 
 
 class RecentState(BaseModel):

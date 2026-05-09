@@ -222,7 +222,7 @@ class TestLoadMetricHistory:
         sb = MagicMock()
         sb.table.return_value = chain
 
-        today_values, history_values = _load_metric_history(
+        today_values, history_values, recent_values = _load_metric_history(
             user_id="u1", as_of=today, supabase=sb
         )
         assert today_values["sleep_hours"] == 5.5
@@ -230,3 +230,7 @@ class TestLoadMetricHistory:
         # Two history days: 2026-04-20 and 2026-05-04
         assert history_values["sleep_hours"] == [7.0, 6.5]
         assert history_values["resting_hr_bpm"] == [56, 60]
+        # Recent (last 7 days, excluding today) only contains 2026-05-04;
+        # 2026-04-20 is older than the 7-day cutoff.
+        assert recent_values["sleep_hours"] == [6.5]
+        assert recent_values["resting_hr_bpm"] == [60]
