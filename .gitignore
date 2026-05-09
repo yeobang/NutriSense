@@ -52,6 +52,10 @@ yarn-debug.log*
 htmlcov/
 supabase/.temp/
 
+# Apple Health export fixtures (real per-user biometric snapshots — never commit)
+nutriSenseApp/__tests__/fixtures/apple-health-export-*.json
+backend-api/tests/fixtures/apple-health-export-*.json
+
 # Added by Remode (auto-injected env files)
 .env.local
 .env.development.local

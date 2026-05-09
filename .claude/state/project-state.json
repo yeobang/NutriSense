@@ -5,14 +5,14 @@
   "analysis": "in_progress",
   "backend": "in_progress",
   "expo": "in_progress",
-  "wearable": "not_started",
-  "recovery": "not_started",
+  "wearable": "in_progress",
+  "recovery": "in_progress",
   "evidence": "not_started",
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-07",
+    "date": "2026-05-08",
     "owner": "claude",
-    "summary": "Mobile precision pass V — cleared every remaining Jest debt item from the post-pivot list. Added 11 new suites (login 6, onboarding 5, nutrient-detail 5, report-preview 3, dashboard-utils 9, dashboard 5, supplements-tab 6, analysis-tab 3, settings-tab 4, result-summary-screen 8, ocr-review-ready 6) + extracted lib/dashboard-utils.ts. Mobile suite now 22 suites / 160 tests pass (was 11/100 after pass IV → +11/+60). Locks: auth routing contract (sign-in→tabs / sign-up→profile-setup), zero-data CTAs that never show fabricated numbers, AI disclaimer renders verbatim alongside every AI body (CLAUDE.md medical-safe rule), OCR review release-criteria Edit/Retake/Pick-from-suggestions affordances, language switcher, search filter, save flow payload shape. Skipped: app/modal.tsx (Expo Router scaffold) and (tabs)/_layout.tsx (router config). tsc --noEmit clean (PowerShell). B010 native dev build still blocking real Apple Watch e2e — only blocker not clearable from local Jest."
+    "summary": "Wearable provider scaffold + ground-truth Apple Health export fixture. New: scripts/analyze-apple-health-export.py (streaming iterparse on 800MB export.xml, dedupes overlapping Apple-Watch+Garmin sleep intervals via merge, emits per-day rollup fixture + inventory JSON; finds densest 28-day balanced HRV/sleep window from 5 yrs of data); lib/wearable/types.ts + lib/wearable/providers/apple-health-export-xml-provider.ts (typed validator + WearableProvider impl producing DailyRollup[] and POST body); 15 jest cases pass (suite 23/175 green); backend-api/tests/test_recovery_apple_health_export_e2e.py with in-memory _FakeSupabase (upsert+on_conflict, select+eq+gte+lte+order+limit) — 4 service-level e2e pass (28-day roundtrip, short-window→insufficient_data, RHR outlier non-crash, idempotent upsert). Real engine output on the picked window 2022-10-11..11-07 / as_of=11-07: balanced, RHR_ELEVATED +5.7%, focus=sleep+hydration+training_intensity, missing=respiration_rate, rules_version=recovery-1.0.0; GET today round-trips by summary id. Fixture is gitignored (per-user biometrics). tsc clean. Found XML inventory: HRV 3,648 records / 764 unique days; sleep stage split (Core/Deep/REM) present; 495K per-minute HR samples; workouts span Garmin Connect 784 + Apple Watch 151."
   }
 }
