@@ -60,28 +60,17 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {/* Score card */}
-          <View style={styles.scoreCard}>
-            <View style={styles.scoreLeft}>
-              <Text style={styles.scoreLabel}>{t.dashboard.todayScore}</Text>
-              <Text style={styles.scoreValue}>82</Text>
-              <Text style={styles.scoreUnit}>/100</Text>
-              <View style={styles.scoreBadge}>
-                <Ionicons name="trending-up" size={12} color={Colors.success} />
-                <Text style={styles.scoreTrend}>+6 {t.dashboard.fromYesterday}</Text>
-              </View>
-            </View>
-            <View style={styles.scoreRight}>
-              <ScoreRing progress={82} />
-            </View>
-          </View>
+          {/* Score card removed in the wearable-first pivot — the legacy
+              "82/100 +6 from yesterday" was fabricated and contradicted the
+              CLAUDE.md no-fake-numbers rule. The RecoveryTodayCard below
+              replaces it as the primary surface. */}
         </LinearGradient>
 
         <Animated.View style={{ opacity: fadeIn }}>
           {/* Today's recovery — wearable-first primary surface (CLAUDE.md
               wearable-recovery-spec). Renders skeleton / cold-start / error /
               ready states from the deterministic engine output + matched
-              evidence cards. */}
+              evidence cards + stack ↔ recovery cross-reference. */}
           <RecoveryTodayCard
             summary={recovery.data?.summary ?? null}
             evidenceCards={recovery.data?.evidence_cards ?? []}
@@ -91,12 +80,9 @@ export default function DashboardScreen() {
             onRetry={recovery.refetch}
           />
 
-          {/* Quick stats */}
-          <View style={styles.statsRow}>
-            <StatCard icon="medical-outline" label={t.dashboard.supplements} value={logsLoading ? '-' : String(logs.length)} sub={t.dashboard.today} color={Colors.primary} />
-            <StatCard icon="checkmark-circle-outline" label={t.dashboard.taken} value={logsLoading ? '-' : `${logs.length}`} sub={t.dashboard.remaining} color={Colors.success} />
-            <StatCard icon="flash-outline" label={t.dashboard.streak} value="12d" sub={t.dashboard.keepGoing} color={Colors.warning} />
-          </View>
+          {/* Stats row removed — "taken N today" was the stack length not
+              actual intake-tracking data, and "12d streak" was hardcoded.
+              Real stack count is visible in the supplements section below. */}
 
           {/* Quick add FAB section */}
           <View style={styles.section}>
@@ -198,45 +184,6 @@ export default function DashboardScreen() {
   );
 }
 
-function ScoreRing({ progress }: { progress: number }) {
-  const size = 90;
-  const strokeWidth = 8;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (progress / 100) * circumference;
-
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={styles.ringBg} />
-      <View style={[styles.ringProgress, {
-        width: size - 16,
-        height: size - 16,
-        borderRadius: (size - 16) / 2,
-        borderColor: 'rgba(255,255,255,0.9)',
-        borderWidth: strokeWidth,
-        borderTopColor: 'rgba(255,255,255,0.2)',
-        borderRightColor: 'rgba(255,255,255,0.2)',
-      }]} />
-      <View style={styles.ringInner}>
-        <Ionicons name="trophy-outline" size={24} color="rgba(255,255,255,0.9)" />
-      </View>
-    </View>
-  );
-}
-
-function StatCard({ icon, label, value, sub, color }: any) {
-  return (
-    <Card style={styles.statCard}>
-      <View style={[styles.statIcon, { backgroundColor: `${color}15` }]}>
-        <Ionicons name={icon} size={18} color={color} />
-      </View>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statSub}>{sub}</Text>
-    </Card>
-  );
-}
-
 function SupplementItem({ log }: { log: SupplementLogWithEntries }) {
   const firstEntry = log.nutrient_entries[0];
   const dose = firstEntry
@@ -328,71 +275,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { ...Typography.labelMedium, color: '#fff' },
-  scoreCard: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-  },
-  scoreLeft: { flex: 1 },
-  scoreLabel: { fontSize: 12, color: 'rgba(255,255,255,0.65)', letterSpacing: 0.5, marginBottom: 4 },
-  scoreValue: { fontSize: 52, fontWeight: '800', color: '#fff', lineHeight: 56 },
-  scoreUnit: { fontSize: 16, color: 'rgba(255,255,255,0.5)', marginTop: -4 },
-  scoreBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-    backgroundColor: 'rgba(34,197,94,0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.full,
-    alignSelf: 'flex-start',
-  },
-  scoreTrend: { fontSize: 11, color: Colors.success, fontWeight: '600' },
-  scoreRight: { alignItems: 'center', justifyContent: 'center' },
-  ringBg: {
-    position: 'absolute',
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  ringProgress: {
-    position: 'absolute',
-    transform: [{ rotate: '-45deg' }],
-  },
-  ringInner: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    marginTop: -Spacing.sm,
-    paddingTop: Spacing.lg,
-  },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-    padding: Spacing.sm,
-    gap: 4,
-  },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statValue: { ...Typography.headingSmall, color: Colors.textPrimary },
-  statLabel: { ...Typography.caption, color: Colors.textSecondary, textAlign: 'center' },
-  statSub: { fontSize: 10, color: Colors.textTertiary, textAlign: 'center' },
   section: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
