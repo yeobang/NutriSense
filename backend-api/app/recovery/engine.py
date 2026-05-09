@@ -311,6 +311,48 @@ _FOCUS_BY_CODE: dict[str, tuple[str, ...]] = {
 }
 
 
+# Map each caution signal code → which evidence-library topics to retrieve.
+# Topics MUST match `evidence_cards.topic` strings used in the seeded library.
+# This is the engine half of the Recovery → Evidence orchestration; the
+# evidence_service half filters those topics down to `review_status='reviewed'`
+# rows. New caution codes added here without matching evidence content will
+# safely return empty lists from the service — content can lag the mapping.
+_EVIDENCE_TOPICS_BY_CODE: dict[str, tuple[str, ...]] = {
+    # Single-day excursions
+    "RHR_ELEVATED":          ("elevated_resting_hr",),
+    "RHR_HIGHLY_ELEVATED":   ("elevated_resting_hr",),
+    "HRV_DECREASED":         ("low_hrv",),
+    "HRV_HIGHLY_DECREASED":  ("low_hrv",),
+    "SLEEP_DEFICIT":         ("insufficient_sleep", "caffeine_and_sleep"),
+    "SLEEP_SEVERE_DEFICIT":  ("insufficient_sleep", "caffeine_and_sleep"),
+    "TRAINING_LOAD_SPIKE":   ("training_load_increase",),
+    "TRAINING_LOAD_SURGE":   ("training_load_increase",),
+    "RESPIRATION_ELEVATED":  ("hydration_and_electrolytes",),
+    # Sustained drift across the past week — distinct topics from one-day codes
+    "HRV_DOWNTREND":         ("low_hrv", "alcohol_and_hrv", "stress_and_hrv"),
+    "HRV_STRONG_DOWNTREND":  ("low_hrv", "alcohol_and_hrv", "stress_and_hrv"),
+    "RHR_UPTREND":           ("elevated_resting_hr", "hydration_and_electrolytes"),
+    "RHR_STRONG_UPTREND":    ("elevated_resting_hr", "hydration_and_electrolytes"),
+    # Sleep stages — pull supplement-relevant topics so the stack ↔ recovery
+    # join can fire automatically when the user already has these in their stack
+    "LOW_DEEP_SLEEP":         ("magnesium_and_sleep", "alcohol_and_sleep"),
+    "LOW_DEEP_SLEEP_SEVERE":  ("magnesium_and_sleep", "alcohol_and_sleep", "caffeine_and_sleep"),
+    "LOW_REM_SLEEP":          ("magnesium_and_sleep",),
+}
+
+
+def _evidence_topics(signals: list[CautionSignal]) -> list[str]:
+    """Deterministic ordered union of evidence topics triggered by the signals.
+    Same dedup pattern as _focus_areas; iteration order is the order signals
+    were emitted, which is itself deterministic."""
+    seen: list[str] = []
+    for sig in signals:
+        for topic in _EVIDENCE_TOPICS_BY_CODE.get(sig.code, ()):
+            if topic not in seen:
+                seen.append(topic)
+    return seen
+
+
 def _focus_areas(signals: list[CautionSignal]) -> list[str]:
     """Deterministic ordered union of focus codes triggered by the signals."""
     seen: list[str] = []
@@ -403,5 +445,6 @@ def analyze(payload: RecoveryAnalyzerInput) -> RecoveryAnalyzerOutput:
         suggested_focus_areas=_focus_areas(signals),
         subjective_state_alignment=alignment,  # type: ignore[arg-type]
         missing_data_warnings=missing,
+        suggested_evidence_topics=_evidence_topics(signals),
         rules_version=RULES_VERSION,
     )

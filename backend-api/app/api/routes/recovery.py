@@ -17,6 +17,7 @@ from fastapi import APIRouter, status
 from app.core.auth import CurrentUserId
 from app.core.supabase import get_supabase
 from app.schemas.recovery import (
+    EvidenceCardRef,
     RecoveryAnalyzeRequest,
     RecoveryAnalyzeResponse,
     RecoveryTodayResponse,
@@ -24,6 +25,7 @@ from app.schemas.recovery import (
     WearableRollupsResponse,
 )
 from app.services.recovery_service import (
+    fetch_evidence_for_summary,
     fetch_today_recovery,
     run_recovery_analysis,
     upsert_wearable_rollups,
@@ -107,9 +109,28 @@ async def get_today_recovery(user_id: CurrentUserId) -> RecoveryTodayResponse:
     """Returns the most recent recovery_summaries row, or {summary: null} if none.
 
     Mobile uses this on the home tab to render today's recovery read without
-    triggering a new analyzer run on every open.
+    triggering a new analyzer run on every open. The response also eagerly
+    resolves `summary.suggested_evidence_topics` to reviewed evidence cards so
+    the daily card can render the 근거 section in one round-trip.
     """
-    summary = fetch_today_recovery(user_id=user_id, supabase=get_supabase())
+    sb = get_supabase()
+    summary = fetch_today_recovery(user_id=user_id, supabase=sb)
     if summary is None:
-        return RecoveryTodayResponse(summary=None, as_of=None)
-    return RecoveryTodayResponse(summary=summary, as_of=summary.as_of)
+        return RecoveryTodayResponse(summary=None, as_of=None, evidence_cards=[])
+    cards_raw = fetch_evidence_for_summary(summary=summary, supabase=sb)
+    cards = [
+        EvidenceCardRef(
+            id=str(c["id"]),
+            topic=c.get("topic", ""),
+            claim=c.get("claim", ""),
+            evidence_level=c.get("evidence_level", "low"),
+            source_type=c.get("source_type", "internal_curation"),
+            supplement_note=c.get("supplement_note"),
+            related_metrics=c.get("related_metrics") or [],
+            recommended_response=c.get("recommended_response") or [],
+        )
+        for c in cards_raw
+    ]
+    return RecoveryTodayResponse(
+        summary=summary, as_of=summary.as_of, evidence_cards=cards
+    )

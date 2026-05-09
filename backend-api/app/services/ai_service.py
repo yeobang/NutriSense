@@ -306,18 +306,23 @@ async def explain_analysis(
         if rs["user_id"] != user_id:
             raise forbidden()
         recovery_summary = rs
-        # Map caution-signal codes to evidence-card topics. This is a small,
-        # fixed mapping; it determines which reviewed cards we retrieve.
-        codes = {s.get("code") for s in (rs.get("caution_signals") or [])}
-        if {"RHR_ELEVATED", "RHR_HIGHLY_ELEVATED"} & codes:
-            active_topics.append("elevated_resting_hr")
-        if {"HRV_DECREASED", "HRV_HIGHLY_DECREASED"} & codes:
-            active_topics.append("low_hrv")
-        if {"SLEEP_DEFICIT", "SLEEP_SEVERE_DEFICIT"} & codes:
-            active_topics.append("insufficient_sleep")
-            active_topics.append("caffeine_and_sleep")
-        if {"TRAINING_LOAD_SPIKE", "TRAINING_LOAD_SURGE"} & codes:
-            active_topics.append("training_load_increase")
+        # The engine pre-computes suggested_evidence_topics deterministically;
+        # we just read it. Falls back to the legacy inline mapping for old
+        # recovery_summaries rows persisted before recovery-1.1.0 (those rows
+        # have an empty/missing suggested_evidence_topics column).
+        persisted_topics = rs.get("suggested_evidence_topics") or []
+        if persisted_topics:
+            active_topics.extend(persisted_topics)
+        else:
+            # Legacy fallback — only fires for pre-1.1.0 rows. New analyzer
+            # runs persist topics inline so this branch tapers away.
+            from app.recovery.engine import _EVIDENCE_TOPICS_BY_CODE
+            seen_topic: set[str] = set()
+            for s in (rs.get("caution_signals") or []):
+                for topic in _EVIDENCE_TOPICS_BY_CODE.get(s.get("code", ""), ()):
+                    if topic not in seen_topic:
+                        active_topics.append(topic)
+                        seen_topic.add(topic)
 
     # ---- 3. Fetch user profile ----
     try:

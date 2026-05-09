@@ -26,6 +26,30 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Recovery → Evidence Library auto-orchestration
+
+- **Decision**: Move the caution-code → evidence-topic mapping out of `ai_service.py` (where it only fired when `/v1/ai/explain` was explicitly called) into the recovery engine itself, and expose the result through `/v1/recovery/today` so the mobile daily-read card renders the 근거 section in one round-trip.
+- **Why this matters for the product direction**: User confirmed the target experience is "research-grounded supplement insights" (Tier 3 in the recovery-evidence ladder). The previous plumbing was lazy — the daily read was a dead-end status with no path to evidence cards unless the user navigated into the AI assistant. After this change, every persisted recovery_summary carries the full topic recommendation forward, and the home tab gets evidence-card content for free.
+- **Changes**:
+  - `engine.py`: new `_EVIDENCE_TOPICS_BY_CODE` map covers all 13 caution codes (1.0 + 1.1). New trend codes (HRV_DOWNTREND etc.) point to topics like `alcohol_and_hrv` / `stress_and_hrv`; sleep-stage codes point to `magnesium_and_sleep` / `alcohol_and_sleep`. `_evidence_topics()` helper produces deduped + ordered list.
+  - `RecoveryAnalyzerOutput`: new `suggested_evidence_topics: list[str]` field, populated by `analyze()`.
+  - Migration `20260510000100_recovery_suggested_evidence_topics.sql`: additive-nullable JSONB column on `recovery_summaries`.
+  - `recovery_service.py`: persists + reads `suggested_evidence_topics`; new helper `fetch_evidence_for_summary(summary, supabase)` resolves topics → reviewed cards.
+  - `evidence_service.py`: new `fetch_by_topics(topics, supabase)` — re-ranks DB-order results to match engine topic priority so the most-relevant card per signal lands first.
+  - `schemas/recovery.py`: new `EvidenceCardRef` projection (id/topic/claim/evidence_level/source_type/supplement_note/related_metrics/recommended_response) on `RecoveryTodayResponse.evidence_cards`.
+  - `routes/recovery.py`: `GET /v1/recovery/today` enriched with `evidence_cards`.
+  - `ai_service.py`: refactored — reads `recovery_summary.suggested_evidence_topics` directly; legacy fallback (engine map applied to caution_signals) only fires for pre-1.1.0 rows.
+- **Live demo on synthetic 4-caution input** (RHR_HIGHLY_ELEVATED + HRV_HIGHLY_DECREASED + SLEEP_SEVERE_DEFICIT + LOW_DEEP_SLEEP):
+  - Emits 6 topics in priority order: `[elevated_resting_hr, low_hrv, insufficient_sleep, caffeine_and_sleep, magnesium_and_sleep, alcohol_and_sleep]`.
+  - With 3 reviewed seed cards in the library, the 3 matching cards surface in the same priority order; topics with no reviewed content yet return nothing — graceful degradation while content backlog catches up.
+- **Verification**: **84 / 84 backend pytest pass** (was 70; +8 topic mapping unit tests, +4 `fetch_by_topics` unit tests, +2 e2e persistence + eager-fetch tests). **176 / 176 mobile jest pass** (no mobile change in this PR). tsc clean.
+- **What this unblocks**:
+  - Mobile home-tab daily-read 근거 section (Phase A) — backend now hands the cards over directly.
+  - Pharmacist content backlog — every new topic the engine emits (currently ~12) is a card slot waiting to be filled. Target 30 reviewed cards before public TestFlight.
+  - Tier 3 "research-grounded" product feel — a strained-day reading now arrives with cited claims + evidence_level + source_type, not just status codes.
+- **Owner**: Claude
+- **Links**: [`backend-api/app/recovery/engine.py`](../../backend-api/app/recovery/engine.py), [`backend-api/app/api/routes/recovery.py`](../../backend-api/app/api/routes/recovery.py), [`backend-api/app/services/recovery_service.py`](../../backend-api/app/services/recovery_service.py), [`backend-api/app/services/evidence_service.py`](../../backend-api/app/services/evidence_service.py), [`backend-api/app/services/ai_service.py`](../../backend-api/app/services/ai_service.py), [`backend-api/app/schemas/recovery.py`](../../backend-api/app/schemas/recovery.py), [`supabase/migrations/20260510000100_recovery_suggested_evidence_topics.sql`](../../supabase/migrations/20260510000100_recovery_suggested_evidence_topics.sql)
+
 ### 2026-05-10 — Engine signal-depth pass: trend, sleep stages, HR distribution (recovery-1.1.0)
 
 - **Decision**: Stop collapsing the 7 years of biometric data into 5 single-day scalars. Three signal-depth additions in one PR, rules_version bumped `recovery-1.0.0` → `recovery-1.1.0`:

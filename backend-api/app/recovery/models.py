@@ -107,6 +107,9 @@ class CautionSignal(BaseModel):
     severity: SignalSeverity = "caution"
 
 
+EvidenceTopic = str  # snake_case identifier — see evidence_cards.topic
+
+
 class RecoveryAnalyzerOutput(BaseModel):
     """Engine output — what the Recovery Analysis Agent emits.
 
@@ -121,4 +124,14 @@ class RecoveryAnalyzerOutput(BaseModel):
     suggested_focus_areas: list[str] = Field(default_factory=list)
     subjective_state_alignment: SubjectiveAlignment = "neutral"
     missing_data_warnings: list[str] = Field(default_factory=list)
+    suggested_evidence_topics: list[EvidenceTopic] = Field(
+        default_factory=list,
+        description=(
+            "Ordered list of evidence_cards.topic codes (e.g. 'low_hrv', "
+            "'magnesium_and_sleep') derived deterministically from "
+            "caution_signals. Empty when status is fresh / insufficient_data. "
+            "Mobile reads this to surface reviewed cards on the daily recovery "
+            "screen without an AI round-trip."
+        ),
+    )
     rules_version: str = "recovery-1.0.0"

@@ -533,3 +533,79 @@ class TestREMSleep:
         out = analyze(_stage_payload(rem_today=1.6, rem_p25=1.5))
         codes = [s.code for s in out.caution_signals]
         assert "LOW_REM_SLEEP" not in codes
+
+
+# ---------------------------------------------------------------------------
+# Recovery → Evidence Library orchestration (recovery-1.1.0)
+# ---------------------------------------------------------------------------
+
+
+class TestSuggestedEvidenceTopics:
+    def test_fresh_status_has_no_topics(self):
+        # All signals clean → no caution → no topics.
+        out = analyze(_input(
+            rhr=(58, 55, 58, 62, 28),
+            hrv=(55, 50, 55, 60, 28),
+            sleep=(7.5, 7.0, 7.5, 8.0, 28),
+        ))
+        assert out.recovery_status == "fresh"
+        assert out.suggested_evidence_topics == []
+
+    def test_insufficient_data_has_no_topics(self):
+        # No metrics → insufficient_data short-circuit → no topics derived.
+        out = analyze(_input())
+        assert out.recovery_status == "insufficient_data"
+        assert out.suggested_evidence_topics == []
+
+    def test_rhr_elevated_maps_to_elevated_resting_hr(self):
+        out = analyze(_input(
+            rhr=(75, 55, 58, 65, 28),  # +15% over P75 → RHR_HIGHLY_ELEVATED
+            hrv=(55, 50, 55, 60, 28),
+            sleep=(7.5, 7.0, 7.5, 8.0, 28),
+        ))
+        assert "elevated_resting_hr" in out.suggested_evidence_topics
+
+    def test_low_hrv_maps_to_low_hrv_topic(self):
+        out = analyze(_input(
+            rhr=(58, 55, 58, 62, 28),
+            hrv=(35, 50, 55, 60, 28),  # well under P25 → HRV_HIGHLY_DECREASED
+            sleep=(7.5, 7.0, 7.5, 8.0, 28),
+        ))
+        assert "low_hrv" in out.suggested_evidence_topics
+
+    def test_sleep_deficit_maps_to_caffeine_and_sleep(self):
+        out = analyze(_input(
+            rhr=(58, 55, 58, 62, 28),
+            hrv=(55, 50, 55, 60, 28),
+            sleep=(5.5, 7.0, 7.5, 8.0, 28),  # -1.5h vs P25 → SLEEP_DEFICIT
+        ))
+        assert "insufficient_sleep" in out.suggested_evidence_topics
+        assert "caffeine_and_sleep" in out.suggested_evidence_topics
+
+    def test_low_deep_sleep_maps_to_magnesium_and_alcohol(self):
+        out = analyze(_stage_payload(deep_today=0.6, deep_p25=1.0))
+        topics = out.suggested_evidence_topics
+        assert "magnesium_and_sleep" in topics
+        assert "alcohol_and_sleep" in topics
+
+    def test_hrv_strong_downtrend_maps_to_alcohol_and_stress(self):
+        out = analyze(_trend_payload(hrv_recent=44.0, hrv_baseline=55.0, hrv_today=55.0))
+        topics = out.suggested_evidence_topics
+        assert "low_hrv" in topics
+        assert "alcohol_and_hrv" in topics
+        assert "stress_and_hrv" in topics
+
+    def test_topics_are_deduped_and_ordered(self):
+        # Multiple signals produce overlapping topics; result preserves first
+        # appearance order and dedupes.
+        out = analyze(_input(
+            rhr=(75, 55, 58, 65, 28),       # → elevated_resting_hr
+            hrv=(35, 50, 55, 60, 28),       # → low_hrv
+            sleep=(5.5, 7.0, 7.5, 8.0, 28), # → insufficient_sleep + caffeine_and_sleep
+        ))
+        topics = out.suggested_evidence_topics
+        # Order matches signal emission order: RHR → HRV → sleep
+        assert topics.index("elevated_resting_hr") < topics.index("low_hrv")
+        assert topics.index("low_hrv") < topics.index("insufficient_sleep")
+        # Dedupe: each topic appears at most once
+        assert len(topics) == len(set(topics))

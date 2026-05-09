@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-from app.services.evidence_service import insert_card_draft, retrieve_for_context
+from app.services.evidence_service import fetch_by_topics, insert_card_draft, retrieve_for_context
 
 
 def _query_chain(execute_data):
@@ -157,3 +157,47 @@ class TestInsertCardDraft:
         assert insert_args["review_status"] == "draft"
         assert insert_args["version"] == 1
         assert insert_args["topic"] == "low_hrv"
+
+
+class TestFetchByTopics:
+    def test_empty_topics_short_circuits(self):
+        sb = MagicMock()
+        result = fetch_by_topics(topics=[], supabase=sb)
+        assert result == []
+        sb.table.assert_not_called()
+
+    def test_returns_cards_in_engine_topic_order(self):
+        # DB returns rows in arbitrary order; we re-rank to match the topic
+        # priority the engine emitted. This is what makes the most-relevant
+        # card per signal land first on the daily recovery card.
+        rows = [
+            {"id": "c-mag", "topic": "magnesium_and_sleep", "review_status": "reviewed"},
+            {"id": "c-rhr", "topic": "elevated_resting_hr", "review_status": "reviewed"},
+            {"id": "c-hrv", "topic": "low_hrv", "review_status": "reviewed"},
+        ]
+        chain = _query_chain(rows)
+        sb = _supabase_for_table(chain)
+
+        result = fetch_by_topics(
+            topics=["elevated_resting_hr", "low_hrv", "magnesium_and_sleep"],
+            supabase=sb,
+        )
+        assert [c["id"] for c in result] == ["c-rhr", "c-hrv", "c-mag"]
+
+    def test_dedupes_cards_appearing_under_multiple_topics(self):
+        # Same card id surfaced twice (duplicate row from DB) — only one in result.
+        rows = [
+            {"id": "c-1", "topic": "low_hrv", "review_status": "reviewed"},
+            {"id": "c-1", "topic": "low_hrv", "review_status": "reviewed"},
+        ]
+        chain = _query_chain(rows)
+        sb = _supabase_for_table(chain)
+        result = fetch_by_topics(topics=["low_hrv"], supabase=sb)
+        assert len(result) == 1
+
+    def test_unknown_topics_yield_empty(self):
+        # Topics with no matching reviewed content → empty result, no crash.
+        chain = _query_chain([])
+        sb = _supabase_for_table(chain)
+        result = fetch_by_topics(topics=["topic_that_does_not_exist"], supabase=sb)
+        assert result == []

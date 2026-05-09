@@ -311,6 +311,7 @@ def _persist_summary(
         "suggested_focus_areas": output.suggested_focus_areas,
         "subjective_state_alignment": output.subjective_state_alignment,
         "missing_data_warnings": output.missing_data_warnings,
+        "suggested_evidence_topics": output.suggested_evidence_topics,
         "input_snapshot": engine_input.model_dump(),
         "rules_version": output.rules_version,
     }
@@ -335,6 +336,7 @@ def _persist_summary(
         suggested_focus_areas=output.suggested_focus_areas,
         subjective_state_alignment=output.subjective_state_alignment,
         missing_data_warnings=output.missing_data_warnings,
+        suggested_evidence_topics=output.suggested_evidence_topics,
         rules_version=output.rules_version,
         created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
             if row.get("created_at") else datetime.utcnow(),
@@ -371,6 +373,24 @@ def run_recovery_analysis(
     )
 
 
+def fetch_evidence_for_summary(
+    *,
+    summary: RecoverySummary,
+    supabase: Client,
+    limit: int = 6,
+) -> list[dict]:
+    """Resolve summary.suggested_evidence_topics → reviewed evidence_cards rows.
+    Returns [] when the topic list is empty or no reviewed content exists yet."""
+    from app.services.evidence_service import fetch_by_topics
+    if not summary.suggested_evidence_topics:
+        return []
+    return fetch_by_topics(
+        topics=summary.suggested_evidence_topics,
+        supabase=supabase,
+        limit=limit,
+    )
+
+
 def fetch_today_recovery(
     *,
     user_id: str,
@@ -404,6 +424,7 @@ def fetch_today_recovery(
         suggested_focus_areas=row.get("suggested_focus_areas") or [],
         subjective_state_alignment=row.get("subjective_state_alignment") or "neutral",
         missing_data_warnings=row.get("missing_data_warnings") or [],
+        suggested_evidence_topics=row.get("suggested_evidence_topics") or [],
         rules_version=row.get("rules_version") or RULES_VERSION,
         created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
             if row.get("created_at") else datetime.utcnow(),

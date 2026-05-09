@@ -98,6 +98,14 @@ class RecoverySummary(BaseModel):
     suggested_focus_areas: list[str]
     subjective_state_alignment: str
     missing_data_warnings: list[str]
+    suggested_evidence_topics: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Evidence-library topics the engine suggests retrieving for this "
+            "summary. Mobile reads this to render the daily recovery card's "
+            "근거 section. Empty for fresh / insufficient_data states."
+        ),
+    )
     rules_version: str
     created_at: datetime
 
@@ -114,11 +122,37 @@ class RecoveryAnalyzeResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class EvidenceCardRef(BaseModel):
+    """Trimmed evidence_cards row eagerly fetched for the daily recovery card.
+
+    The full row carries author / review metadata not needed for rendering;
+    this projection keeps the /v1/recovery/today payload small while giving
+    the mobile UI everything it needs to render the 근거 section without a
+    second round-trip. When mobile wants the full card it can fetch by id."""
+
+    id: str
+    topic: str
+    claim: str
+    evidence_level: str
+    source_type: str
+    supplement_note: Optional[str] = None
+    related_metrics: list[str] = Field(default_factory=list)
+    recommended_response: list[str] = Field(default_factory=list)
+
+
 class RecoveryTodayResponse(BaseModel):
     """Latest recovery summary for the user. May be null if none exist yet."""
 
     summary: Optional[RecoverySummary] = None
     as_of: Optional[date] = None
+    evidence_cards: list[EvidenceCardRef] = Field(
+        default_factory=list,
+        description=(
+            "Reviewed evidence cards matching summary.suggested_evidence_topics. "
+            "Empty when status is fresh / insufficient_data, when no topics "
+            "have content in the live library, or when the summary itself is null."
+        ),
+    )
 
 
 # Convenience: re-export the engine output for callers that want the raw shape.

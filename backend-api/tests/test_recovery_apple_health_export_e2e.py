@@ -90,6 +90,14 @@ class _FakeQuery:
         self._filters.append(("lte", col, val))
         return self
 
+    def in_(self, col, vals):
+        self._filters.append(("in", col, list(vals)))
+        return self
+
+    def contains(self, col, vals):
+        self._filters.append(("contains", col, list(vals)))
+        return self
+
     def order(self, col, desc=False):
         self._order = (col, desc)
         return self
@@ -152,6 +160,16 @@ class _FakeQuery:
                 result = [r for r in result if (r.get(col) or "") >= val]
             elif op == "lte":
                 result = [r for r in result if (r.get(col) or "") <= val]
+            elif op == "in":
+                result = [r for r in result if r.get(col) in val]
+            elif op == "contains":
+                # JSONB array intersection — keep rows whose array contains
+                # any of the requested values.
+                def _arr_intersects(row_val, needles):
+                    if not isinstance(row_val, list):
+                        return False
+                    return any(n in row_val for n in needles)
+                result = [r for r in result if _arr_intersects(r.get(col), val)]
         if self._order:
             col, desc = self._order
             result.sort(key=lambda r: r.get(col) or "", reverse=desc)
@@ -342,6 +360,107 @@ def test_stage_rich_fixture_routes_deep_sleep_into_input_snapshot(
     # Deep sleep baseline should have meaningful coverage from the fixture.
     deep = metrics["deep_sleep_hours"]
     assert deep["n_days"] >= 20
+
+
+def test_recovery_summary_persists_suggested_evidence_topics(
+    export_payload, fake_supabase
+):
+    """When the engine emits caution signals, suggested_evidence_topics flows
+    through to the persisted recovery_summaries row and back out via fetch.
+    Pre-seed the fake DB with synthetic baseline that triggers HRV decrease so
+    a reliable topic emerges even without HRV in the fixture."""
+    # Seed a 14-day baseline with normal HRV plus today's row with low HRV.
+    today_iso = "2025-04-04"
+    seed_rows = []
+    for i in range(28, 0, -1):
+        d = (date.fromisoformat(today_iso) - __import__("datetime").timedelta(days=i)).isoformat()
+        seed_rows.append({
+            "user_id": USER_ID, "source": "manual", "metric_date": d,
+            "sleep_hours": 7.5, "resting_hr_bpm": 58, "hrv_sdnn_ms": 60,
+            "deep_sleep_hours": None, "rem_sleep_hours": None, "core_sleep_hours": None,
+            "respiration_rate": None, "training_load_7d": None,
+            "hr_p10_bpm": None, "hr_p50_bpm": None, "hr_p90_bpm": None,
+            "workouts_summary": {"count": 0, "total_minutes": 0, "intensity_proxy": 0},
+        })
+    seed_rows.append({
+        "user_id": USER_ID, "source": "manual", "metric_date": today_iso,
+        "sleep_hours": 7.5, "resting_hr_bpm": 58,
+        "hrv_sdnn_ms": 35,  # significantly below baseline P25 → HRV_HIGHLY_DECREASED
+        "deep_sleep_hours": None, "rem_sleep_hours": None, "core_sleep_hours": None,
+        "respiration_rate": None, "training_load_7d": None,
+        "hr_p10_bpm": None, "hr_p50_bpm": None, "hr_p90_bpm": None,
+        "workouts_summary": {"count": 0, "total_minutes": 0, "intensity_proxy": 0},
+    })
+    fake_supabase.tables["wearable_daily_metrics"] = seed_rows
+
+    summary = run_recovery_analysis(
+        user_id=USER_ID, as_of=date.fromisoformat(today_iso),
+        recent_state=None, supabase=fake_supabase,
+    )
+    # HRV_HIGHLY_DECREASED → "low_hrv" topic
+    assert "low_hrv" in summary.suggested_evidence_topics
+
+    # Persistence: read back from the fake DB.
+    persisted = fake_supabase.tables["recovery_summaries"][0]
+    assert "low_hrv" in persisted["suggested_evidence_topics"]
+
+    # Fetch round-trip preserves the field.
+    fetched = fetch_today_recovery(user_id=USER_ID, supabase=fake_supabase)
+    assert fetched is not None
+    assert "low_hrv" in fetched.suggested_evidence_topics
+
+
+def test_today_endpoint_eagerly_resolves_evidence_cards(
+    export_payload, fake_supabase
+):
+    """The /v1/recovery/today path resolves suggested topics → evidence cards
+    in the same response. Seed the fake DB with one reviewed card; verify it
+    surfaces, and verify a topic with no reviewed content yields no card."""
+    from app.services.recovery_service import fetch_evidence_for_summary
+    from app.recovery.models import RecoveryAnalyzerOutput
+
+    # Build a synthetic RecoverySummary-shaped object with evidence topics set.
+    from app.schemas.recovery import RecoverySummary
+    fake_supabase.tables["evidence_cards"] = [
+        {
+            "id": "card-low-hrv-1",
+            "topic": "low_hrv",
+            "review_status": "reviewed",
+            "claim": "HRV가 평소보다 낮을 때는 회복이 부족할 수 있습니다.",
+            "evidence_level": "moderate",
+            "source_type": "expert_summary",
+            "supplement_note": None,
+            "related_metrics": ["hrv_sdnn_ms"],
+            "recommended_response": ["review_sleep"],
+        },
+        {
+            "id": "card-low-hrv-2",
+            "topic": "low_hrv",
+            "review_status": "draft",  # NOT reviewed — must be filtered
+            "claim": "draft card — should never surface.",
+            "evidence_level": "low",
+            "source_type": "expert_summary",
+            "supplement_note": None,
+            "related_metrics": ["hrv_sdnn_ms"],
+            "recommended_response": [],
+        },
+    ]
+
+    summary = RecoverySummary(
+        id="dummy-id", user_id=USER_ID, as_of=date(2025, 4, 4),
+        recovery_status="balanced", uncertainty_level="medium",
+        caution_signals=[], suggested_focus_areas=[],
+        subjective_state_alignment="neutral", missing_data_warnings=[],
+        suggested_evidence_topics=["low_hrv", "topic_no_content_yet"],
+        rules_version="recovery-1.1.0",
+        created_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+    )
+
+    cards = fetch_evidence_for_summary(summary=summary, supabase=fake_supabase)
+    # Only the reviewed card; draft is filtered; missing-content topic returns nothing.
+    assert len(cards) == 1
+    assert cards[0]["id"] == "card-low-hrv-1"
+    assert cards[0]["topic"] == "low_hrv"
 
 
 def test_idempotent_upsert(export_payload, fake_supabase):

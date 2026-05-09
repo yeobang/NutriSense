@@ -86,6 +86,44 @@ def retrieve_for_context(
     return cards
 
 
+def fetch_by_topics(
+    *,
+    topics: list[str],
+    supabase: Client,
+    limit: int = 12,
+) -> list[dict]:
+    """Topic-only retrieval — returns reviewed cards whose `topic` is in the
+    list, deduped, in `topics` order. Thin wrapper around `retrieve_for_context`
+    for the recovery → evidence orchestration path where supplement / medication
+    filtering happens upstream (or not at all).
+
+    Returns [] for empty input — callers can pass the engine's
+    `suggested_evidence_topics` directly without an outer guard.
+    """
+    if not topics:
+        return []
+    cards = retrieve_for_context(
+        active_topics=topics,
+        supabase=supabase,
+        limit=limit,
+    )
+    # retrieve_for_context returns rows in DB order; re-rank to match the
+    # engine's topic order so the most-relevant card per signal lands first.
+    by_topic: dict[str, list[dict]] = {t: [] for t in topics}
+    for c in cards:
+        t = c.get("topic")
+        if t in by_topic:
+            by_topic[t].append(c)
+    ordered: list[dict] = []
+    seen: set[str] = set()
+    for t in topics:
+        for c in by_topic.get(t, []):
+            if c["id"] not in seen:
+                ordered.append(c)
+                seen.add(c["id"])
+    return ordered
+
+
 def insert_card_draft(
     *,
     topic: str,
