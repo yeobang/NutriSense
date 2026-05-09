@@ -26,6 +26,34 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Stack ↔ Recovery join: connect the user's supplements to today's caution
+
+- **Decision**: Close the loop on the "recovery + supplement-stack assistant" product positioning. The engine emits topics like `magnesium_and_sleep` when LOW_DEEP_SLEEP fires; this PR makes that mechanically connect to the user's actual stack — so a strained-day reading shows "마그네슘 글리시네이트 200mg" as a real connection to today's caution, not a generic engine code.
+- **Why now**: All three preceding PRs in the recovery-1.1.0 stack landed engine signal depth + evidence orchestration + the mobile daily-read surface. Without the stack join, the daily card showed the right caution and the right evidence card but never *connected them to what the user is taking right now*. This PR closes that gap.
+- **Backend**:
+  - `schemas/recovery.py`: new `StackInsight` pydantic model `(topic, supplement_log_id, supplement_name, matched_nutrient_name, current_quantity, current_unit, evidence_card_id, evidence_claim)` and a new `RecoveryTodayResponse.stack_insights` field.
+  - `services/recovery_service.py`: new `_TOPIC_SUPPLEMENT_KEYWORDS` dict (KR + EN substrings — `마그네슘`/`magnesium`, `철분`/`철`/`iron`, `카페인`/`caffeine`) and `find_stack_insights_for_summary(user_id, summary, evidence_cards, supabase) -> list[StackInsight]`. Conservative-by-default: a user supplement that doesn't keyword-match a topic produces NO insight, ever. Topics not in the keyword map (alcohol_and_hrv, stress_and_hrv, low_hrv, ...) never produce stack insights — they're exposure/behavior topics, not stack topics.
+  - `api/routes/recovery.py`: `GET /v1/recovery/today` enriched to include `stack_insights` alongside `evidence_cards` in the same response.
+- **Mobile**:
+  - `lib/backend-api.ts`: `StackInsight` type + extension to `RecoveryTodayResponse`.
+  - `lib/recovery-fixture.ts`: synthetic payload now includes one magnesium insight so the fixture-mode demo shows the new section.
+  - `lib/recovery-display.ts`: `stackTopicLabel('magnesium_and_sleep') → '깊은 수면 관련'` plus a `formatDose(quantity, unit)` that returns empty when either is null (CLAUDE.md no-fabricated-numbers rule). Both have raw-code fallbacks.
+  - `components/recovery/RecoveryTodayCard.tsx`: new `<StackInsightRow>` and a `'내 스택 점검'` section rendered between focus chips and evidence cards. Section omitted when no insights — never shown empty.
+  - `app/(tabs)/index.tsx`: stackInsights threaded through from the hook to the card.
+- **Live demo (synthetic stack: magnesium + iron + omega-3, strained day)**:
+  - Engine emits 4 cautions including LOW_DEEP_SLEEP → 6 topics including magnesium_and_sleep → 1 reviewed evidence card → **1 stack insight: 마그네슘 글리시네이트 200mg matched to magnesium_and_sleep with the RCT claim**.
+  - Iron skipped (no training_load caution → iron_and_endurance topic not active).
+  - Omega-3 skipped (not in the keyword map yet — content workflow problem, not a code problem).
+- **Verification**:
+  - `pytest backend-api/tests/test_recovery_apple_health_export_e2e.py test_recovery_engine.py test_recovery_service.py test_evidence_service.py --noconftest` → **88 / 88 pass** (was 84; +4 new tests: keyword match + matched-row shape, no-relevant-topics short-circuit, no-keyword-match short-circuit, fires-without-evidence-card).
+  - `npm test --prefix nutriSenseApp` → **223 / 223 pass** (was 215; +5 stack-display helpers, +3 RecoveryTodayCard new section).
+  - `tsc --noEmit` clean.
+- **Owner**: Claude
+- **What this unblocks**:
+  - First real "Tier 3 research-grounded" product feel — a strained day no longer just *says* "low HRV", it shows the user *which supplement they take* is connected and *what the research says about its dose*.
+  - Pharmacist content backlog can now be measured by "how many topic-supplement keyword pairs cover real stack items in the wild" — productive prioritisation signal.
+  - Future PR: replace keyword matching with `evidence_cards.related_metrics` UUID intersection once the catalog seed matures.
+
 ### 2026-05-10 — Mobile RecoveryTodayCard: wearable-first home tab surface
 
 - **Decision**: Build the user-visible primary surface for the wearable-first product. Every prior PR landed engine + orchestration in the backend; this PR turns it into a screen the user actually sees on the home tab. The component is fixture-driven so it works *today* without B010 (native HealthKit dev build).

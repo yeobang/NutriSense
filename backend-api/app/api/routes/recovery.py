@@ -27,6 +27,7 @@ from app.schemas.recovery import (
 from app.services.recovery_service import (
     fetch_evidence_for_summary,
     fetch_today_recovery,
+    find_stack_insights_for_summary,
     run_recovery_analysis,
     upsert_wearable_rollups,
 )
@@ -116,7 +117,9 @@ async def get_today_recovery(user_id: CurrentUserId) -> RecoveryTodayResponse:
     sb = get_supabase()
     summary = fetch_today_recovery(user_id=user_id, supabase=sb)
     if summary is None:
-        return RecoveryTodayResponse(summary=None, as_of=None, evidence_cards=[])
+        return RecoveryTodayResponse(
+            summary=None, as_of=None, evidence_cards=[], stack_insights=[]
+        )
     cards_raw = fetch_evidence_for_summary(summary=summary, supabase=sb)
     cards = [
         EvidenceCardRef(
@@ -131,6 +134,15 @@ async def get_today_recovery(user_id: CurrentUserId) -> RecoveryTodayResponse:
         )
         for c in cards_raw
     ]
+    stack_insights = find_stack_insights_for_summary(
+        user_id=user_id,
+        summary=summary,
+        evidence_cards=cards_raw,
+        supabase=sb,
+    )
     return RecoveryTodayResponse(
-        summary=summary, as_of=summary.as_of, evidence_cards=cards
+        summary=summary,
+        as_of=summary.as_of,
+        evidence_cards=cards,
+        stack_insights=stack_insights,
     )

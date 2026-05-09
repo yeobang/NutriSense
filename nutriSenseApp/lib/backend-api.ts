@@ -326,10 +326,22 @@ export interface EvidenceCardRef {
   recommended_response: string[];
 }
 
+export interface StackInsight {
+  topic: string;
+  supplement_log_id: string;
+  supplement_name: string;
+  matched_nutrient_name: string;
+  current_quantity?: number | null;
+  current_unit?: string | null;
+  evidence_card_id?: string | null;
+  evidence_claim?: string | null;
+}
+
 export interface RecoveryTodayResponse {
   summary: RecoverySummary | null;
   as_of: string | null;
   evidence_cards: EvidenceCardRef[];
+  stack_insights: StackInsight[];
 }
 
 export function fetchRecoveryToday(session: Session | null) {

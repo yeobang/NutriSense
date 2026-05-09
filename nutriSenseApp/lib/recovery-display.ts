@@ -186,3 +186,35 @@ export function sourceTypeLabel(t: string): string {
  */
 export const RECOVERY_DISCLAIMER =
   '참고용 정보입니다. 진단·처방을 대체하지 않으며, 영양제·약 변경은 전문가와 상담하세요.';
+
+// ---------------------------------------------------------------------------
+// Stack-insight topic — short framing string used by the "내 스택 점검" section
+// ---------------------------------------------------------------------------
+
+const STACK_TOPIC_LABEL: Record<string, string> = {
+  magnesium_and_sleep: '깊은 수면 관련',
+  iron_and_endurance: '지구력·산소운반 관련',
+  caffeine_and_sleep: '수면 영향 가능',
+};
+
+/**
+ * Short Korean tag describing why a topic linked the user's stack to today's
+ * caution. Falls back to the raw topic so unknown topics don't fabricate copy.
+ */
+export function stackTopicLabel(topic: string): string {
+  return STACK_TOPIC_LABEL[topic] ?? topic;
+}
+
+/**
+ * "200mg" / "1 g" / etc. Returns empty string when quantity is missing — the
+ * UI then shows just the supplement name without a fake number.
+ */
+export function formatDose(
+  quantity: number | null | undefined,
+  unit: string | null | undefined,
+): string {
+  if (quantity == null || !unit) return '';
+  // Integer doses render without trailing zeros; decimal-only when needed.
+  const q = Number.isInteger(quantity) ? `${quantity}` : `${quantity}`;
+  return `${q}${unit}`;
+}

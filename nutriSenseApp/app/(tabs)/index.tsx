@@ -85,6 +85,7 @@ export default function DashboardScreen() {
           <RecoveryTodayCard
             summary={recovery.data?.summary ?? null}
             evidenceCards={recovery.data?.evidence_cards ?? []}
+            stackInsights={recovery.data?.stack_insights ?? []}
             isLoading={recovery.isLoading}
             error={recovery.error}
             onRetry={recovery.refetch}

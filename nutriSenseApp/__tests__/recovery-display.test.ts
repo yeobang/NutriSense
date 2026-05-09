@@ -126,3 +126,30 @@ describe('RECOVERY_DISCLAIMER', () => {
     expect(RECOVERY_DISCLAIMER).toContain('전문가');
   });
 });
+
+describe('stack-insight helpers', () => {
+  // These imports are local to keep top-of-file import block minimal.
+  const { stackTopicLabel, formatDose } = require('../lib/recovery-display');
+
+  it('stackTopicLabel maps known topics', () => {
+    expect(stackTopicLabel('magnesium_and_sleep')).toContain('수면');
+    expect(stackTopicLabel('iron_and_endurance')).toContain('지구력');
+  });
+
+  it('stackTopicLabel falls back to raw topic on unknown', () => {
+    expect(stackTopicLabel('totally_made_up')).toBe('totally_made_up');
+  });
+
+  it('formatDose returns "200mg" for integer quantity', () => {
+    expect(formatDose(200, 'mg')).toBe('200mg');
+  });
+
+  it('formatDose returns empty string when quantity is null', () => {
+    expect(formatDose(null, 'mg')).toBe('');
+    expect(formatDose(200, null)).toBe('');
+  });
+
+  it('formatDose preserves decimal quantities', () => {
+    expect(formatDose(1.5, 'g')).toBe('1.5g');
+  });
+});

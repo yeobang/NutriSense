@@ -140,6 +140,30 @@ class EvidenceCardRef(BaseModel):
     recommended_response: list[str] = Field(default_factory=list)
 
 
+class StackInsight(BaseModel):
+    """One row of "your stack overlaps with today's evidence" cross-reference.
+
+    Fired when the recovery engine emits a supplement-relevant topic AND the
+    user has a matching nutrient in their stack. The mobile UI renders these
+    as a separate "내 스택 점검" section so the user sees the connection
+    without having to dig into the AI assistant.
+
+    Matching is intentionally conservative (keyword-based, KR + EN) — if a
+    supplement isn't recognized we say nothing rather than fabricate a link.
+    """
+
+    topic: str = Field(description="Evidence topic that triggered the join, e.g. magnesium_and_sleep.")
+    supplement_log_id: str
+    supplement_name: str = Field(description="Display name from supplement_logs.name.")
+    matched_nutrient_name: str = Field(description="Nutrient entry name that matched the topic keyword.")
+    current_quantity: Optional[float] = None
+    current_unit: Optional[str] = None
+    evidence_card_id: Optional[str] = Field(
+        None, description="Evidence card eagerly joined for this topic, if any reviewed content exists yet."
+    )
+    evidence_claim: Optional[str] = None
+
+
 class RecoveryTodayResponse(BaseModel):
     """Latest recovery summary for the user. May be null if none exist yet."""
 
@@ -151,6 +175,15 @@ class RecoveryTodayResponse(BaseModel):
             "Reviewed evidence cards matching summary.suggested_evidence_topics. "
             "Empty when status is fresh / insufficient_data, when no topics "
             "have content in the live library, or when the summary itself is null."
+        ),
+    )
+    stack_insights: list[StackInsight] = Field(
+        default_factory=list,
+        description=(
+            "Cross-reference between the user's stack and today's caution topics. "
+            "One row per (supplement-relevant topic × matching nutrient) intersection. "
+            "Empty when the user has no stack, no supplement-relevant topics fired, "
+            "or no keyword match — never fabricated."
         ),
     )
 

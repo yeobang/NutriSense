@@ -59,6 +59,19 @@ export function devModeRecoveryFixture(): RecoveryTodayResponse {
       created_at: new Date().toISOString(),
     },
     as_of: today,
+    stack_insights: [
+      {
+        topic: 'magnesium_and_sleep',
+        supplement_log_id: 'fixture-log-magnesium',
+        supplement_name: '마그네슘 글리시네이트 200mg',
+        matched_nutrient_name: '마그네슘 글리시네이트',
+        current_quantity: 200,
+        current_unit: 'mg',
+        evidence_card_id: 'card-magnesium-sleep',
+        evidence_claim:
+          '마그네슘 글리시네이트 200~400mg은 일부 RCT에서 깊은 수면 시간 증가와 연관됩니다.',
+      },
+    ],
     evidence_cards: [
       {
         id: 'card-low-hrv',

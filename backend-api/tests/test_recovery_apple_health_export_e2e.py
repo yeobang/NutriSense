@@ -463,6 +463,148 @@ def test_today_endpoint_eagerly_resolves_evidence_cards(
     assert cards[0]["topic"] == "low_hrv"
 
 
+def test_stack_insights_match_supplement_to_topic(fake_supabase):
+    """When the engine emits magnesium_and_sleep AND the user has magnesium
+    in their stack, find_stack_insights_for_summary surfaces a join row.
+
+    The match is keyword-based (KR + EN) so '마그네슘 글리시네이트' and
+    'Magnesium Glycinate' both fire. Topics with no keyword mapping
+    (alcohol_and_hrv) never produce an insight."""
+    from datetime import datetime, timezone
+    from app.schemas.recovery import RecoverySummary
+    from app.services.recovery_service import find_stack_insights_for_summary
+
+    # Seed: user has magnesium glycinate + omega-3 + alcohol_log (alcohol
+    # isn't a stack item, but we make sure the matcher doesn't latch onto
+    # an unrelated supplement). Use Korean and English names to exercise both.
+    fake_supabase.tables["supplement_logs"] = [
+        {
+            "id": "log-mag",
+            "user_id": USER_ID,
+            "name": "Magnesium Glycinate 200mg",
+            "nutrient_entries": [
+                {"id": "ne-mag-1", "name": "마그네슘 글리시네이트", "quantity": 200, "unit": "mg", "catalog_id": None},
+            ],
+        },
+        {
+            "id": "log-omega",
+            "user_id": USER_ID,
+            "name": "Omega-3 EPA/DHA",
+            "nutrient_entries": [
+                {"id": "ne-omega-1", "name": "Omega-3 EPA", "quantity": 1000, "unit": "mg", "catalog_id": None},
+            ],
+        },
+    ]
+    summary = RecoverySummary(
+        id="rs1", user_id=USER_ID, as_of=date(2025, 4, 4),
+        recovery_status="strained", uncertainty_level="medium",
+        caution_signals=[], suggested_focus_areas=[],
+        subjective_state_alignment="neutral", missing_data_warnings=[],
+        suggested_evidence_topics=["low_hrv", "magnesium_and_sleep", "alcohol_and_sleep"],
+        rules_version="recovery-1.1.0",
+        created_at=datetime.now(timezone.utc),
+    )
+    cards = [
+        {"id": "card-mag", "topic": "magnesium_and_sleep",
+         "claim": "Magnesium 200-400mg may improve deep sleep duration."},
+    ]
+    insights = find_stack_insights_for_summary(
+        user_id=USER_ID, summary=summary, evidence_cards=cards, supabase=fake_supabase
+    )
+    assert len(insights) == 1
+    insight = insights[0]
+    assert insight.topic == "magnesium_and_sleep"
+    assert insight.supplement_log_id == "log-mag"
+    assert insight.matched_nutrient_name == "마그네슘 글리시네이트"
+    assert insight.current_quantity == 200
+    assert insight.current_unit == "mg"
+    assert insight.evidence_card_id == "card-mag"
+    assert insight.evidence_claim is not None and "deep sleep" in insight.evidence_claim
+
+
+def test_stack_insights_returns_empty_when_no_supplement_relevant_topics(fake_supabase):
+    """All emitted topics are exposure-driven (alcohol/stress) — no stack
+    insights should be produced even though the user has supplements."""
+    from datetime import datetime, timezone
+    from app.schemas.recovery import RecoverySummary
+    from app.services.recovery_service import find_stack_insights_for_summary
+
+    fake_supabase.tables["supplement_logs"] = [
+        {"id": "log-1", "user_id": USER_ID, "name": "Magnesium",
+         "nutrient_entries": [{"id": "ne-1", "name": "마그네슘", "quantity": 200, "unit": "mg"}]},
+    ]
+    summary = RecoverySummary(
+        id="rs2", user_id=USER_ID, as_of=date(2025, 4, 4),
+        recovery_status="balanced", uncertainty_level="medium",
+        caution_signals=[], suggested_focus_areas=[],
+        subjective_state_alignment="neutral", missing_data_warnings=[],
+        suggested_evidence_topics=["alcohol_and_hrv", "stress_and_hrv"],
+        rules_version="recovery-1.1.0",
+        created_at=datetime.now(timezone.utc),
+    )
+    insights = find_stack_insights_for_summary(
+        user_id=USER_ID, summary=summary, evidence_cards=[], supabase=fake_supabase
+    )
+    assert insights == []
+
+
+def test_stack_insights_returns_empty_when_no_keyword_match(fake_supabase):
+    """User has supplements but none of them keyword-match the active topic.
+    Result must be empty — never a fabricated link."""
+    from datetime import datetime, timezone
+    from app.schemas.recovery import RecoverySummary
+    from app.services.recovery_service import find_stack_insights_for_summary
+
+    fake_supabase.tables["supplement_logs"] = [
+        {"id": "log-1", "user_id": USER_ID, "name": "Vitamin C 500mg",
+         "nutrient_entries": [{"id": "ne-1", "name": "비타민 C", "quantity": 500, "unit": "mg"}]},
+    ]
+    summary = RecoverySummary(
+        id="rs3", user_id=USER_ID, as_of=date(2025, 4, 4),
+        recovery_status="balanced", uncertainty_level="medium",
+        caution_signals=[], suggested_focus_areas=[],
+        subjective_state_alignment="neutral", missing_data_warnings=[],
+        suggested_evidence_topics=["magnesium_and_sleep"],
+        rules_version="recovery-1.1.0",
+        created_at=datetime.now(timezone.utc),
+    )
+    insights = find_stack_insights_for_summary(
+        user_id=USER_ID, summary=summary, evidence_cards=[], supabase=fake_supabase
+    )
+    assert insights == []
+
+
+def test_stack_insights_fires_without_evidence_card(fake_supabase):
+    """When the topic has no reviewed evidence card yet, the stack insight
+    still surfaces — just without evidence_card_id / evidence_claim. This
+    decouples content (cards) from product mechanics (stack matching)."""
+    from datetime import datetime, timezone
+    from app.schemas.recovery import RecoverySummary
+    from app.services.recovery_service import find_stack_insights_for_summary
+
+    fake_supabase.tables["supplement_logs"] = [
+        {"id": "log-1", "user_id": USER_ID, "name": "Iron 18mg",
+         "nutrient_entries": [{"id": "ne-1", "name": "철분", "quantity": 18, "unit": "mg"}]},
+    ]
+    summary = RecoverySummary(
+        id="rs4", user_id=USER_ID, as_of=date(2025, 4, 4),
+        recovery_status="balanced", uncertainty_level="medium",
+        caution_signals=[], suggested_focus_areas=[],
+        subjective_state_alignment="neutral", missing_data_warnings=[],
+        suggested_evidence_topics=["iron_and_endurance"],
+        rules_version="recovery-1.1.0",
+        created_at=datetime.now(timezone.utc),
+    )
+    insights = find_stack_insights_for_summary(
+        user_id=USER_ID, summary=summary, evidence_cards=[], supabase=fake_supabase
+    )
+    assert len(insights) == 1
+    assert insights[0].topic == "iron_and_endurance"
+    assert insights[0].matched_nutrient_name == "철분"
+    assert insights[0].evidence_card_id is None
+    assert insights[0].evidence_claim is None
+
+
 def test_idempotent_upsert(export_payload, fake_supabase):
     """Re-uploading the same rollups must not duplicate rows; the second call
     upserts on (user_id, source, metric_date)."""

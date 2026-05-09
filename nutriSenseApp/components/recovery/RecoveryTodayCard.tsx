@@ -35,6 +35,7 @@ import type {
   CautionSignal,
   EvidenceCardRef,
   RecoverySummary,
+  StackInsight,
 } from '@/lib/backend-api';
 import {
   alignmentLabel,
@@ -42,8 +43,10 @@ import {
   cautionLabel,
   evidenceLevelLabel,
   focusLabel,
+  formatDose,
   RECOVERY_DISCLAIMER,
   sourceTypeLabel,
+  stackTopicLabel,
   statusDisplay,
   uncertaintyLabel,
 } from '@/lib/recovery-display';
@@ -51,6 +54,7 @@ import {
 interface Props {
   summary: RecoverySummary | null;
   evidenceCards: EvidenceCardRef[];
+  stackInsights?: StackInsight[];
   isLoading: boolean;
   error: Error | null;
   onRetry: () => void;
@@ -59,6 +63,7 @@ interface Props {
 export function RecoveryTodayCard({
   summary,
   evidenceCards,
+  stackInsights = [],
   isLoading,
   error,
   onRetry,
@@ -72,7 +77,13 @@ export function RecoveryTodayCard({
   if (!summary || summary.recovery_status === 'insufficient_data') {
     return <ColdStartState />;
   }
-  return <ReadyState summary={summary} evidenceCards={evidenceCards} />;
+  return (
+    <ReadyState
+      summary={summary}
+      evidenceCards={evidenceCards}
+      stackInsights={stackInsights}
+    />
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -120,9 +131,11 @@ function ColdStartState() {
 function ReadyState({
   summary,
   evidenceCards,
+  stackInsights,
 }: {
   summary: RecoverySummary;
   evidenceCards: EvidenceCardRef[];
+  stackInsights: StackInsight[];
 }) {
   const status = statusDisplay(summary.recovery_status);
   const align = alignmentLabel(summary.subjective_state_alignment);
@@ -172,6 +185,16 @@ function ReadyState({
         </View>
       ) : null}
 
+      {/* Stack ↔ recovery cross-reference */}
+      {stackInsights.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>내 스택 점검</Text>
+          {stackInsights.map((insight) => (
+            <StackInsightRow key={`${insight.topic}-${insight.supplement_log_id}`} insight={insight} />
+          ))}
+        </View>
+      ) : null}
+
       {/* Evidence cards */}
       {evidenceCards.length > 0 ? (
         <View style={styles.section}>
@@ -198,6 +221,29 @@ function CautionRow({ signal }: { signal: CautionSignal }) {
       <Ionicons name="warning-outline" size={16} color={Colors.warning} />
       <Text style={styles.cautionText}>{cautionLabel(signal)}</Text>
       {delta ? <Text style={styles.cautionDelta}>{delta}</Text> : null}
+    </View>
+  );
+}
+
+function StackInsightRow({ insight }: { insight: StackInsight }) {
+  const dose = formatDose(insight.current_quantity, insight.current_unit);
+  return (
+    <View style={styles.stackRow} testID={`stack-insight-${insight.supplement_log_id}`}>
+      <Ionicons name="medical-outline" size={16} color={Colors.primary} />
+      <View style={styles.stackBody}>
+        <View style={styles.stackHeaderRow}>
+          <Text style={styles.stackName} numberOfLines={1}>
+            {insight.matched_nutrient_name || insight.supplement_name}
+          </Text>
+          {dose ? <Text style={styles.stackDose}>{dose}</Text> : null}
+        </View>
+        <Text style={styles.stackTopic}>{stackTopicLabel(insight.topic)}</Text>
+        {insight.evidence_claim ? (
+          <Text style={styles.stackClaim} numberOfLines={2}>
+            {insight.evidence_claim}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -317,6 +363,43 @@ const styles = StyleSheet.create({
   chipText: {
     ...Typography.caption,
     color: Colors.primary,
+  },
+  stackRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  stackBody: {
+    flex: 1,
+    marginLeft: Spacing.sm,
+  },
+  stackHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  stackName: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+    flex: 1,
+    fontWeight: '600',
+  },
+  stackDose: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  stackTopic: {
+    ...Typography.caption,
+    color: Colors.primary,
+    marginTop: 2,
+  },
+  stackClaim: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    marginTop: 4,
+    lineHeight: 16,
   },
   evidenceRow: {
     paddingVertical: Spacing.sm,

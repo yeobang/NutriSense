@@ -30,8 +30,34 @@ from app.recovery.models import (
 )
 from app.schemas.recovery import (
     RecoverySummary,
+    StackInsight,
     WearableDailyRollup,
 )
+
+
+# ---------------------------------------------------------------------------
+# Stack ↔ Recovery join — keyword matcher
+# ---------------------------------------------------------------------------
+# Per topic, the candidate ingredient name fragments to match against user
+# nutrient entries (case-insensitive substring). KR + EN both included so a
+# user-edited name like "마그네슘 글리시네이트" or "Magnesium Glycinate" both
+# match magnesium_and_sleep. Topics not in this map don't generate stack
+# insights — that's deliberate (alcohol_and_hrv is exposure-driven, not stack).
+_TOPIC_SUPPLEMENT_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "magnesium_and_sleep":  ("magnesium", "마그네슘"),
+    "iron_and_endurance":   ("iron", "철분", "철"),
+    "caffeine_and_sleep":   ("caffeine", "카페인"),
+    # Topics added later (vitamin_d, omega_3, etc.) just need a row here —
+    # no other code change. Keep the keyword lists short to avoid false matches.
+}
+
+
+def _name_matches_keywords(name: str, keywords: tuple[str, ...]) -> bool:
+    """Case-insensitive substring match against any of the keywords."""
+    if not name:
+        return False
+    lower = name.lower()
+    return any(kw.lower() in lower for kw in keywords)
 
 logger = logging.getLogger(__name__)
 
@@ -389,6 +415,89 @@ def fetch_evidence_for_summary(
         supabase=supabase,
         limit=limit,
     )
+
+
+def find_stack_insights_for_summary(
+    *,
+    user_id: str,
+    summary: RecoverySummary,
+    evidence_cards: list[dict],
+    supabase: Client,
+) -> list[StackInsight]:
+    """Cross-reference the user's stack with the engine's suggested topics.
+
+    For each topic in `summary.suggested_evidence_topics` that has a known
+    supplement-keyword mapping, find every nutrient_entry whose name matches
+    and emit one StackInsight. Each insight is also joined to the matching
+    reviewed evidence card (passed in to avoid a second DB call) when one
+    exists. Returns [] when:
+      - the topic list is empty, OR
+      - no topic has a known supplement keyword, OR
+      - the user has no stack, OR
+      - no nutrient name matches any keyword.
+
+    Conservative-by-default: a user supplement that doesn't keyword-match a
+    topic produces NO insight — never a fabricated link.
+    """
+    candidate_topics = [
+        t for t in summary.suggested_evidence_topics
+        if t in _TOPIC_SUPPLEMENT_KEYWORDS
+    ]
+    if not candidate_topics:
+        return []
+
+    # Fetch the user's active stack with nested nutrient entries. The select
+    # mirrors what ai_service uses, but we pull the nutrient_entry id +
+    # quantity + unit so we can render the dose comparison later.
+    try:
+        stack_resp = (
+            supabase.table("supplement_logs")
+            .select("id, name, nutrient_entries(id, name, quantity, unit, catalog_id)")
+            .eq("user_id", user_id)
+            .execute()
+        )
+        stack_rows = stack_resp.data or []
+    except Exception as exc:
+        logger.warning("Failed to fetch supplement stack for user %s: %s", user_id, exc)
+        return []
+
+    # Index evidence cards by topic for O(1) lookup.
+    cards_by_topic: dict[str, dict] = {}
+    for c in evidence_cards:
+        topic = c.get("topic")
+        if topic and topic not in cards_by_topic:
+            cards_by_topic[topic] = c
+
+    insights: list[StackInsight] = []
+    seen: set[tuple[str, str]] = set()  # (topic, nutrient_entry_id) — dedupe across logs
+
+    for topic in candidate_topics:
+        keywords = _TOPIC_SUPPLEMENT_KEYWORDS[topic]
+        card = cards_by_topic.get(topic)
+        for log in stack_rows:
+            log_id = log.get("id")
+            log_name = log.get("name") or ""
+            for entry in (log.get("nutrient_entries") or []):
+                entry_name = entry.get("name") or ""
+                if not _name_matches_keywords(entry_name, keywords):
+                    continue
+                key = (topic, str(entry.get("id")))
+                if key in seen:
+                    continue
+                seen.add(key)
+                insights.append(
+                    StackInsight(
+                        topic=topic,
+                        supplement_log_id=str(log_id),
+                        supplement_name=log_name,
+                        matched_nutrient_name=entry_name,
+                        current_quantity=entry.get("quantity"),
+                        current_unit=entry.get("unit"),
+                        evidence_card_id=str(card["id"]) if card else None,
+                        evidence_claim=card.get("claim") if card else None,
+                    )
+                )
+    return insights
 
 
 def fetch_today_recovery(

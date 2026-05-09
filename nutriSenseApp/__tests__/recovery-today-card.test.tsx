@@ -192,3 +192,66 @@ describe('RecoveryTodayCard — ready state', () => {
     expect(queryByText('점검해볼 것')).toBeNull();
   });
 });
+
+describe('RecoveryTodayCard — stack insights section', () => {
+  it('renders the section when stack insights are provided', () => {
+    const fixture = devModeRecoveryFixture();
+    const { getByText, getByTestId } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={fixture.evidence_cards}
+        stackInsights={fixture.stack_insights}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+      />,
+    );
+    expect(getByText('내 스택 점검')).toBeTruthy();
+    // matched_nutrient_name is rendered (the user's actual stack item)
+    expect(getByText('마그네슘 글리시네이트')).toBeTruthy();
+    // Dose
+    expect(getByText('200mg')).toBeTruthy();
+    // Topic tag in Korean (not raw 'magnesium_and_sleep')
+    expect(getByText(/수면 관련/)).toBeTruthy();
+    // Stable testID for the row
+    expect(getByTestId('stack-insight-fixture-log-magnesium')).toBeTruthy();
+  });
+
+  it('omits the section when no stack insights are present', () => {
+    const fixture = devModeRecoveryFixture();
+    const { queryByText } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={fixture.evidence_cards}
+        stackInsights={[]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+      />,
+    );
+    expect(queryByText('내 스택 점검')).toBeNull();
+  });
+
+  it('renders insight without dose when quantity is null', () => {
+    const fixture = devModeRecoveryFixture();
+    const insightNoDose = {
+      ...fixture.stack_insights[0],
+      current_quantity: null,
+      current_unit: null,
+      evidence_claim: null,
+    };
+    const { queryByText, getByText } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={[]}
+        stackInsights={[insightNoDose]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+      />,
+    );
+    // Name still renders, dose does not
+    expect(getByText('마그네슘 글리시네이트')).toBeTruthy();
+    expect(queryByText('200mg')).toBeNull();
+  });
+});
