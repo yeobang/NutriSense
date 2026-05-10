@@ -52,6 +52,18 @@ jest.mock('@/hooks/useRecoveryToday', () => ({
   }),
 }));
 
+// Same for the recent-state prompt — its hook talks to supabase directly
+// and is exercised in its own suite.
+jest.mock('@/hooks/useRecentStateToday', () => ({
+  useRecentStateToday: () => ({
+    loggedToday: true, // hide the banner in dashboard tests by default
+    todayRowId: null,
+    isLoading: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
+}));
+
 jest.mock('@/components/shared/SkeletonLoader', () => {
   const React = require('react');
   const { View } = require('react-native');

@@ -16,7 +16,9 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSupplementLogs';
 import { useProfile } from '@/hooks/useProfile';
 import { useRecoveryToday } from '@/hooks/useRecoveryToday';
+import { useRecentStateToday } from '@/hooks/useRecentStateToday';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
+import { RecentStatePromptCard } from '@/components/recovery/RecentStatePromptCard';
 import { RecoveryTodayCard } from '@/components/recovery/RecoveryTodayCard';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
 
@@ -28,6 +30,7 @@ export default function DashboardScreen() {
   const { profile } = useProfile();
   const { logs, isLoading: logsLoading } = useSupplementLogs();
   const recovery = useRecoveryToday();
+  const recentState = useRecentStateToday();
   const fadeIn = useRef(new Animated.Value(0)).current;
 
   const displayName = profile?.full_name ?? null;
@@ -67,6 +70,15 @@ export default function DashboardScreen() {
         </LinearGradient>
 
         <Animated.View style={{ opacity: fadeIn }}>
+          {/* Daily subjective-state prompt — only renders when the user
+              hasn't logged today. Drives subjective_state_alignment in the
+              recovery engine away from `neutral`. */}
+          <RecentStatePromptCard
+            loggedToday={recentState.loggedToday}
+            isLoading={recentState.isLoading}
+            error={recentState.error}
+          />
+
           {/* Today's recovery — wearable-first primary surface (CLAUDE.md
               wearable-recovery-spec). Renders skeleton / cold-start / error /
               ready states from the deterministic engine output + matched

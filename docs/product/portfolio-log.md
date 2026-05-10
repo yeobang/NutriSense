@@ -26,6 +26,24 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Daily subjective-state prompt + home tab cleanup
+
+- **Two follow-up PRs after the stack-join landing**:
+  1. **Legacy fabricated UI removed**. The home tab still carried a `82/100 +6 from yesterday` score card with a ScoreRing AND a 3-up stats row showing `taken: N` (which was actually total stack length — misleading) and `streak: 12d` (hardcoded). Both contradicted CLAUDE.md no-fabricated-numbers. Removed the components + their styles + the markup. The RecoveryTodayCard is now the unambiguous primary surface. Translation keys kept in the language map because other screens still reference some — trivially removable in a follow-up. -126/+8 lines, single file.
+  2. **Daily subjective-state prompt**. New `useRecentStateToday` hook reads `recent_state_logs` with today-midnight cutoff (RLS own row only). New `RecentStatePromptCard` renders *above* the RecoveryTodayCard *only* when `loggedToday=false` AND `!isLoading` AND `!error` — conservative-by-default so the user is never nagged after they've logged. Tap → existing `/recent-state-capture` screen.
+- **Why the prompt matters for the engine**: `subjective_state_alignment` only fires meaningfully when the user has reported at least one of fatigue / poor_sleep / stress / soreness / low_appetite. Without this prompt, every reading would land at `neutral` because the user never inputs anything — the divergent / consistent uncertainty bumps the engine was designed for would never trigger. This closes the wearable-data ↔ subjective-data loop the spec already had wired but the UI never invited the user into.
+- **Verification**:
+  - `npm test --prefix nutriSenseApp` → **233 / 233 pass** (was 223; +10: 5 RecentStatePromptCard render tests covering all 4 visibility branches + tap routing, 5 useRecentStateToday hook tests covering today-cutoff filter, error fallback, no-user short-circuit).
+  - `tsc --noEmit` clean. No backend changes.
+- **Owner**: Claude
+- **Today's arc**: 5 PRs landed end-to-end:
+  1. Engine signal-depth (HRV trend + sleep stages + HR distribution, recovery-1.1.0)
+  2. Recovery → Evidence Library auto-orchestration
+  3. Stack ↔ Recovery keyword join
+  4. Legacy fabricated UI cleanup
+  5. Daily subjective-state prompt
+- **Where this leaves us**: Phase A/B of the wearable-first shipping plan is now code-complete from a single-developer standpoint. Still gated on the two external dependencies for production: B010 native HealthKit dev build (needs EAS + Apple Developer setup) and pharmacist review of evidence-library content (target 30 reviewed cards before public TestFlight).
+
 ### 2026-05-10 — Stack ↔ Recovery join: connect the user's supplements to today's caution
 
 - **Decision**: Close the loop on the "recovery + supplement-stack assistant" product positioning. The engine emits topics like `magnesium_and_sleep` when LOW_DEEP_SLEEP fires; this PR makes that mechanically connect to the user's actual stack — so a strained-day reading shows "마그네슘 글리시네이트 200mg" as a real connection to today's caution, not a generic engine code.
