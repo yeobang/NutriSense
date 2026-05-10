@@ -26,6 +26,23 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Evidence library draft seed (30 candidate cards)
+
+- **Decision**: Stock the pharmacist review queue with 30 candidate evidence cards across 13 topics, all in `review_status='draft'`. Pharmacists / nutritionists can now start the curation workflow with real content rather than a blank slate.
+- **Topic coverage**: every topic the recovery-1.1.0 engine emits via `_EVIDENCE_TOPICS_BY_CODE` is seeded (10/10 engine-mapped topics) plus three supportive topics (`iron_and_endurance`, `omega_3_and_recovery`, `vitamin_d_and_recovery`) that surface through the stack-keyword path or AI service context retrieval rather than direct caution-code mapping.
+- **Evidence-level distribution** (intentionally conservative): `moderate` 24, `consensus_guideline` 3, `low` 3. No `high` claims — that's a high bar that requires multiple meta-analyses and the pharmacist to verify.
+- **Citation discipline**: `source_references` is a single `'REVIEW_REQUIRED — pharmacist to attach citation'` placeholder per row. The migration deliberately does NOT pretend to cite specific papers we haven't verified. The pharmacist attaches real PMID / DOI / institutional URL during review and bumps the row to `reviewed`.
+- **Safety**: RLS only exposes `review_status='reviewed'` rows to authenticated users (existing policy from `20260504000200_evidence_review_schema.sql`). Drafting these never leaks unverified content. Service_role tooling for review can read all rows for the curation UI.
+- **Idempotency**: each insert is gated by `WHERE NOT EXISTS (topic, claim)` so re-running the migration never duplicates. The whole block runs inside a `DO $$ … $$` PL/pgSQL block with the seed array dollar-quoted as `$seeds$`.
+- **Korean-only**: every claim and supplement_note is in Korean per the wearable-first product direction. When the product expands beyond KR, a follow-up migration adds a `language` column + translation rows.
+- **What this unblocks**:
+  - Pharmacist content curation can start *immediately* — they have 30 concrete drafts to vet rather than a blank slate.
+  - Live recovery flows (especially HRV trend / sleep stage cautions) will surface real cards once even 5-10 drafts get promoted.
+  - The seed is the empirical source-of-truth for what topics the system actually needs content on.
+- **Verification**: JSON parses cleanly (30 entries via `python3 -c "json.loads(...)"`). No app-tier test changes — this is data, not code. Migration is run-once on `supabase db push`; the post-insert RAISE NOTICE prints the resulting draft count.
+- **Owner**: Claude
+- **Links**: [`supabase/migrations/20260510000200_evidence_cards_draft_seed.sql`](../../supabase/migrations/20260510000200_evidence_cards_draft_seed.sql)
+
 ### 2026-05-10 — Daily subjective-state prompt + home tab cleanup
 
 - **Two follow-up PRs after the stack-join landing**:
