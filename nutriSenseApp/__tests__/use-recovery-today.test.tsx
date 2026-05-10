@@ -23,6 +23,13 @@ jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ session: mockSession, isLoading: mockAuthLoading }),
 }));
 
+jest.mock('expo-router', () => {
+  const React = require('react');
+  return {
+    useFocusEffect: (cb: any) => React.useEffect(() => cb(), []),
+  };
+});
+
 const mockFetchRecoveryToday = jest.fn();
 jest.mock('@/lib/backend-api', () => ({
   fetchRecoveryToday: (...args: any[]) => mockFetchRecoveryToday(...args),

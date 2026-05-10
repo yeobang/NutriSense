@@ -11,7 +11,9 @@
  * `created_at >= today user-local midnight` as the "today" filter — same
  * shape the spec expects.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -74,9 +76,14 @@ export function useRecentStateToday(): UseRecentStateTodayResult {
     setIsLoading(false);
   }, [user, authLoading]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // useFocusEffect doubles as the mount loader and the "user just saved
+  // subjective state, recheck whether today is logged" trigger so the
+  // prompt disappears on return without a manual refresh.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   return { loggedToday, todayRowId, isLoading, error, refetch: load };
 }

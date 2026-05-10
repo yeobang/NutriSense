@@ -13,6 +13,15 @@ jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUserState, isLoading: mockAuthLoading }),
 }));
 
+// useFocusEffect requires a navigation container at runtime; stub it to a
+// useEffect-equivalent so the hook compiles in tests without that context.
+jest.mock('expo-router', () => {
+  const React = require('react');
+  return {
+    useFocusEffect: (cb: any) => React.useEffect(() => cb(), []),
+  };
+});
+
 const mockData: any[] = [];
 let mockError: any = null;
 const mockSelect = jest.fn();

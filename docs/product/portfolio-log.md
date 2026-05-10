@@ -26,6 +26,19 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Analyze-on-save feedback loop + focus refetch
+
+- **Decision**: Close the UX gap where the user logs subjective state on `/recent-state-capture` but the home tab card stays stale until the next nightly recovery cron. The user just told the system "I'm tired today" — they should see the alignment update *now*, not tomorrow morning.
+- **Stack**:
+  - [`lib/backend-api.ts`](../../nutriSenseApp/lib/backend-api.ts): new `triggerRecoveryAnalyze(session, recentState?)` client that POSTs to `/v1/recovery/analyze` with the just-saved subjective input. New `RecentStateInputBody` + `RecoveryAnalyzeResponseBody` types.
+  - [`app/recent-state-capture.tsx`](../../nutriSenseApp/app/recent-state-capture.tsx): after the supabase insert succeeds, calls `triggerRecoveryAnalyze` with the same `selected` state. Wrapped in try/catch so analyze failures (network blip, backend down) don't block the user from leaving the screen — the nightly cron picks the row up regardless.
+  - [`hooks/useRecoveryToday.ts`](../../nutriSenseApp/hooks/useRecoveryToday.ts) + [`hooks/useRecentStateToday.ts`](../../nutriSenseApp/hooks/useRecentStateToday.ts): replaced the `useEffect` mount loaders with `useFocusEffect` (from `expo-router`). `useFocusEffect` fires on initial mount AND on every subsequent focus, so navigating back from the capture screen immediately refetches both the recovery card and the prompt banner — the prompt disappears, the card shows updated alignment, no manual reload.
+- **Why useFocusEffect over useEffect+manual refetch**: cleaner ergonomics for callers (no need to plumb a `refetch()` reference across the navigation boundary) and survives future re-mount edge cases where Expo Router keeps tab screens alive across navigations.
+- **Tests**: both hook test files now mock `expo-router.useFocusEffect` as `(cb) => useEffect(() => cb(), [])` — no NavigationContainer required for the test renderer, behavior matches production at mount time. No new test counts added — this is a refactor, not a feature addition.
+- **Verification**: `npm test --prefix nutriSenseApp` → **233 / 233 pass** (unchanged), tsc clean.
+- **Owner**: Claude
+- **Caveat**: when the user edits today's state a *second* time, the screen currently inserts a new row instead of updating the existing one. Reading `useRecentStateToday.todayRowId` to decide insert-vs-update is a follow-up.
+
 ### 2026-05-10 — Evidence library draft seed (30 candidate cards)
 
 - **Decision**: Stock the pharmacist review queue with 30 candidate evidence cards across 13 topics, all in `review_status='draft'`. Pharmacists / nutritionists can now start the curation workflow with real content rather than a blank slate.

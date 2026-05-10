@@ -20,7 +20,9 @@
  *   error: Error     → render error UI with retry button
  *   summary != null  → render the daily-read card
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -73,9 +75,14 @@ export function useRecoveryToday(): UseRecoveryTodayResult {
     }
   }, [session, authLoading]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // useFocusEffect fires on initial mount AND on every subsequent focus,
+  // so it doubles as the mount loader and the "user came back from
+  // /recent-state-capture, refresh the card" trigger.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   return { data, isLoading, error, refetch: load };
 }

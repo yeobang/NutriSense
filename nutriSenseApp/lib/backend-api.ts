@@ -347,3 +347,34 @@ export interface RecoveryTodayResponse {
 export function fetchRecoveryToday(session: Session | null) {
   return backendFetch<RecoveryTodayResponse>('/v1/recovery/today', session);
 }
+
+export interface RecentStateInputBody {
+  fatigue?: boolean;
+  poor_sleep?: boolean;
+  stress?: boolean;
+  soreness?: boolean;
+  low_appetite?: boolean;
+}
+
+export interface RecoveryAnalyzeResponseBody {
+  recovery_summary_id: string;
+  summary: RecoverySummary;
+}
+
+/**
+ * Trigger an analyzer run for today (server-side resolves as_of) with the
+ * just-saved subjective state. Used by the recent-state-capture screen so
+ * the home tab's daily-read updates immediately on save instead of waiting
+ * for the nightly cron.
+ */
+export function triggerRecoveryAnalyze(
+  session: Session | null,
+  recentState?: RecentStateInputBody,
+) {
+  const body: { recent_state?: RecentStateInputBody } = {};
+  if (recentState) body.recent_state = recentState;
+  return backendFetch<RecoveryAnalyzeResponseBody>('/v1/recovery/analyze', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

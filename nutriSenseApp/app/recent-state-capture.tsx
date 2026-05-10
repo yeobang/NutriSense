@@ -25,6 +25,7 @@ import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { triggerRecoveryAnalyze } from '@/lib/backend-api';
 
 type StateKey = 'fatigue' | 'poor_sleep' | 'stress' | 'soreness' | 'low_appetite';
 
@@ -45,7 +46,7 @@ const OPTIONS: StateOption[] = [
 
 export default function RecentStateCaptureScreen() {
   const { language } = useLanguage();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const params = useLocalSearchParams<{ next?: string }>();
   const [selected, setSelected] = useState<Record<StateKey, boolean>>({
     fatigue: false,
@@ -79,6 +80,22 @@ export default function RecentStateCaptureScreen() {
       };
       const { error } = await (supabase.from('recent_state_logs') as any).insert(payload);
       if (error) throw error;
+      // Trigger an immediate recovery analyzer re-run with the just-saved
+      // subjective state so the home tab card reflects the new alignment
+      // without waiting for the nightly cron. Best-effort: failures are
+      // logged but don't block the user from leaving the screen — the
+      // backend's nightly run will pick the row up regardless.
+      try {
+        await triggerRecoveryAnalyze(session, {
+          fatigue: selected.fatigue,
+          poor_sleep: selected.poor_sleep,
+          stress: selected.stress,
+          soreness: selected.soreness,
+          low_appetite: selected.low_appetite,
+        });
+      } catch (analyzeError) {
+        console.warn('[recent-state] analyze trigger failed (non-blocking):', analyzeError);
+      }
       // Route back. Default: home tab.
       const nextRoute = (params.next as string) || '/(tabs)';
       router.replace(nextRoute as never);
