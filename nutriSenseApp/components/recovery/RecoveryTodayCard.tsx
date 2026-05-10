@@ -23,6 +23,7 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 
 import { Card } from '@/components/shared/Card';
 import {
@@ -123,6 +124,15 @@ function ColdStartState() {
         Apple Health(가민 등 호환 기기 포함)와 7일 이상 연결되면 본인 평소 수치와 비교한
         회복 정보를 보여드려요.
       </Text>
+      <TouchableOpacity
+        style={styles.connectButton}
+        onPress={() => router.push('/healthkit-permission')}
+        activeOpacity={0.85}
+        testID="recovery-card-connect-cta"
+      >
+        <Ionicons name="link-outline" size={16} color={Colors.primary} />
+        <Text style={styles.connectButtonText}>Apple Health 연결하기</Text>
+      </TouchableOpacity>
       <Text style={styles.disclaimer}>{RECOVERY_DISCLAIMER}</Text>
     </Card>
   );
@@ -472,7 +482,22 @@ const styles = StyleSheet.create({
   coldBody: {
     ...Typography.body,
     color: Colors.textSecondary,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  connectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primaryMuted,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.md,
+    gap: Spacing.xs,
+  },
+  connectButtonText: {
+    ...Typography.labelMedium,
+    color: Colors.primary,
   },
   errorTitle: {
     ...Typography.headingMedium,

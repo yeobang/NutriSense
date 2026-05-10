@@ -19,6 +19,11 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: Icon };
 });
 
+const mockColdPush = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { push: (...args: unknown[]) => mockColdPush(...args) },
+}));
+
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 
@@ -120,6 +125,21 @@ describe('RecoveryTodayCard — cold-start state', () => {
     );
     // Verbatim — CLAUDE.md medical-safe rule
     expect(getByText(/참고용 정보입니다/)).toBeTruthy();
+  });
+
+  it('cold-start CTA routes to /healthkit-permission', () => {
+    mockColdPush.mockClear();
+    const { getByTestId } = render(
+      <RecoveryTodayCard
+        summary={null}
+        evidenceCards={[]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+      />,
+    );
+    fireEvent.press(getByTestId('recovery-card-connect-cta'));
+    expect(mockColdPush).toHaveBeenCalledWith('/healthkit-permission');
   });
 });
 
