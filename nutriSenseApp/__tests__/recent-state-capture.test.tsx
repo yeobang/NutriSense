@@ -9,6 +9,28 @@
  *   4. Skip routes back without inserting
  */
 import './setup';
+
+// Stub the recent-state hook so the screen renders without firing a real
+// supabase chain (gte/order/limit aren't on the shared setup mock).
+let mockTodayRowId: string | null = null;
+jest.mock('@/hooks/useRecentStateToday', () => ({
+  useRecentStateToday: () => ({
+    loggedToday: mockTodayRowId !== null,
+    todayRowId: mockTodayRowId,
+    isLoading: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
+}));
+
+// Stub the analyze trigger so save tests don't try to hit a real backend URL.
+const mockTriggerAnalyze = jest.fn<Promise<unknown>, unknown[]>(() =>
+  Promise.resolve({ recovery_summary_id: 'x' }),
+);
+jest.mock('@/lib/backend-api', () => ({
+  triggerRecoveryAnalyze: (...args: unknown[]) => mockTriggerAnalyze(...args),
+}));
+
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -20,6 +42,7 @@ describe('RecentStateCaptureScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     supabaseInsertMock = getSupabaseInsertMock();
+    mockTodayRowId = null;
   });
 
   it('renders Korean copy by default and shows all 5 state options', () => {
@@ -59,6 +82,47 @@ describe('RecentStateCaptureScreen', () => {
     expect(payload.custom_note).toBeNull();
 
     // routes back
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('Save also triggers a recovery analyze with the same subjective state', async () => {
+    const { getByText } = render(<RecentStateCaptureScreen />);
+    fireEvent.press(getByText('피로감'));
+    fireEvent.press(getByText('저장'));
+    await waitFor(() => expect(mockTriggerAnalyze).toHaveBeenCalledTimes(1));
+    const [, recentState] = mockTriggerAnalyze.mock.calls[0];
+    expect(recentState).toEqual({
+      fatigue: true,
+      poor_sleep: false,
+      stress: false,
+      soreness: false,
+      low_appetite: false,
+    });
+  });
+
+  it('analyze trigger failure does not block the save flow', async () => {
+    mockTriggerAnalyze.mockRejectedValueOnce(new Error('backend down'));
+    const { getByText } = render(<RecentStateCaptureScreen />);
+    fireEvent.press(getByText('저장'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(tabs)'));
+    expect(supabaseInsertMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save on a day that already has a row UPDATEs instead of inserting', async () => {
+    mockTodayRowId = 'existing-row-id';
+    const supabase = jest.requireMock('@/lib/supabase').supabase;
+    const updateMock = supabase.from('recent_state_logs').update as jest.Mock;
+
+    const { getByText } = render(<RecentStateCaptureScreen />);
+    fireEvent.press(getByText('스트레스'));
+    fireEvent.press(getByText('저장'));
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalled());
+    // Insert path should NOT have fired (clearAllMocks ran in beforeEach)
+    expect(supabaseInsertMock).not.toHaveBeenCalled();
+    // The chainable .eq() filter (returned by update()) binds the existing row id
+    const builder = updateMock.mock.results[0].value;
+    expect(builder.eq).toHaveBeenCalledWith('id', 'existing-row-id');
     expect(router.replace).toHaveBeenCalledWith('/(tabs)');
   });
 });

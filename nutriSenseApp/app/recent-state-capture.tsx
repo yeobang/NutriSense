@@ -26,6 +26,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { triggerRecoveryAnalyze } from '@/lib/backend-api';
+import { useRecentStateToday } from '@/hooks/useRecentStateToday';
 
 type StateKey = 'fatigue' | 'poor_sleep' | 'stress' | 'soreness' | 'low_appetite';
 
@@ -47,6 +48,9 @@ const OPTIONS: StateOption[] = [
 export default function RecentStateCaptureScreen() {
   const { language } = useLanguage();
   const { user, session } = useAuth();
+  // Detect whether today already has a row — if yes the save handler
+  // updates that row instead of inserting a duplicate.
+  const { todayRowId } = useRecentStateToday();
   const params = useLocalSearchParams<{ next?: string }>();
   const [selected, setSelected] = useState<Record<StateKey, boolean>>({
     fatigue: false,
@@ -78,8 +82,21 @@ export default function RecentStateCaptureScreen() {
         low_appetite: selected.low_appetite,
         custom_note: note.trim() || null,
       };
-      const { error } = await (supabase.from('recent_state_logs') as any).insert(payload);
-      if (error) throw error;
+      // If the user already logged today, update that row in place. Without
+      // this branch, opening the screen twice on the same day would create
+      // two rows and the engine would average / pick the wrong one.
+      let dbError: any = null;
+      if (todayRowId) {
+        const { error: updateError } = await (supabase.from('recent_state_logs') as any)
+          .update(payload)
+          .eq('id', todayRowId);
+        dbError = updateError;
+      } else {
+        const { error: insertError } = await (supabase.from('recent_state_logs') as any)
+          .insert(payload);
+        dbError = insertError;
+      }
+      if (dbError) throw dbError;
       // Trigger an immediate recovery analyzer re-run with the just-saved
       // subjective state so the home tab card reflects the new alignment
       // without waiting for the nightly cron. Best-effort: failures are

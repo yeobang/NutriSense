@@ -57,7 +57,16 @@ class WearableDailyRollup(BaseModel):
 
 
 class WearableRollupsRequest(BaseModel):
-    source: str = Field("apple_health", description="Currently 'apple_health' only.")
+    source: str = Field(
+        "apple_health",
+        description=(
+            "Wearable data origin. Allowed: 'apple_health' (live HealthKit), "
+            "'apple_health_export_xml' (one-shot rich-history import), "
+            "'garmin' (direct Garmin Connect API, v1.5). DB CHECK constraint "
+            "is the authoritative source-of-truth — see "
+            "20260510000300_wearable_garmin_source.sql."
+        ),
+    )
     rollups: list[WearableDailyRollup] = Field(min_length=1, max_length=90)
 
 

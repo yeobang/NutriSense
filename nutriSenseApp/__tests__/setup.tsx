@@ -39,11 +39,22 @@ jest.mock('@expo/vector-icons', () => {
 // Supabase client. The factory must be hermetic (no outer refs); we build a
 // fresh stub inside and return it. Tests retrieve it via `jest.requireMock`.
 jest.mock('@/lib/supabase', () => {
-  const fromTable = {
+  const fromTable: any = {
+    select: jest.fn(() => fromTable),
+    eq: jest.fn(() => fromTable),
     insert: jest.fn(() => Promise.resolve({ error: null })),
-    select: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    update: jest.fn(() => Promise.resolve({ error: null })),
+    // Supabase's update() returns a chainable builder that's also awaitable.
+    // Mimic that so tests can write `.update(payload).eq('id', x)` and have
+    // both the eq filter recorded AND the await resolve cleanly.
+    update: jest.fn(() => {
+      const builder: any = {
+        eq: jest.fn(() => Promise.resolve({ error: null })),
+      };
+      // Also make the builder itself awaitable so `await update(payload)`
+      // (no .eq) doesn't hang. Default to error: null.
+      builder.then = (resolve: any) => resolve({ error: null });
+      return builder;
+    }),
   };
   return {
     supabase: {

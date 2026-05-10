@@ -26,6 +26,24 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — Recent-state upsert + Garmin source path scaffolding
+
+- **Decision**: Two small follow-ups that close real gaps:
+  1. **Recent-state INSERT → UPSERT**. The recent-state-capture screen used to insert a new row every time the user saved, even on the same day. Engine averaging would silently use whichever row Postgres returned first. Now the screen reads `useRecentStateToday().todayRowId` and routes through `update().eq('id', existing)` when a row already exists.
+  2. **Schema source expansion**. The wearable_connections and wearable_daily_metrics tables had `CHECK (source IN ('apple_health'))` — this blocked the existing `apple_health_export_xml` rollups from the export.xml provider AND made future Garmin direct support a schema-migration blocker. New migration `20260510000300_wearable_garmin_source.sql` expands the CHECK to include `'apple_health_export_xml'` and `'garmin'`. Direct Garmin Connect integration is still a v1.5 effort (partner approval); this just opens the schema. Fitbit / Whoop / Oura intentionally NOT enabled — out-of-scope per `wearable-recovery-spec.md`.
+- **Stack changes (small)**:
+  - [`app/recent-state-capture.tsx`](../../nutriSenseApp/app/recent-state-capture.tsx): reads `todayRowId` from the hook, branches on insert-vs-update.
+  - [`__tests__/setup.tsx`](../../nutriSenseApp/__tests__/setup.tsx): supabase mock `update()` rewritten as a chainable awaitable builder so tests can drive `.update(payload).eq('id', x)` end-to-end.
+  - [`backend-api/app/schemas/recovery.py`](../../backend-api/app/schemas/recovery.py): `WearableRollupsRequest.source` field doc reflects the expanded vocabulary.
+  - [`nutriSenseApp/lib/wearable/types.ts`](../../nutriSenseApp/lib/wearable/types.ts): `WearableSource` adds `'garmin'`.
+- **Tests added**:
+  - analyze trigger called with the correct subjective-state shape.
+  - analyze failure does NOT block the save flow (best-effort fallback).
+  - second-save-same-day path exercises UPDATE, not INSERT.
+- **Verification**: 236/236 mobile jest pass (was 233; +3), 88/88 backend pytest pass (unchanged), tsc clean.
+- **Owner**: Claude
+- **Today's running total**: 9 PRs landed (engine signal-depth, evidence orchestration, mobile RecoveryTodayCard, stack-recovery join, legacy-UI cleanup, daily subjective prompt, evidence draft seed, analyze-on-save loop, this).
+
 ### 2026-05-10 — Analyze-on-save feedback loop + focus refetch
 
 - **Decision**: Close the UX gap where the user logs subjective state on `/recent-state-capture` but the home tab card stays stale until the next nightly recovery cron. The user just told the system "I'm tired today" — they should see the alignment update *now*, not tomorrow morning.

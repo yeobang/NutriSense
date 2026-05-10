@@ -17,6 +17,7 @@ import type { DailyRollup } from '../healthkit';
 export type WearableSource =
   | 'apple_health'
   | 'apple_health_export_xml'
+  | 'garmin'
   | 'manual';
 
 export interface WearableProvider {
