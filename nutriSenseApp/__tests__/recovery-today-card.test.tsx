@@ -127,6 +127,58 @@ describe('RecoveryTodayCard — cold-start state', () => {
     expect(getByText(/참고용 정보입니다/)).toBeTruthy();
   });
 
+  it('AI panel renders trigger button in idle when wired', () => {
+    const fixture = devModeRecoveryFixture();
+    const { getByTestId } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={[]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+        aiStatus="idle"
+        aiData={null}
+        aiError={null}
+        onRequestAIExplanation={jest.fn()}
+      />,
+    );
+    expect(getByTestId('ai-explain-trigger')).toBeTruthy();
+  });
+
+  it('AI trigger fires onRequestAIExplanation', () => {
+    const fixture = devModeRecoveryFixture();
+    const onRequest = jest.fn();
+    const { getByTestId } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={[]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+        aiStatus="idle"
+        aiData={null}
+        aiError={null}
+        onRequestAIExplanation={onRequest}
+      />,
+    );
+    fireEvent.press(getByTestId('ai-explain-trigger'));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('AI panel hidden when no aiStatus is passed (legacy callers)', () => {
+    const fixture = devModeRecoveryFixture();
+    const { queryByTestId } = render(
+      <RecoveryTodayCard
+        summary={fixture.summary!}
+        evidenceCards={[]}
+        isLoading={false}
+        error={null}
+        onRetry={jest.fn()}
+      />,
+    );
+    expect(queryByTestId('ai-explain-trigger')).toBeNull();
+  });
+
   it('cold-start CTA routes to /healthkit-permission', () => {
     mockColdPush.mockClear();
     const { getByTestId } = render(

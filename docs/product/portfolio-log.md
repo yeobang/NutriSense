@@ -26,6 +26,24 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-10 — AI Condition Assistant inline + cold-start CTA
+
+- **Two follow-ups closing the daily-read surface**:
+  1. **Cold-start CTA**. The cold-start state was just static text — the user saw "데이터가 더 모이면 알려드릴게요" with no actionable next step. Added a tappable "Apple Health 연결하기" button that routes to the existing `/healthkit-permission` screen. Once B010 lands the routing is already correct.
+  2. **AI Condition Assistant inline panel**. New `useAIExplanation` hook calls `/v1/ai/explain` on demand with the persisted recovery summary id. New `AIExplanationPanel` component renders 4 states (idle / loading / success / error) inside the recovery card. Success surfaces summary + suggested_actions + caution_notes + disclaimer **verbatim from the backend** (CLAUDE.md medical-safe rule — the AI never paraphrases the disclaimer). Fixture-mode (`EXPO_PUBLIC_USE_HEALTH_FIXTURE=1`) returns a deterministic Korean response so demos and B010-blocked dev work without an LLM.
+- **Why on-demand, not auto-load**: AI calls are paid (Groq free tier today, billed later) and uncertain. The user explicitly opts in by tapping "AI 한 줄 설명 받기". This also keeps the daily-read card lightweight on first paint.
+- **The pipeline now flows visibly to the user**:
+  - Engine emits caution codes → topics → reviewed evidence cards → stack matches.
+  - All of the above already render in the card on first paint (deterministic, no LLM).
+  - User taps "AI 한 줄 설명" → backend's `/v1/ai/explain` reads the persisted summary + topics + cards + stack → Groq writes a one-paragraph plain-Korean explanation grounded in those signals → panel renders inline.
+- **Tests added**:
+  - 9 AIExplanationPanel render tests (4 states + interactions + sparse-success edge case + verbatim disclaimer assertion).
+  - 3 RecoveryTodayCard integration tests (panel renders only when wired, trigger fires onRequest, panel hidden for legacy callers).
+  - 1 cold-start CTA route test (already shipped in the previous PR but kept for completeness).
+- **Verification**: **246 / 246 mobile jest pass** (was 233; +13 across the two PRs). tsc clean. No backend changes — the orchestration was already in place from the earlier "Recovery → Evidence orchestration" PR; this just wires the mobile path.
+- **Owner**: Claude
+- **Today's running total**: **11 PRs landed**.
+
 ### 2026-05-10 — Recent-state upsert + Garmin source path scaffolding
 
 - **Decision**: Two small follow-ups that close real gaps:

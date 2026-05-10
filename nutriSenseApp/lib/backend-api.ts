@@ -378,3 +378,39 @@ export function triggerRecoveryAnalyze(
     body: JSON.stringify(body),
   });
 }
+
+export interface AICitedEvidence {
+  evidence_card_id: string;
+  topic: string;
+  evidence_level: string;
+}
+
+export interface AIExplainResponseBody {
+  explanation_id: string;
+  recovery_summary_id?: string | null;
+  analysis_run_id?: string | null;
+  response: {
+    summary: string;
+    caution_notes: string[];
+    suggested_actions: string[];
+    disclaimer: string;
+    model_version: string;
+    cited_evidence_card_ids: AICitedEvidence[];
+  };
+}
+
+/**
+ * Ask the AI Condition Assistant to explain today's recovery summary in
+ * plain Korean. Backend grounds the response in the persisted summary +
+ * matching reviewed evidence cards + the user's stack. Always returns a
+ * disclaimer string per the medical-safe rule.
+ */
+export function explainRecovery(
+  session: Session | null,
+  recoverySummaryId: string,
+) {
+  return backendFetch<AIExplainResponseBody>('/v1/ai/explain', session, {
+    method: 'POST',
+    body: JSON.stringify({ recovery_summary_id: recoverySummaryId }),
+  });
+}

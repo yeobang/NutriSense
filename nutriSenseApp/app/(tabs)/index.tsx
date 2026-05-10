@@ -17,6 +17,7 @@ import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSup
 import { useProfile } from '@/hooks/useProfile';
 import { useRecoveryToday } from '@/hooks/useRecoveryToday';
 import { useRecentStateToday } from '@/hooks/useRecentStateToday';
+import { useAIExplanation } from '@/hooks/useAIExplanation';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
 import { RecentStatePromptCard } from '@/components/recovery/RecentStatePromptCard';
 import { RecoveryTodayCard } from '@/components/recovery/RecoveryTodayCard';
@@ -31,6 +32,7 @@ export default function DashboardScreen() {
   const { logs, isLoading: logsLoading } = useSupplementLogs();
   const recovery = useRecoveryToday();
   const recentState = useRecentStateToday();
+  const ai = useAIExplanation();
   const fadeIn = useRef(new Animated.Value(0)).current;
 
   const displayName = profile?.full_name ?? null;
@@ -90,6 +92,13 @@ export default function DashboardScreen() {
             isLoading={recovery.isLoading}
             error={recovery.error}
             onRetry={recovery.refetch}
+            aiStatus={ai.status}
+            aiData={ai.data}
+            aiError={ai.error}
+            onRequestAIExplanation={() => {
+              const id = recovery.data?.summary?.id;
+              if (id) ai.request(id);
+            }}
           />
 
           {/* Stats row removed — "taken N today" was the stack length not

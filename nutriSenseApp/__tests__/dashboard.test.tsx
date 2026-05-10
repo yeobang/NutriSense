@@ -64,6 +64,16 @@ jest.mock('@/hooks/useRecentStateToday', () => ({
   }),
 }));
 
+jest.mock('@/hooks/useAIExplanation', () => ({
+  useAIExplanation: () => ({
+    status: 'idle',
+    data: null,
+    error: null,
+    request: jest.fn(),
+    reset: jest.fn(),
+  }),
+}));
+
 jest.mock('@/components/shared/SkeletonLoader', () => {
   const React = require('react');
   const { View } = require('react-native');

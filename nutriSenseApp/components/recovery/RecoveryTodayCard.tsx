@@ -26,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
 import { Card } from '@/components/shared/Card';
+import { AIExplanationPanel } from '@/components/recovery/AIExplanationPanel';
+import type { AIExplainResponseBody } from '@/lib/backend-api';
 import {
   BorderRadius,
   Colors,
@@ -59,6 +61,12 @@ interface Props {
   isLoading: boolean;
   error: Error | null;
   onRetry: () => void;
+  /** Optional AI explanation state — passed through to the inline panel.
+   *  When all four fields are absent the panel won't render. */
+  aiStatus?: 'idle' | 'loading' | 'success' | 'error';
+  aiData?: AIExplainResponseBody | null;
+  aiError?: Error | null;
+  onRequestAIExplanation?: () => void;
 }
 
 export function RecoveryTodayCard({
@@ -68,6 +76,10 @@ export function RecoveryTodayCard({
   isLoading,
   error,
   onRetry,
+  aiStatus,
+  aiData = null,
+  aiError = null,
+  onRequestAIExplanation,
 }: Props) {
   if (isLoading) {
     return <LoadingState />;
@@ -83,6 +95,10 @@ export function RecoveryTodayCard({
       summary={summary}
       evidenceCards={evidenceCards}
       stackInsights={stackInsights}
+      aiStatus={aiStatus}
+      aiData={aiData}
+      aiError={aiError}
+      onRequestAIExplanation={onRequestAIExplanation}
     />
   );
 }
@@ -142,10 +158,18 @@ function ReadyState({
   summary,
   evidenceCards,
   stackInsights,
+  aiStatus,
+  aiData,
+  aiError,
+  onRequestAIExplanation,
 }: {
   summary: RecoverySummary;
   evidenceCards: EvidenceCardRef[];
   stackInsights: StackInsight[];
+  aiStatus?: 'idle' | 'loading' | 'success' | 'error';
+  aiData?: AIExplainResponseBody | null;
+  aiError?: Error | null;
+  onRequestAIExplanation?: () => void;
 }) {
   const status = statusDisplay(summary.recovery_status);
   const align = alignmentLabel(summary.subjective_state_alignment);
@@ -213,6 +237,17 @@ function ReadyState({
             <EvidenceRow key={card.id} card={card} />
           ))}
         </View>
+      ) : null}
+
+      {/* AI inline explanation — opt-in. Renders only when the parent passes
+          the aiStatus + onRequestAIExplanation pair. */}
+      {aiStatus && onRequestAIExplanation ? (
+        <AIExplanationPanel
+          status={aiStatus}
+          data={aiData ?? null}
+          error={aiError ?? null}
+          onRequest={onRequestAIExplanation}
+        />
       ) : null}
 
       <Text style={styles.disclaimer}>{RECOVERY_DISCLAIMER}</Text>
