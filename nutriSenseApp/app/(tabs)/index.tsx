@@ -154,7 +154,7 @@ export default function DashboardScreen() {
             }
           />
           <SignalCard
-            label="HRV"
+            label="심박변이도"
             value={signalMetrics ? `${Math.round(signalMetrics.hrv_today_ms)}ms` : null}
             betterWhen="higher"
             deltaLabel={
@@ -207,12 +207,15 @@ export default function DashboardScreen() {
             >
               {recovery.caution_signals.map((s, idx) => {
                 const title = formatCautionSignalKo(s) ?? '회복 신호';
+                // Title already carries the full Korean sentence with the
+                // delta; we deliberately omit body to avoid leaking raw
+                // backend field codes (hrv_sdnn_ms etc.) into user-facing
+                // copy. Severity color tells the reader the rest.
                 return (
                   <CautionPill
                     key={`${s.code}-${idx}`}
                     severity={s.severity}
                     title={title}
-                    body={s.field ?? undefined}
                   />
                 );
               })}

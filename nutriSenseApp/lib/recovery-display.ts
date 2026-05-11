@@ -55,23 +55,27 @@ export function formatCautionSignalKo(
   const pct = signal.delta_pct;
   switch (signal.code) {
     case 'HRV_DECREASED':
-      return pct != null ? `HRV 평소보다 ${Math.abs(pct).toFixed(0)}% 낮음` : null;
+      return pct != null
+        ? `심박변이도가 평소보다 ${Math.abs(pct).toFixed(0)}% 낮음`
+        : null;
     case 'HRV_INCREASED':
-      return pct != null ? `HRV 평소보다 ${Math.abs(pct).toFixed(0)}% 높음` : null;
+      return pct != null
+        ? `심박변이도가 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
+        : null;
     case 'RHR_ELEVATED':
       return pct != null
-        ? `안정시 심박수 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
+        ? `안정시 심박수가 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
         : null;
     case 'SLEEP_DEFICIT':
       return pct != null
-        ? `수면 평소보다 ${Math.abs(pct).toFixed(0)}% 부족`
+        ? `수면 시간이 평소보다 ${Math.abs(pct).toFixed(0)}% 부족`
         : '어제 수면 부족';
     case 'TRAINING_LOAD_HIGH':
       return pct != null
-        ? `최근 7일 트레이닝 부하 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
-        : '최근 트레이닝 부하 증가';
+        ? `최근 7일 운동 부하가 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
+        : '최근 운동 부하 증가';
     case 'RESPIRATION_ELEVATED':
-      return '호흡 수가 평소보다 높음';
+      return '호흡수가 평소보다 높음';
     default:
       return null;
   }
