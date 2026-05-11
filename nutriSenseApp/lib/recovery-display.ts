@@ -10,11 +10,72 @@
  * lock the copy.
  */
 import type {
+  RecoveryCautionSignal,
   RecoverySummaryBody,
 } from './backend-api';
 
 export type RecoveryStatus = RecoverySummaryBody['recovery_status'];
 export type UncertaintyLevel = RecoverySummaryBody['uncertainty_level'];
+
+const SEVERITY_RANK: Record<RecoveryCautionSignal['severity'], number> = {
+  high: 3,
+  caution: 2,
+  info: 1,
+};
+
+/**
+ * Pick the single most important caution signal: highest severity first,
+ * then largest absolute delta. Returns null when there are no signals so
+ * the hero falls back to the generic recovery_status sub copy.
+ */
+export function pickPrimaryCautionSignal(
+  signals: RecoveryCautionSignal[] | null | undefined,
+): RecoveryCautionSignal | null {
+  if (!signals || signals.length === 0) return null;
+  const sorted = [...signals].sort((a, b) => {
+    const sa = SEVERITY_RANK[a.severity] ?? 0;
+    const sb = SEVERITY_RANK[b.severity] ?? 0;
+    if (sa !== sb) return sb - sa;
+    return Math.abs(b.delta_pct ?? 0) - Math.abs(a.delta_pct ?? 0);
+  });
+  return sorted[0];
+}
+
+/**
+ * Format a caution signal as a one-line Korean sentence for the hero.
+ * Pure function — keeps copy out of the home tab body. Returns null when
+ * the signal doesn't carry enough numeric context to render specifically
+ * (CLAUDE.md "never show fabricated numbers" rule — better to hide than
+ * to invent context).
+ */
+export function formatCautionSignalKo(
+  signal: RecoveryCautionSignal | null | undefined,
+): string | null {
+  if (!signal) return null;
+  const pct = signal.delta_pct;
+  switch (signal.code) {
+    case 'HRV_DECREASED':
+      return pct != null ? `HRV 평소보다 ${Math.abs(pct).toFixed(0)}% 낮음` : null;
+    case 'HRV_INCREASED':
+      return pct != null ? `HRV 평소보다 ${Math.abs(pct).toFixed(0)}% 높음` : null;
+    case 'RHR_ELEVATED':
+      return pct != null
+        ? `안정시 심박수 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
+        : null;
+    case 'SLEEP_DEFICIT':
+      return pct != null
+        ? `수면 평소보다 ${Math.abs(pct).toFixed(0)}% 부족`
+        : '어제 수면 부족';
+    case 'TRAINING_LOAD_HIGH':
+      return pct != null
+        ? `최근 7일 트레이닝 부하 평소보다 ${Math.abs(pct).toFixed(0)}% 높음`
+        : '최근 트레이닝 부하 증가';
+    case 'RESPIRATION_ELEVATED':
+      return '호흡 수가 평소보다 높음';
+    default:
+      return null;
+  }
+}
 
 export interface RecoveryStatusDisplay {
   /** Short Korean label shown in place of "82". */

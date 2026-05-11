@@ -139,17 +139,19 @@ describe('DashboardScreen — filled state (one or more logs)', () => {
     );
   });
 
-  it('renders the supplement rows and reveals nutrient overview + insight sections', () => {
+  it('renders the supplement rows and reveals the AI insight card with disclaimer', () => {
     const { getByText } = render(<DashboardScreen />);
     expect(getByText('오메가3')).toBeTruthy();
     expect(getByText('비타민 D3')).toBeTruthy();
-    expect(getByText('영양소 현황')).toBeTruthy();
-    expect(getByText('오늘의 인사이트')).toBeTruthy();
+    // CLAUDE.md "no fabricated numbers" — the old 영양소 현황 placeholder is
+    // gone. The insight card lives on instead with its AI tag + disclaimer.
+    expect(getByText('AI 인사이트')).toBeTruthy();
+    expect(getByText('참고용입니다')).toBeTruthy();
   });
 
-  it('"전체 리포트" CTA routes to /(tabs)/analysis', () => {
+  it('"분석 탭에서 시작하기" routes to /(tabs)/analysis', () => {
     const { getByText } = render(<DashboardScreen />);
-    fireEvent.press(getByText('전체 리포트'));
+    fireEvent.press(getByText('분석 탭에서 시작하기'));
     expect(router.push).toHaveBeenCalledWith('/(tabs)/analysis');
   });
 });
