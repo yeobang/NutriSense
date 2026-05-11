@@ -4,6 +4,19 @@
 
 ## Entries
 
+### 2026-05-11 - Wearable 파이프라인 5개 gap 일괄 정리: mock provider → sync → live recovery UI → e2e → HealthKit 래퍼
+
+- **Context**: 같은 날 오전 감사에서 wearable 파이프라인이 사실상 "백엔드는 production-ready인데 모바일 입력 경로가 전혀 안 이어진 상태"임을 확인했다. B010(native dev build)이 유일한 차단 요인처럼 보였지만, 실제 병목은 native 빌드가 아니라 "추상화 인터페이스는 깔렸는데 그 위에 mock provider도, sync도, recovery UI도, e2e 검증도 없는" 배선 갭이었다. 사용자가 "내실을 다지자"고 한 흐름.
+- **Decision**: 신규 기능을 더 얹기 전에 5개 gap을 순차로 닫는다. 각각 별도 commit으로 단위화해서 nutrisenseapp의 Jest 라인업이 단계별로 늘어나는 걸 보장한다.
+    1. `MockWearableProvider` (commit 2588f92) — deterministic synthetic rollup. 인접 일자에서 RHR이 한 버킷에 묶이던 hash collision은 murmur3-style finalizer로 해결. balanced/strained/fresh 세 시나리오로 분석기 출력을 그대로 흔들 수 있도록 했다.
+    2. `lib/wearable/sync.ts` + `postWearableRollups` (commit 81403a6) — rich mobile `DailyRollup` → slim backend wire shape 변환 + <=90-rollup 배치. DB `CHECK (source IN ('apple_health'))` 제약을 존중해 모든 provider id를 `'apple_health'`로 wire에 매핑(원본 provider id는 telemetry용으로 rollup 안에 보존). 마이그레이션 회피.
+    3. `useRecoveryToday` + `recovery-display` + 홈 탭 재배선 (commit 549ef3b) — 하드코딩된 `82/100`을 deterministic 분석기 결과로 교체. CLAUDE.md "절대 fabricated number 노출 금지" 규칙에 맞춰 숫자 자체를 없애고 한글 상태 라벨(프레시/균형/부담/데이터 부족/데이터 없음) + uncertainty pill(참고용/신뢰도 낮음)로 대체했다.
+    4. e2e 골든 테스트 (commit 68fd5db) — `global.fetch` spy로 mock provider → sync POST → analyze POST → today GET → UI 매핑까지 한 번에 잠금. URL/메서드/JSON body/Bearer 헤더를 모두 단언. Jest `setupFiles`에 `EXPO_PUBLIC_BACKEND_API_URL` 주입 헬퍼(`__tests__/jest.env.ts`)를 추가해 모듈 최상단 env 읽기가 ES-module hoisting과 싸우지 않게 했다.
+    5. `apple-healthkit-provider` wrapper (commit ffc9605) — 기존 `lib/healthkit.ts` 브릿지를 `WearableProvider` 인터페이스로 노출. B010이 풀리면 `lib/healthkit.ts`의 두 TODO 함수 본문만 교체하면 sync/recovery 경로가 그대로 살아 움직인다.
+- **Implementation evidence**: commits `2588f92`, `81403a6`, `549ef3b`, `68fd5db`, `ffc9605` on `origin/main`. `nutriSenseApp/lib/wearable/providers/{mock-provider,apple-healthkit-provider}.ts`, `nutriSenseApp/lib/wearable/sync.ts`, `nutriSenseApp/hooks/useRecoveryToday.ts`, `nutriSenseApp/lib/recovery-display.ts`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/__tests__/{mock-provider,wearable-sync,useRecoveryToday,recovery-display,wearable-e2e,apple-healthkit-provider}.test.ts*`, `docs/product/healthkit-dev-build.md`(2026-05-11 update). Jest 22 / 160 → 29 / 233. tsc clean.
+- **Why it matters**: native 빌드 같은 외부 의존이 진행을 멈춰 세우기 전에 client-side 배선을 미리 깔아 두면, 외부 의존이 풀릴 때까지 mock으로 분석기·UI·테스트가 그대로 굴러간다. 또 fabricated `82/100`을 deterministic 분석기 결과로 교체한 건, 의료 인접 제품에서 "그럴듯한 숫자가 보이면 사용자는 의미를 부여한다"는 가장 흔한 신뢰 사고를 사전에 막은 것이다.
+- **Portfolio angle**: "B010 같은 단일 외부 의존이 풀릴 때까지 기다리는 대신, downstream 계약과 mock provider로 모바일 입력 경로를 먼저 완성해 두는" 아키텍처 + 테스트 전략 사례. fabricated number 제거는 CLAUDE.md 규칙을 production code에 그대로 박아 둔 안전 설계 사례로도 쓸 수 있다.
+
 ### 2026-05-11 - Provider-agnostic wearable 모델과 Apple Health export 인벤토리 도구
 
 - **Context**: 2026-05-04 pivot 이후 recovery analyzer, evidence library, AI assistant까지 라이브 스트림은 연결됐지만 wearable 입력은 사실상 B010(Native HealthKit dev build) 하나에만 의존하고 있었다. B010이 풀리기 전까지 실제 사용자 데이터로 e2e를 검증할 길이 없었고, downstream(분석기/AI)는 HealthKit 형태에 묵시적으로 결합되어 있어 다른 provider(JSON/XML export, Garmin)를 끼우려면 코드 분기가 늘어날 위험이 컸다.

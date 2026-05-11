@@ -26,6 +26,20 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Wearable pipeline solidification: mock provider, mobile→backend sync, live recovery UI, e2e golden, HealthKit wrapper
+
+- **Decision**: Close every concrete client-side gap from the morning's audit before adding new wearable features. Five commits stack on top of the provider abstraction:
+  - `2588f92` — `MockWearableProvider` with deterministic synthetic rollups (balanced / strained / fresh scenarios). murmur3-style finalizer fixes a hash collision that pinned RHR to one bucket across adjacent days.
+  - `81403a6` — `lib/wearable/sync.ts` + `lib/backend-api.ts::postWearableRollups`. Translates the rich mobile `DailyRollup` to the slim backend wire shape and batches in <=90-rollup chunks. All providers map to wire-source `'apple_health'` because the DB `CHECK (source IN ('apple_health'))` is the only value today; Garmin will need a migration.
+  - `549ef3b` — `hooks/useRecoveryToday` + `lib/recovery-display` + home-tab rewrite. The hardcoded `82/100` is gone (CLAUDE.md fabricated-number rule). Home tab renders the Korean recovery status label (프레시 / 균형 / 부담 / 데이터 부족 / 데이터 없음) plus an uncertainty pill (참고용 / 신뢰도 낮음) when the analyzer flagged medium/high uncertainty.
+  - `68fd5db` — `__tests__/wearable-e2e.test.ts` walks the full client contract (mock provider → sync POST → analyze POST → today GET → UI mapping) with `global.fetch` spied so URLs, methods, JSON bodies, and the `Bearer` header are all locked. Jest `setupFiles` (`__tests__/jest.env.ts`) injects `EXPO_PUBLIC_BACKEND_API_URL` so module top-level reads no longer fight ES-module hoisting.
+  - `ffc9605` — `lib/wearable/providers/apple-healthkit-provider.ts` exposes the existing `lib/healthkit.ts` bridge through the canonical `WearableProvider` interface. When B010 (native dev build) ships, only the two TODO stubs inside `lib/healthkit.ts` need to change.
+- **Rationale**: The 2026-05-11 audit showed the backend was already production-ready (3 routes + analyzer + 23 tests + live schema) but the mobile side was entirely stubbed: no sync, no recovery UI, no e2e check. B010 (native dev build) was the only listed blocker, but it wasn't the actual bottleneck — the actual bottleneck was a wiring gap that could be closed without waiting for native. Closing it makes B010 a simple "replace two function bodies" step instead of a sprint of integration work.
+- **Verification**: `npm test` 29 suites / 233 tests pass (was 22 / 160 before today's pivot, 24 / 187 after the morning's provider abstraction). `npx tsc --noEmit` clean.
+- **What this completes**: 4 of 5 audit gaps fully closed; gap 5 (HealthKit native) reduced to install + two-function-body replacement.
+- **Owner**: Claude
+- **Links**: commits `2588f92`, `81403a6`, `549ef3b`, `68fd5db`, `ffc9605` on `origin/main`; `nutriSenseApp/lib/wearable/providers/{mock-provider,apple-healthkit-provider}.ts`, `nutriSenseApp/lib/wearable/sync.ts`, `nutriSenseApp/hooks/useRecoveryToday.ts`, `nutriSenseApp/lib/recovery-display.ts`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/__tests__/wearable-e2e.test.ts`, `docs/product/healthkit-dev-build.md` (2026-05-11 update section)
+
 ### 2026-05-11 — Provider-agnostic wearable model + Apple Health export inventory tool
 
 - **Decision**: Introduce a canonical `DailyRollup` shape and `WearableProvider` interface so every wearable source — native HealthKit (B010), Apple Health JSON export, Apple Health export.xml, future Garmin Connect API, mock fixtures — normalizes into the same downstream contract before reaching the recovery analyzer or the AI Condition Assistant. Add a streaming inventory script that lets us audit a real `export.xml` (potentially multi-GB) into a <200KB JSON summary before any LLM reads the raw file.
