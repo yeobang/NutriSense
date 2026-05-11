@@ -28,3 +28,6 @@ export {
   preflightCapabilityWarnings,
   providerLabel,
 } from './provider';
+
+export type { MockProviderOptions, MockScenario } from './providers/mock-provider';
+export { createMockProvider, synthesizeRollup } from './providers/mock-provider';
