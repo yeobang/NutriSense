@@ -26,6 +26,22 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Live seed: 2,621 days of real Apple Health data to remote Supabase
+
+- **Decision**: Execute `docs/prompts/seed-wearable-from-export.md` end-to-end on this PC so the mobile recovery card renders against real user data instead of the synthetic 28-day fixture / DEMO fallback.
+- **Steps run, verbatim from the prompt**:
+  - **Fixture received** — `apple-health-export-FULL.json` (1.3 MB / 2,621 rollups / span 2019-03-04 ~ 2026-05-06) handed over via Discord attachment; copied to `nutriSenseApp/__tests__/fixtures/apple-health-export-FULL.json` (gitignored — `.gitignore` already excludes `apple-health-export-*.json` under per-user biometric protection).
+  - **Migrations applied** — `supabase db push --linked` pushed 4 pending migrations to the remote DB: `20260509000100_wearable_sleep_stages_and_hr_distribution`, `20260510000100_recovery_suggested_evidence_topics`, `20260510000200_evidence_cards_draft_seed` (evidence_cards review queue now 34 draft rows), `20260510000300_wearable_garmin_source`. All four are additive; no destructive change.
+  - **Demo user resolved** — `psql "$DATABASE_URL"` on `auth.users` selected `39197b8b-1301-40c6-8df7-162114f86f86` (`dugustjr98@gmail.com`, matches the auto-memory user email).
+  - **Dry-run** — `python scripts/seed-wearable-from-export.py … --dry-run` confirmed 1,941 / 2,621 days carry at least one signal and the wire shape lines up with the table's columns (sleep_hours, deep_sleep_hours, rem_sleep_hours, core_sleep_hours, resting_hr_bpm, hr_p10_bpm, hr_p50_bpm, hr_p90_bpm, hrv_sdnn_ms, respiration_rate, workouts_summary JSONB, training_load_7d).
+  - **Real seed** — `… --truncate-existing` upserted 2,621 rows to `public.wearable_daily_metrics` in 14 batches.
+  - **SQL verification** — `total_rows=2621, first_day=2019-03-04, last_day=2026-05-06, days_with_hrv=764`. days_with_sleep (830) and days_with_stages (215) are per-user driven and within the doc's stated tolerance.
+- **What this unlocks**: the mobile recovery card can now render against real biometric history end-to-end. `EXPO_PUBLIC_USE_HEALTH_FIXTURE=0` + sign-in as `dugustjr98@gmail.com` → home tab triggers `/v1/recovery/today` → analyzer runs against 7 years of real history → real `caution_signals` + `suggested_evidence_topics` + (via the 34-card queue) curated cards.
+- **Step 5 (analyzer smoke test) is on the user**: doc Option A — open the mobile app, sign in as the demo user, the home tab call triggers the analyzer for a fresh `as_of` automatically. Doc's reference assertion (`as_of=2022-11-07` returns strained + `RHR_ELEVATED` + `HRV_STRONG_DOWNTREND`) is the easiest manual verification.
+- **No code changes** — pure data + remote DB state mutation. Fixture file is gitignored by design (per-user biometric data).
+- **Owner**: Claude (this PC), data from the user (`dugustjr98@gmail.com`).
+- **Links**: `docs/prompts/seed-wearable-from-export.md` (the prompt), `scripts/seed-wearable-from-export.py` (the CLI), `supabase/migrations/2026050900*` + `2026051000*` (the 4 just-applied migrations), live Supabase project `nutrient-sense` (`ypbzsfkhkvcjeyxpekbt`).
+
 ### 2026-05-11 — Apple Health export → DB full-ingestion workflow
 
 - **Problem**: the 28-day fixture is fine for unit + e2e tests but only exercises one slice of recovery patterns. The user has a real 860MB `export.xml` with 7+ years of data; we want it in the DB as deterministic mock data for staging, demos, and analyzer validation at scale — without the LLM ever reading the raw XML or the full JSON.

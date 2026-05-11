@@ -4,6 +4,14 @@
 
 ## Entries
 
+### 2026-05-11 - 라이브 시드: 실제 Apple Health 7년치(2,621일) 데이터를 원격 Supabase로 적재
+
+- **Context**: 별도 PC에서 머지된 `seed-wearable-from-export.py` 워크플로(`docs/prompts/seed-wearable-from-export.md`)를 이 PC에서 그대로 실행. 모바일 회복 카드가 demo 폴백이 아니라 실제 사용자의 7년치 Apple Health 데이터로 분석되도록 만드는 게 목표.
+- **Decision**: 문서를 verbatim 따라가되, 각 단계마다 사용자에게 분기점만 짧게 확인. 진행한 단계: (1) Discord 첨부로 받은 `apple-health-export-FULL.json` (1.3 MB / 2,621 rollups / 2019-03-04 ~ 2026-05-06)을 `nutriSenseApp/__tests__/fixtures/`에 배치(gitignored — `.gitignore` `apple-health-export-*.json` 패턴이 이미 보호). (2) `supabase db push --linked`로 미적용 마이그레이션 4건(sleep stages + HR 분포 컬럼, suggested_evidence_topics 컬럼, 30개 evidence card draft 시드, Garmin/export source CHECK 확장) 원격에 적용 — 모두 additive. (3) `auth.users`에서 데모 사용자 UUID 식별(`39197b8b-1301-40c6-8df7-162114f86f86` = `dugustjr98@gmail.com`). (4) dry-run으로 1,941 / 2,621일에 신호 존재 확인 + wire shape 검증. (5) `--truncate-existing`으로 2,621 행 PostgREST 배치(<=200) 업서트, 14배치 완료. (6) SQL 검증: `total_rows=2621, first_day=2019-03-04, last_day=2026-05-06, days_with_hrv=764` — 문서 reference와 정확히 일치.
+- **Implementation evidence**: `nutriSenseApp/__tests__/fixtures/apple-health-export-FULL.json`(gitignored, 1.3 MB, 사용자별 데이터), `scripts/seed-wearable-from-export.py`(stdlib-only urllib + json, service_role + on_conflict=user_id,source,metric_date로 idempotent), live Supabase 프로젝트 `nutrient-sense` (`ypbzsfkhkvcjeyxpekbt`) `public.wearable_daily_metrics` 테이블, migrations 4건(`20260509000100`, `20260510000100`, `20260510000200`, `20260510000300`). 코드 변경 0건 — 순수 데이터 + 원격 DB state 변경.
+- **Why it matters**: 모바일 홈탭 회복 카드가 28일 fixture / DEMO 폴백이 아니라 실제 7년 history 위에서 동작하기 시작. 분석기는 본인 baseline 대비 trend / variability / sleep stages / HR percentile을 진짜 데이터로 판단할 수 있게 됨. 또 evidence_cards 큐 34건이 같이 들어와서 분석기 출력 → 카드 retrieval pipeline도 실제 데이터로 트리거 가능. B010(native HealthKit dev build)이 풀리기 전에 이 시드 데이터로 demo·QA·portfolio 시연이 가능해졌다는 게 핵심.
+- **Portfolio angle**: "외부 의존(native dev build)이 풀리기 전에 실제 사용자 데이터로 production-shape staging을 만들어 두는" 사례. service_role + idempotent upsert + per-user 데이터 gitignore 보호의 조합이 핵심 — 실 데이터를 원격으로 옮기되 git history에는 절대 남기지 않는 설계.
+
 ### 2026-05-11 - 제품 방향 재확인: active-user calibration · specificity-over-prescription · 상업화 게이트 deferred
 
 - **Context**: 사용자가 "추천 + 먹지 마세요" 멘트를 넣어야 비즈니스 모델로 강하다고 제기. 반면 CLAUDE.md는 "AI must NOT — start/change/stop a medication, claim a supplement will improve a biometric" 명시. 한국 시장은 건강기능식품법 §18 §27에 따라 추천성 광고가 사전심의·형사처벌 영역이라 직접 처방형 톤은 규제·법적 리스크 큼.
