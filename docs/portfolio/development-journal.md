@@ -4,6 +4,17 @@
 
 ## Entries
 
+### 2026-05-11 - 제품 방향 재확인: active-user calibration · specificity-over-prescription · 상업화 게이트 deferred
+
+- **Context**: 사용자가 "추천 + 먹지 마세요" 멘트를 넣어야 비즈니스 모델로 강하다고 제기. 반면 CLAUDE.md는 "AI must NOT — start/change/stop a medication, claim a supplement will improve a biometric" 명시. 한국 시장은 건강기능식품법 §18 §27에 따라 추천성 광고가 사전심의·형사처벌 영역이라 직접 처방형 톤은 규제·법적 리스크 큼.
+- **Decision**: 추천형 모델로 피벗하지 않고, 기존 evidence-grounded 방향을 **두 축으로 sharpening**한다.
+    1. **Active-user calibration** — 러너/사이클리스트/리프터 페르소나에 맞춰 톤 재조정. Apple Health 기본 "쉬어라" 톤을 명시적으로 counter-anchor. 능동적 사용자에게 정상 주간 부하로 인한 HRV 하락은 비정상이 아님을 새 카드 `normal_training_load_calibration`로 코드화.
+    2. **Specificity-over-prescription** — "마그네슘 끊으세요" 대신 "마그네슘이 두 곳에서 380mg 합산, KDCA UL 350mg 근접"처럼 구체 수치 + UL/상호작용 규칙 + Evidence Library 카드로 무장. 처방어 한 글자 없이도 사용자 즉시 행동 가능한 강도 확보.
+    상업화 추천 모델로 들어갈 만한 두 기능(약사 상담 매칭, curated 카드 marketplace)은 **first-open scope 밖, deferred**로 명시 — 비즈니스 모델 옵션으로 보존하되 지금은 미구현, 의료/약사법/식약처 인허가 트랙 별도 검토 필요.
+- **Implementation evidence**: `CLAUDE.md` Product Definition에 "Active-user calibration" + "Power comes from specificity, not from prescription" 두 단락 추가. `docs/product/evidence-library.md`에 active-user pattern card 8종 백로그 추가 (`training_overload_magnesium`, `endurance_iron_low_hrv`, `elevated_rhr_dehydration_electrolytes`, `poor_sleep_protein_timing_active_users`, `consecutive_hard_days_glycogen_recovery`, `respiration_elevated_training_recovery`, `normal_training_load_calibration`, `subjective_fatigue_vs_objective_signals_mismatch`) + "Pattern → card retrieval mapping" 표 신설. `docs/product/portfolio-log.md` 2026-05-11 엔트리.
+- **Why it matters**: 안전 규칙을 지키면서도 "강한 가치"를 잃지 않는 톤의 합의가 잡혔다. 사용자 입장에서 "검토해보세요" 한 줄보다 "지금 스택에 X가 두 곳에서 합산되어 UL 근접"이 행동 가능성과 신뢰도 모두 높다. 또 능동적 사용자 페르소나는 일반 wellness 앱과의 차별점 — Apple Health/Whoop/Oura 모두 sedentary 톤을 default로 두는데 NUTRISENSE는 그것에 안티-anchor를 의도적으로 박는다.
+- **Portfolio angle**: "AI 안전 가이드라인을 단순히 따르는 게 아니라, 안전 톤이 약함이 아니라 강함이 되도록 설계한" 사례. 처방형으로 가지 않는 결정에는 한국 식약처/약사법 규제 분석을 곁들였다는 점에서 *규제 인지형 제품 설계 (regulation-aware product design)*의 한 예로도 쓸 수 있다. 상업화 게이트(약사 매칭·curated 카드 마켓플레이스)를 즉흥적으로 안 만들고 deferred로 명시한 것 역시 scope 관리 사례.
+
 ### 2026-05-11 - Wearable 파이프라인 5개 gap 일괄 정리: mock provider → sync → live recovery UI → e2e → HealthKit 래퍼
 
 - **Context**: 같은 날 오전 감사에서 wearable 파이프라인이 사실상 "백엔드는 production-ready인데 모바일 입력 경로가 전혀 안 이어진 상태"임을 확인했다. B010(native dev build)이 유일한 차단 요인처럼 보였지만, 실제 병목은 native 빌드가 아니라 "추상화 인터페이스는 깔렸는데 그 위에 mock provider도, sync도, recovery UI도, e2e 검증도 없는" 배선 갭이었다. 사용자가 "내실을 다지자"고 한 흐름.

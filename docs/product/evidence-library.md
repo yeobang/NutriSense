@@ -91,7 +91,37 @@ Cards expected in the first-open seed (drafts at minimum, ideally `reviewed` for
 - `iron_and_calcium_absorption_competition`
 - `pregnancy_supplement_caution_overview`
 
+**Active-user pattern topics (backlog — 2026-05-11)**
+
+Cards specifically calibrated for users with regular training volume. These exist because Apple Health's default tone ("rest more") is wrong for an active user whose HRV dip simply tracks normal weekly load. Each card pairs a deterministic analyzer pattern (caution_signals + workouts_summary + training_load_7d) with conservative, evidence-grounded supplement / lifestyle context.
+
+- `training_overload_magnesium` — repeated `HRV_DECREASED` + `TRAINING_LOAD_HIGH` over multiple days
+- `endurance_iron_low_hrv` — sustained low HRV in endurance athletes (running / cycling); discusses iron status in context, never recommends supplementation outright
+- `elevated_rhr_dehydration_electrolytes` — `RHR_ELEVATED` paired with high training volume; hydration + electrolyte review
+- `poor_sleep_protein_timing_active_users` — `SLEEP_DEFICIT` in users with high active_energy_kcal; discusses protein timing literature
+- `consecutive_hard_days_glycogen_recovery` — 2+ days of high-intensity workouts; carbohydrate / recovery-window evidence
+- `respiration_elevated_training_recovery` — elevated respiration rate during recovery windows in trained users
+- `normal_training_load_calibration` — informational card: "your training load is within YOUR own range; this signal is not abnormal for an active user" — counters the Apple Health rest-more default
+- `subjective_fatigue_vs_objective_signals_mismatch` — recent_state_log says "fatigue" but objective signals are within baseline (or vice-versa); discusses alignment
+
+These cards are draft until pharmacist / clinical-nutritionist review. They must NOT recommend a specific supplement to start or stop — only frame the evidence and suggest review.
+
 This list is illustrative, not exhaustive. New topics enter via the review workflow.
+
+## Pattern → card retrieval mapping
+
+The recovery analyzer emits `caution_signals[]` and `suggested_focus_areas[]` per day. The Evidence Agent maps these to candidate card topics. Mapping is *advisory* — the Evidence Agent may retrieve cards not directly triggered if profile / stack context warrants.
+
+| Analyzer signal | Candidate active-topic cards |
+|---|---|
+| `HRV_DECREASED` (sustained, active user) | `low_hrv`, `training_overload_magnesium`, `normal_training_load_calibration` |
+| `RHR_ELEVATED` + high active_energy | `elevated_resting_hr`, `elevated_rhr_dehydration_electrolytes` |
+| `SLEEP_DEFICIT` + workout day | `insufficient_sleep`, `poor_sleep_protein_timing_active_users` |
+| `TRAINING_LOAD_HIGH` (7d) + low HRV | `training_load_increase`, `training_overload_magnesium`, `consecutive_hard_days_glycogen_recovery` |
+| `subjective_state_alignment = misaligned` | `subjective_fatigue_vs_objective_signals_mismatch` |
+| Active-user with normal-range signals | `normal_training_load_calibration` (counter-anchor against rest-more default) |
+
+The mapping is a soft contract: the Evidence Agent uses these as ranking hints, not hard filters. Cards still must be `review_status = reviewed` to reach user-facing output.
 
 ## Recommended response taxonomy
 

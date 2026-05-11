@@ -26,6 +26,22 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Product direction sharpening: active-user calibration, specificity-over-prescription, deferred commercial gates
+
+- **Decision**: Confirm and tighten the existing product direction rather than pivot to a prescriptive recommendation model.
+  - **In scope (sharpened)**: deterministic recovery analyzer + curated Evidence Library + active-user-calibrated tone. AI / UI surfaces *specific numeric deltas* and *grounded evidence cards*, never "take this" / "stop taking this".
+  - **Active-user calibration**: home tab + AI messaging tuned for runners / cyclists / lifters. The default Apple Health "rest more" tone is explicitly counter-anchored — for an active user a normal-week HRV dip is not abnormal. New backlog card `normal_training_load_calibration` codifies this.
+  - **Specificity-over-prescription**: power comes from "마그네슘이 두 곳에서 380mg 합산 — KDCA UL 350mg 근접" not from "마그네슘 끊으세요". Conservative tone + specific numbers > prescriptive tone + vague claim.
+  - **Deferred features (commercial gates, future)**: pharmacist consultation matching, curated card marketplace. Considered as business-model add-ons but NOT first-open scope. Both require additional regulatory work in Korea (건기식 표시·광고 사전심의, 약사법 영역). Captured here so they're not forgotten and not rebuilt from scratch later.
+- **Rationale**: User asked whether the app needed prescriptive recommendations to be commercially viable. Reviewed against CLAUDE.md "AI must NOT" rules + KR regulatory reality (건강기능식품법 §18 §27 — 표시·광고 사전심의, 형사처벌 가능). Direct recommendation = product-liability + 식약처 / 약사법 / 의료기기법 cascade. Same commercial value can be captured via specificity (deltas, ULs, evidence cards) + future pharmacist matching for the "I want a real recommendation" path.
+- **Concrete code/doc changes today**:
+  - `CLAUDE.md` product definition: added "Active-user calibration" + "Power comes from specificity, not prescription" paragraphs immediately under Primary value.
+  - `docs/product/evidence-library.md`: appended 8 active-user pattern topics to the backlog (`training_overload_magnesium`, `endurance_iron_low_hrv`, `elevated_rhr_dehydration_electrolytes`, `poor_sleep_protein_timing_active_users`, `consecutive_hard_days_glycogen_recovery`, `respiration_elevated_training_recovery`, `normal_training_load_calibration`, `subjective_fatigue_vs_objective_signals_mismatch`) + new "Pattern → card retrieval mapping" table linking analyzer caution_signals to candidate cards.
+  - This portfolio-log entry naming the two deferred features so they survive into the curator notes.
+- **Owner**: Claude (with user direction)
+- **Links**: `CLAUDE.md` (Product Definition), `docs/product/evidence-library.md` (Active-user pattern topics + Pattern → card retrieval mapping), `docs/portfolio/development-journal.md` (forthcoming entry)
+- **What this does NOT include**: home-tab UI restructure (wearable-first information architecture) — that's the next pass once the user-direction confirmation lands. The new doc material is the contract the UI redesign will reference.
+
 ### 2026-05-11 — Wearable pipeline solidification: mock provider, mobile→backend sync, live recovery UI, e2e golden, HealthKit wrapper
 
 - **Decision**: Close every concrete client-side gap from the morning's audit before adding new wearable features. Five commits stack on top of the provider abstraction:
