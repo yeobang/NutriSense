@@ -11,14 +11,16 @@
  * No XML parsing happens in JS. If a caller hands us the raw XML, that's a
  * usage error — they need to run the Python tool first.
  */
+// This module pre-dates the richer lib/wearable/types.ts contract added on
+// main (provider abstraction with capabilities, isAvailable(), etc.). It is
+// kept as a *fixture loader* — the Python tool produces a JSON file, this
+// adapter turns the JSON into the slim wire shape the backend's
+// /v1/wearable/rollups expects. Integration with main's WearableProvider
+// interface is a follow-up after the merge; for now consumers (the e2e
+// tests + the export-import path) call buildRollupsRequestFromExport.
 import type { DailyRollup } from '../../healthkit';
-import {
-  toWearableRollupsRequestBody,
-  type WearableProvider,
-  type WearableSource,
-} from '../types';
 
-const SOURCE = 'apple_health_export_xml' as const satisfies WearableSource;
+const SOURCE = 'apple_health_export_xml' as const;
 
 /** Shape of one rollup row inside the JSON the Python tool emits. */
 export interface AppleHealthExportRollupRaw {
@@ -159,14 +161,20 @@ function toDailyRollup(r: AppleHealthExportRollupRaw): DailyRollup {
 }
 
 /**
- * Construct a provider over a parsed payload. The provider filters to the
- * requested [from, to] range. Days outside the payload are not synthesized —
- * callers expecting full coverage should pass a payload that already covers
- * the requested range.
+ * Lightweight provider-shaped wrapper over a parsed payload. The shape
+ * intentionally matches the OLD WearableProvider contract this module
+ * was originally written against — when the integration to main's richer
+ * WearableProvider interface lands as a follow-up, swap the return type
+ * and add isAvailable/requestPermissions/fetchDailyRollups.
  */
+export interface LegacyExportProviderHandle {
+  readonly source: 'apple_health_export_xml';
+  fetchRollups(opts: { from: string; to: string }): Promise<DailyRollup[]>;
+}
+
 export function createAppleHealthExportXmlProvider(
   payload: AppleHealthExportPayload,
-): WearableProvider {
+): LegacyExportProviderHandle {
   const byDate = new Map(payload.rollups.map((r) => [r.metric_date, toDailyRollup(r)]));
   return {
     source: SOURCE,
@@ -188,9 +196,11 @@ export function createAppleHealthExportXmlProvider(
   };
 }
 
-/** Convenience: build the POST body for `/v1/wearable/rollups`. */
+/** Convenience: build the POST body for `/v1/wearable/rollups`.
+ *  Inlined here (not via a shared helper) to avoid a circular dependency
+ *  with the new provider abstraction in main. */
 export function buildRollupsRequestFromExport(
   payload: AppleHealthExportPayload,
-): ReturnType<typeof toWearableRollupsRequestBody> {
-  return toWearableRollupsRequestBody(SOURCE, payload.rollups.map(toDailyRollup));
+): { source: 'apple_health_export_xml'; rollups: DailyRollup[] } {
+  return { source: SOURCE, rollups: payload.rollups.map(toDailyRollup) };
 }

@@ -93,6 +93,10 @@ NUTRISENSE is a **mobile-first AI recovery and supplement-stack assistant for ac
 
 **Primary value**: turn raw wearable data + a messy supplement shelf into a daily, practical, safety-bounded read — not a diagnosis, not a prescription, not a generic recommendation engine.
 
+**Active-user calibration**: Recovery messaging is tuned for runners, cyclists, lifters, and other people whose normal week includes meaningful training load — NOT Apple Health's sedentary default. We do NOT lead with "rest more" the moment HRV dips or resting HR rises; for an active user those are often normal training-week signals. The first answer is always *"here's what your pattern looks like vs your own baseline"* + *"here's what the Evidence Library suggests for that pattern"*. The user's training volume and pattern are inputs to the read, not symptoms.
+
+**Power comes from specificity, not from prescription**: We never tell the user "take this" or "stop taking this." Instead, every observation is specific: exact numerical delta vs baseline, exact overlap amount across the stack, exact rule (UL / interaction) that triggered the caution, and the evidence card that grounds the suggestion. Conservative tone + specific numbers is more useful than prescriptive tone + vague claim.
+
 This product is:
 - A wearable-data-first AI condition assistant (sleep, HR, resting HR, HRV, training load, optional respiration)
 - A supplement-stack manager: stack, daily intake totals, overlap/excess/deficiency hints, caution flags

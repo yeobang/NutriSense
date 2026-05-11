@@ -147,6 +147,84 @@ export const Gradients = {
   caution: ['#D97706', '#FBBF24'] as const,
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Strict design tokens (2026-05-11) — new screens use ONLY these.
+//
+// Existing Colors / Typography / Spacing / BorderRadius / Shadows above stay
+// for backwards compatibility with screens that already shipped. New surfaces
+// (starting with the home tab rewrite) consume the strict subset below so we
+// can keep tightening the system without breaking everything at once.
+//
+// Rules the strict tokens enforce
+//   - Typography: 7 sizes only. No intermediate values.
+//   - Motion: 4 duration steps + 3 easing presets. No raw numbers in screens.
+//   - Elevation: 3 levels (none / soft / elevated). Cards pick one, never raw.
+//   - Spacing: 8px grid. 4 / 8 / 12 / 16 / 24 / 32 / 48. No 10 / 14 / 18 / 22.
+//   - Radius: a card / sheet / pill family. No "round it a bit".
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Strict type scale — exactly 7 steps. New screens read from here only. */
+export const Type = {
+  hero60: { fontSize: 60, fontWeight: '800' as const, letterSpacing: -1.5, lineHeight: 64 },
+  hero44: { fontSize: 44, fontWeight: '800' as const, letterSpacing: -0.8, lineHeight: 48 },
+  title28: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.3, lineHeight: 34 },
+  title20: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.1, lineHeight: 26 },
+  body16: { fontSize: 16, fontWeight: '500' as const, letterSpacing: 0, lineHeight: 24 },
+  body14: { fontSize: 14, fontWeight: '500' as const, letterSpacing: 0, lineHeight: 20 },
+  label12: { fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.3, lineHeight: 16 },
+  caption11: { fontSize: 11, fontWeight: '500' as const, letterSpacing: 0.4, lineHeight: 14 },
+};
+
+/** Strict radius family. Pick the right one — don't invent. */
+export const Radius = {
+  pill: 999,
+  card: 20,
+  innerCard: 14,
+  chip: 10,
+};
+
+/** Strict elevation — 3 steps only. */
+export const Elevation = {
+  none: Platform.select({ ios: {}, android: { elevation: 0 }, default: {} }),
+  soft: Platform.select({
+    ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8 },
+    android: { elevation: 1 },
+    default: {},
+  }),
+  elevated: Platform.select({
+    ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 24 },
+    android: { elevation: 4 },
+    default: {},
+  }),
+};
+
+/** Motion presets — every animation reads from here.
+ *  Duration in ms, easing as Reanimated-compatible Bezier ids. */
+export const Motion = {
+  duration: {
+    instant: 120,
+    quick: 200,
+    base: 300,
+    slow: 480,
+  },
+  easing: {
+    // (0.16, 1, 0.3, 1) — Apple "easeOutExpo"-ish; reveals feel snappy then settle.
+    out: [0.16, 1, 0.3, 1] as const,
+    // (0.4, 0, 0.2, 1) — Material standard; balanced two-way.
+    inOut: [0.4, 0, 0.2, 1] as const,
+    // (0.55, 0.06, 0.68, 0.19) — content leaving / collapsing.
+    in: [0.55, 0.06, 0.68, 0.19] as const,
+  },
+  spring: {
+    // Press feedback — quick, almost crit-damped.
+    press: { damping: 18, stiffness: 320, mass: 1 },
+    // Cards entering / settling.
+    soft: { damping: 22, stiffness: 180, mass: 1 },
+    // Bouncy — use sparingly.
+    pop: { damping: 12, stiffness: 220, mass: 1 },
+  },
+} as const;
+
 export const Fonts = Platform.select({
   ios: {
     sans: 'system-ui',

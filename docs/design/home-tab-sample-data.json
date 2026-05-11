@@ -1,0 +1,310 @@
+{
+  "_meta": {
+    "purpose": "Sample data bundle for claude.ai/design (or any UI design tool) to render the NUTRISENSE wearable-first home tab across realistic states. Field shapes match the actual backend contracts: backend-api/app/schemas/recovery.py (recovery_summary), lib/backend-api.ts (mobile-side types), supabase migrations 20260504000100_wearable_recovery_schema.sql + 20260504000500_recent_state_logs (date field added).",
+    "as_of": "2026-05-11",
+    "user_local_timezone": "Asia/Seoul",
+    "active_user_persona": "28yo Korean male, runner ~5x/week, currently 2-3 supplements stack",
+    "use_with": "docs/design/home-tab-prompt.md or paste into claude.ai/design alongside the prompt"
+  },
+
+  "profile": {
+    "id": "demo_user_001",
+    "full_name": "여 동우",
+    "age": 28,
+    "sex": "male",
+    "exercise_type": "running",
+    "exercise_frequency": "5x_per_week",
+    "conditions": [],
+    "medications": [],
+    "pregnancy_status": "not_applicable",
+    "preferred_reference_source": "kdca"
+  },
+
+  "healthkit_connection": {
+    "scenario_connected": {
+      "provider": "apple_healthkit",
+      "scope_status": {
+        "sleep": "granted",
+        "heart_rate": "granted",
+        "resting_heart_rate": "granted",
+        "hrv": "granted",
+        "workouts": "granted",
+        "respiration": "granted"
+      },
+      "last_synced_at": "2026-05-11T07:55:00+09:00",
+      "last_error": null
+    },
+    "scenario_disconnected": {
+      "provider": null,
+      "scope_status": null,
+      "last_synced_at": null,
+      "last_error": null
+    },
+    "scenario_partial": {
+      "provider": "apple_healthkit",
+      "scope_status": {
+        "sleep": "granted",
+        "heart_rate": "granted",
+        "resting_heart_rate": "granted",
+        "hrv": "denied",
+        "workouts": "granted",
+        "respiration": "unavailable"
+      },
+      "last_synced_at": "2026-05-11T07:55:00+09:00",
+      "last_error": null
+    }
+  },
+
+  "wearable_daily_metric": {
+    "today": {
+      "metric_date": "2026-05-11",
+      "source": "apple_health",
+      "sleep_hours": 6.5,
+      "resting_hr_bpm": 67,
+      "hrv_sdnn_ms": 38,
+      "respiration_rate": 15.2,
+      "workouts_summary": {
+        "count": 1,
+        "total_minutes": 65,
+        "intensity_proxy": 0.72
+      },
+      "training_load_7d": 0.78
+    },
+    "baseline_28d_p50": {
+      "sleep_hours": 7.2,
+      "resting_hr_bpm": 61,
+      "hrv_sdnn_ms": 52,
+      "respiration_rate": 14.0,
+      "training_load_7d": 0.55
+    },
+    "_render_hint": "For the 3-card signal row: show today's value (large), then a small delta vs baseline_28d_p50 (e.g. sleep_hours 6.5 → '−42분' arrow_down, hrv 38 → '−27%' arrow_down, rhr 67 → '+6bpm' arrow_up). Never show a 0-100 score."
+  },
+
+  "recovery_summary_states": {
+    "balanced_typical_training_week": {
+      "id": "rec_balanced_001",
+      "user_id": "demo_user_001",
+      "as_of": "2026-05-11",
+      "recovery_status": "balanced",
+      "uncertainty_level": "low",
+      "caution_signals": [],
+      "suggested_focus_areas": ["sleep"],
+      "subjective_state_alignment": "aligned",
+      "missing_data_warnings": [],
+      "rules_version": "recovery-1.0.0",
+      "created_at": "2026-05-11T08:00:00+09:00",
+      "_display": {
+        "korean_label": "균형",
+        "korean_sub": "평소와 비슷한 회복 패턴이에요"
+      }
+    },
+    "strained_training_overload": {
+      "id": "rec_strained_001",
+      "user_id": "demo_user_001",
+      "as_of": "2026-05-11",
+      "recovery_status": "strained",
+      "uncertainty_level": "medium",
+      "caution_signals": [
+        {
+          "code": "HRV_DECREASED",
+          "severity": "caution",
+          "field": "hrv_sdnn_ms",
+          "observed": 38,
+          "baseline": 52,
+          "delta_pct": -27
+        },
+        {
+          "code": "RHR_ELEVATED",
+          "severity": "caution",
+          "field": "resting_hr_bpm",
+          "observed": 67,
+          "baseline": 61,
+          "delta_pct": 9.8
+        },
+        {
+          "code": "TRAINING_LOAD_HIGH",
+          "severity": "info",
+          "field": "training_load_7d",
+          "observed": 0.78,
+          "baseline": 0.55,
+          "delta_pct": 41.8
+        }
+      ],
+      "suggested_focus_areas": ["sleep", "training_volume", "hydration", "caffeine"],
+      "subjective_state_alignment": "aligned",
+      "missing_data_warnings": [],
+      "rules_version": "recovery-1.0.0",
+      "created_at": "2026-05-11T08:00:00+09:00",
+      "_display": {
+        "korean_label": "부담",
+        "korean_sub": "회복이 부족해 보이는 신호가 보여요",
+        "caution_korean_copy": [
+          "HRV가 평소보다 27% 낮습니다",
+          "안정시 심박수가 평소보다 6bpm 높습니다",
+          "최근 7일 트레이닝 부하가 평소 대비 42% 높습니다"
+        ]
+      }
+    },
+    "fresh_well_recovered": {
+      "id": "rec_fresh_001",
+      "user_id": "demo_user_001",
+      "as_of": "2026-05-11",
+      "recovery_status": "fresh",
+      "uncertainty_level": "low",
+      "caution_signals": [],
+      "suggested_focus_areas": [],
+      "subjective_state_alignment": "aligned",
+      "missing_data_warnings": [],
+      "rules_version": "recovery-1.0.0",
+      "created_at": "2026-05-11T08:00:00+09:00",
+      "_display": {
+        "korean_label": "프레시",
+        "korean_sub": "오늘은 회복이 잘 됐어요"
+      }
+    },
+    "insufficient_data_cold_start": {
+      "id": null,
+      "user_id": "demo_user_001",
+      "as_of": "2026-05-11",
+      "recovery_status": "insufficient_data",
+      "uncertainty_level": "high",
+      "caution_signals": [],
+      "suggested_focus_areas": [],
+      "subjective_state_alignment": "unknown",
+      "missing_data_warnings": ["INSUFFICIENT_BASELINE_HISTORY"],
+      "rules_version": "recovery-1.0.0",
+      "created_at": null,
+      "_display": {
+        "korean_label": "데이터 부족",
+        "korean_sub": "며칠 더 동기화하면 확인할 수 있어요"
+      }
+    }
+  },
+
+  "recent_state_log": {
+    "scenario_recorded_today": {
+      "id": "rs_001",
+      "user_id": "demo_user_001",
+      "metric_date": "2026-05-11",
+      "fatigue": true,
+      "poor_sleep": true,
+      "stress": false,
+      "soreness": true,
+      "low_appetite": false,
+      "custom_note": "어제 인터벌 8x400 했어요",
+      "created_at": "2026-05-11T08:05:00+09:00"
+    },
+    "scenario_not_recorded_yet": null
+  },
+
+  "supplement_logs": [
+    {
+      "id": "log_001",
+      "user_id": "demo_user_001",
+      "name": "오메가3 1300mg",
+      "source": "ocr",
+      "frequency": "daily",
+      "ocr_session_id": "ocr_abc123",
+      "created_at": "2026-04-22T10:12:00+09:00",
+      "nutrient_entries": [
+        { "id": "ne_001a", "name": "EPA", "quantity": 650, "unit": "mg", "catalog_id": "00000001-0000-0000-0000-000000000007" },
+        { "id": "ne_001b", "name": "DHA", "quantity": 450, "unit": "mg", "catalog_id": "00000001-0000-0000-0000-000000000008" }
+      ]
+    },
+    {
+      "id": "log_002",
+      "user_id": "demo_user_001",
+      "name": "마그네슘 비스글리시네이트",
+      "source": "manual",
+      "frequency": "daily",
+      "ocr_session_id": null,
+      "created_at": "2026-04-28T19:32:00+09:00",
+      "nutrient_entries": [
+        { "id": "ne_002a", "name": "Magnesium", "quantity": 200, "unit": "mg", "catalog_id": "00000001-0000-0000-0000-000000000004" }
+      ]
+    },
+    {
+      "id": "log_003",
+      "user_id": "demo_user_001",
+      "name": "센트룸 종합비타민",
+      "source": "ocr",
+      "frequency": "daily",
+      "ocr_session_id": "ocr_def456",
+      "created_at": "2026-05-02T08:30:00+09:00",
+      "nutrient_entries": [
+        { "id": "ne_003a", "name": "Magnesium", "quantity": 180, "unit": "mg", "catalog_id": "00000001-0000-0000-0000-000000000004" },
+        { "id": "ne_003b", "name": "Vitamin D3", "quantity": 1000, "unit": "IU", "catalog_id": "00000001-0000-0000-0000-000000000005" },
+        { "id": "ne_003c", "name": "Iron", "quantity": 18, "unit": "mg", "catalog_id": "00000001-0000-0000-0000-000000000006" },
+        { "id": "ne_003d", "name": "Vitamin B12", "quantity": 25, "unit": "mcg", "catalog_id": "00000001-0000-0000-0000-000000000009" }
+      ]
+    }
+  ],
+
+  "ai_insight_examples": {
+    "_meta": "Korean copy that the AI Condition Assistant would generate for the given state. Use these verbatim in the design — they are pre-reviewed for the safety-copy bar (no prescriptive language, no fabricated numbers, evidence-card-grounded). They are NOT generated live by the design tool.",
+    "stack_overlap_specific": {
+      "title": "마그네슘이 두 곳에서 들어가요",
+      "body": "오메가3 옆에 따로 추가하신 '마그네슘 비스글리시네이트 200mg'과 '센트룸 종합비타민'의 마그네슘 180mg이 합산되어 하루 380mg입니다. KDCA 권장 상한이 350mg이라 며칠 합산 기준으로 한 번 검토해보세요.",
+      "disclaimer": "참고용입니다. 본인 상황에 맞는 결정은 약사·전문가와 상의하세요."
+    },
+    "active_user_strained": {
+      "title": "이번 주 트레이닝 부하가 평소보다 높아요",
+      "body": "최근 7일 트레이닝 부하가 본인 28일 평균 대비 42% 높고, 같은 기간 HRV가 평소보다 27% 낮습니다. 능동적 운동가에게 한 주 정도 부담 신호가 보이는 건 흔하지만, 수면 시간(어제 6.5h, 평소 7.2h)과 수분 섭취 검토 가치 있습니다.",
+      "disclaimer": "참고용입니다. 진단이 아니며, 지속되면 약사·전문가와 상의하세요."
+    }
+  },
+
+  "render_states_for_design": [
+    {
+      "name": "A_cold_start",
+      "description": "첫 사용. HealthKit 미연결, 영양제 0개. recent_state 미기록.",
+      "use_keys": {
+        "healthkit_connection": "scenario_disconnected",
+        "recovery_summary": "insufficient_data_cold_start",
+        "recent_state_log": "scenario_not_recorded_yet",
+        "supplement_logs": "[]"
+      }
+    },
+    {
+      "name": "B_healthkit_only",
+      "description": "HealthKit 연결됨, 영양제 0개. 균형 상태.",
+      "use_keys": {
+        "healthkit_connection": "scenario_connected",
+        "recovery_summary": "balanced_typical_training_week",
+        "recent_state_log": "scenario_not_recorded_yet",
+        "supplement_logs": "[]"
+      }
+    },
+    {
+      "name": "C_normal_balanced",
+      "description": "전형적인 정상 상태. 영양제 2개 + 균형 회복.",
+      "use_keys": {
+        "healthkit_connection": "scenario_connected",
+        "recovery_summary": "balanced_typical_training_week",
+        "recent_state_log": "scenario_not_recorded_yet",
+        "supplement_logs": "[log_001, log_002]"
+      }
+    },
+    {
+      "name": "D_strained_overload",
+      "description": "부담 상태, 영양제 3개 (마그네슘 중복 케이스). Hero amber/red 톤, caution 카드 3개, focus chip 4개, AI 인사이트는 stack_overlap_specific.",
+      "use_keys": {
+        "healthkit_connection": "scenario_connected",
+        "recovery_summary": "strained_training_overload",
+        "recent_state_log": "scenario_recorded_today",
+        "supplement_logs": "[log_001, log_002, log_003]"
+      }
+    },
+    {
+      "name": "E_low_confidence",
+      "description": "신뢰도 낮음 (HRV scope 거부 — partial connection). uncertainty pill 표시.",
+      "use_keys": {
+        "healthkit_connection": "scenario_partial",
+        "recovery_summary": "balanced_typical_training_week",
+        "recent_state_log": "scenario_not_recorded_yet",
+        "supplement_logs": "[log_001]",
+        "override_uncertainty_level": "high"
+      }
+    }
+  ]
+}

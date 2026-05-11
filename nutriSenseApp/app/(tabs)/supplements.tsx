@@ -257,24 +257,28 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   categories: {
+    // Horizontal chip row — each pill is the same height, even padding,
+    // borderless surface chip for inactive / filled primary for active.
+    // Old version used borderWidth 1.5 (sub-pixel) + Spacing.sm gap which
+    // read as jittery.
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
+    paddingVertical: 10,
+    gap: 8,
     backgroundColor: Colors.surface,
+    alignItems: 'center',
   },
   categoryChip: {
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    minHeight: 32,
+    justifyContent: 'center',
     borderRadius: BorderRadius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceMuted,
   },
   categoryChipActive: {
     backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
   },
-  categoryText: { ...Typography.labelMedium, color: Colors.textSecondary },
+  categoryText: { ...Typography.labelMedium, color: Colors.textSecondary, lineHeight: 16 },
   categoryTextActive: { color: '#fff' },
   listContent: {
     padding: Spacing.lg,
@@ -289,9 +293,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   suppIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: BorderRadius.md,
+    // Perfect circle — radius = size / 2. The previous BorderRadius.md (12)
+    // produced rounded squares that looked misaligned next to the supplement
+    // text. Same circle convention as the home tab's supplement row.
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

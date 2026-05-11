@@ -26,6 +26,75 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Merge: parallel wearable solidification + 11-PR daily-read stack
+
+- **Decision**: Merge `origin/main`'s wearable solidification pass into the 11-PR `claude/vibrant-kilby-b4d68b` branch. Both branches grew the same wearable-first surface in parallel; they now compose.
+- **From main (kept as-is)**:
+  - `lib/wearable/{provider.ts,types.ts}` — richer `DailyRollup` (sleep_stages nested object, body composition, RollupSource provenance) + `ProviderCapabilities` matrix + canonical `WearableProvider` interface (info / isAvailable / requestPermissions / fetchDailyRollups).
+  - `lib/wearable/sync.ts` + `lib/backend-api.ts::postWearableRollups` — rich-rollup → slim-wire translation + batched POST.
+  - `lib/wearable/providers/{apple-healthkit-provider,mock-provider}.ts` — B010 wrapper + deterministic mock for tests.
+  - `lib/dev-mock.ts` — demo fallback values for the home tab.
+  - `components/home/{RecoveryHero,SignalCard,CautionPill}.tsx` — answer-first hero design (no more 82/100 score, no decorative ring).
+  - `components/shared/{FadeIn,PressableScale}.tsx` — animation primitives.
+  - `lib/recovery-display.ts` hero-style helpers (`pickPrimaryCautionSignal`, `formatCautionSignalKo`, `getRecoveryStatusDisplay`, `getUncertaintyTag`).
+  - `__tests__/{wearable-e2e,wearable-sync,wearable-types,mock-provider,apple-healthkit-provider}.test.ts` — golden-locked client contract.
+- **From this branch (kept as-is)**:
+  - Backend signal-depth engine (recovery-1.1.0 — HRV trend + deep/REM sleep + HR P10/P50/P90 + `suggested_evidence_topics`).
+  - Backend evidence orchestration + stack-recovery keyword join.
+  - 4 supabase migrations: sleep-stage columns, suggested_evidence_topics column, 30-card draft evidence seed, Garmin/export source CHECK expansion.
+  - `AIExplanationPanel` + `useAIExplanation` (on-demand `/v1/ai/explain`).
+  - `RecentStatePromptCard` + `useRecentStateToday` + analyze-on-save loop.
+  - `RecoveryTodayCard` (kept as available secondary surface; not currently wired into the home tab — follow-up to fold its detail sections under main's hero).
+  - `apple-health-export-xml-provider.ts` (simplified to a fixture loader after main's `WearableProvider` interface won).
+- **Conflict resolution (chosen direction in parentheses)**:
+  - `lib/wearable/types.ts` (main's richer types).
+  - `lib/recovery-display.ts` (merged both helper sets — card-style + hero-style).
+  - `lib/backend-api.ts` (ours' RecoveryTodayResponse / RecoverySummary / EvidenceCardRef / StackInsight types kept because they match what *our backend actually returns*; main's `postWearableRollups`, `WearableRollupBackend`, `analyzeRecovery` added on top; type aliases `RecoverySummaryBody = RecoverySummary` and `RecoveryCautionSignal = CautionSignal` so main's helpers stay compilable).
+  - `hooks/useRecoveryToday.ts` (merged — returns both `data` full response and `summary` shortcut, with our fixture-mode short-circuit + `useFocusEffect` refetch).
+  - `app/(tabs)/index.tsx` (main's answer-first hero — more refined design).
+  - `scripts/analyze-apple-health-export.py` (ours' 690-line version — 28-day fixture generation + sleep-stage union + HR percentile distribution).
+  - `__tests__/dashboard.test.tsx` (merged mock patterns; our recent-state + AI hook stubs added on top of main's `mockRecovery` ref).
+- **Owner**: Claude
+- **Notes**: The merge intentionally preserves both UI directions (`RecoveryHero` + `RecoveryTodayCard`) so we can pick one in user testing without re-implementing. The hero is the active surface; the card is wired but not rendered by default.
+
+### 2026-05-11 — Product direction sharpening: active-user calibration, specificity-over-prescription, deferred commercial gates
+
+- **Decision**: Confirm and tighten the existing product direction rather than pivot to a prescriptive recommendation model.
+  - **In scope (sharpened)**: deterministic recovery analyzer + curated Evidence Library + active-user-calibrated tone. AI / UI surfaces *specific numeric deltas* and *grounded evidence cards*, never "take this" / "stop taking this".
+  - **Active-user calibration**: home tab + AI messaging tuned for runners / cyclists / lifters. The default Apple Health "rest more" tone is explicitly counter-anchored — for an active user a normal-week HRV dip is not abnormal. New backlog card `normal_training_load_calibration` codifies this.
+  - **Specificity-over-prescription**: power comes from "마그네슘이 두 곳에서 380mg 합산 — KDCA UL 350mg 근접" not from "마그네슘 끊으세요". Conservative tone + specific numbers > prescriptive tone + vague claim.
+  - **Deferred features (commercial gates, future)**: pharmacist consultation matching, curated card marketplace. Considered as business-model add-ons but NOT first-open scope. Both require additional regulatory work in Korea (건기식 표시·광고 사전심의, 약사법 영역). Captured here so they're not forgotten and not rebuilt from scratch later.
+- **Rationale**: User asked whether the app needed prescriptive recommendations to be commercially viable. Reviewed against CLAUDE.md "AI must NOT" rules + KR regulatory reality (건강기능식품법 §18 §27 — 표시·광고 사전심의, 형사처벌 가능). Direct recommendation = product-liability + 식약처 / 약사법 / 의료기기법 cascade. Same commercial value can be captured via specificity (deltas, ULs, evidence cards) + future pharmacist matching for the "I want a real recommendation" path.
+- **Concrete code/doc changes today**:
+  - `CLAUDE.md` product definition: added "Active-user calibration" + "Power comes from specificity, not prescription" paragraphs immediately under Primary value.
+  - `docs/product/evidence-library.md`: appended 8 active-user pattern topics to the backlog (`training_overload_magnesium`, `endurance_iron_low_hrv`, `elevated_rhr_dehydration_electrolytes`, `poor_sleep_protein_timing_active_users`, `consecutive_hard_days_glycogen_recovery`, `respiration_elevated_training_recovery`, `normal_training_load_calibration`, `subjective_fatigue_vs_objective_signals_mismatch`) + new "Pattern → card retrieval mapping" table linking analyzer caution_signals to candidate cards.
+  - This portfolio-log entry naming the two deferred features so they survive into the curator notes.
+- **Owner**: Claude (with user direction)
+- **Links**: `CLAUDE.md` (Product Definition), `docs/product/evidence-library.md` (Active-user pattern topics + Pattern → card retrieval mapping), `docs/portfolio/development-journal.md` (forthcoming entry)
+- **What this does NOT include**: home-tab UI restructure (wearable-first information architecture) — that's the next pass once the user-direction confirmation lands. The new doc material is the contract the UI redesign will reference.
+
+### 2026-05-11 — Wearable pipeline solidification: mock provider, mobile→backend sync, live recovery UI, e2e golden, HealthKit wrapper
+
+- **Decision**: Close every concrete client-side gap from the morning's audit before adding new wearable features. Five commits stack on top of the provider abstraction:
+  - `2588f92` — `MockWearableProvider` with deterministic synthetic rollups (balanced / strained / fresh scenarios). murmur3-style finalizer fixes a hash collision that pinned RHR to one bucket across adjacent days.
+  - `81403a6` — `lib/wearable/sync.ts` + `lib/backend-api.ts::postWearableRollups`. Translates the rich mobile `DailyRollup` to the slim backend wire shape and batches in <=90-rollup chunks. All providers map to wire-source `'apple_health'` because the DB `CHECK (source IN ('apple_health'))` is the only value today; Garmin will need a migration.
+  - `549ef3b` — `hooks/useRecoveryToday` + `lib/recovery-display` + home-tab rewrite. The hardcoded `82/100` is gone (CLAUDE.md fabricated-number rule). Home tab renders the Korean recovery status label (프레시 / 균형 / 부담 / 데이터 부족 / 데이터 없음) plus an uncertainty pill (참고용 / 신뢰도 낮음) when the analyzer flagged medium/high uncertainty.
+  - `68fd5db` — `__tests__/wearable-e2e.test.ts` walks the full client contract (mock provider → sync POST → analyze POST → today GET → UI mapping) with `global.fetch` spied so URLs, methods, JSON bodies, and the `Bearer` header are all locked. Jest `setupFiles` (`__tests__/jest.env.ts`) injects `EXPO_PUBLIC_BACKEND_API_URL` so module top-level reads no longer fight ES-module hoisting.
+  - `ffc9605` — `lib/wearable/providers/apple-healthkit-provider.ts` exposes the existing `lib/healthkit.ts` bridge through the canonical `WearableProvider` interface. When B010 (native dev build) ships, only the two TODO stubs inside `lib/healthkit.ts` need to change.
+- **Rationale**: The 2026-05-11 audit showed the backend was already production-ready (3 routes + analyzer + 23 tests + live schema) but the mobile side was entirely stubbed: no sync, no recovery UI, no e2e check. B010 (native dev build) was the only listed blocker, but it wasn't the actual bottleneck — the actual bottleneck was a wiring gap that could be closed without waiting for native. Closing it makes B010 a simple "replace two function bodies" step instead of a sprint of integration work.
+- **Verification**: `npm test` 29 suites / 233 tests pass (was 22 / 160 before today's pivot, 24 / 187 after the morning's provider abstraction). `npx tsc --noEmit` clean.
+- **What this completes**: 4 of 5 audit gaps fully closed; gap 5 (HealthKit native) reduced to install + two-function-body replacement.
+- **Owner**: Claude
+- **Links**: commits `2588f92`, `81403a6`, `549ef3b`, `68fd5db`, `ffc9605` on `origin/main`; `nutriSenseApp/lib/wearable/providers/{mock-provider,apple-healthkit-provider}.ts`, `nutriSenseApp/lib/wearable/sync.ts`, `nutriSenseApp/hooks/useRecoveryToday.ts`, `nutriSenseApp/lib/recovery-display.ts`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/__tests__/wearable-e2e.test.ts`, `docs/product/healthkit-dev-build.md` (2026-05-11 update section)
+
+### 2026-05-11 — Provider-agnostic wearable model + Apple Health export inventory tool
+
+- **Decision**: Introduce a canonical `DailyRollup` shape and `WearableProvider` interface so every wearable source — native HealthKit (B010), Apple Health JSON export, Apple Health export.xml, future Garmin Connect API, mock fixtures — normalizes into the same downstream contract before reaching the recovery analyzer or the AI Condition Assistant. Add a streaming inventory script that lets us audit a real `export.xml` (potentially multi-GB) into a <200KB JSON summary before any LLM reads the raw file.
+- **Rationale**: The recovery + analyzer stream from 2026-05-04 was wired against a HealthKit-shaped assumption, but B010 (native dev build) is still blocking. Without a provider abstraction, the only path to live wearable data was "wait for B010". With this abstraction, the JSON / XML export paths can land on the same `DailyRollup`s the analyzer already consumes, unblocking real-data e2e in parallel with the native build. The XML inventory tool is the precondition for the export.xml path: at 100MB-1GB+ the raw file can't go into an LLM context, so a streaming iterparse + `elem.clear()` summary script becomes part of the workflow.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/lib/wearable/types.ts`, `nutriSenseApp/lib/wearable/provider.ts`, `nutriSenseApp/lib/wearable/index.ts`, `nutriSenseApp/__tests__/wearable-types.test.ts`, `nutriSenseApp/scripts/analyze-apple-health-export.py`, commits b141e99 + c5f4c5c on `origin/main`
+- **Notes**: `lib/healthkit.ts` is intentionally left in place this pass so the existing 22 Jest suites keep passing; renaming it to `apple-healthkit-provider.ts` (the first real implementation of `WearableProvider`) is a follow-up. B010 stays open — this abstraction doesn't replace the native build, it makes the wearable track multi-source so the native build is no longer a single point of failure.
+
 ### 2026-05-10 — AI Condition Assistant inline + cold-start CTA
 
 - **Two follow-ups closing the daily-read surface**:

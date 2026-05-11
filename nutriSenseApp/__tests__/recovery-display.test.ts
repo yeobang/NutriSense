@@ -1,10 +1,15 @@
 /**
- * Tests for the engine-code → Korean display string helpers.
+ * Tests for lib/recovery-display.ts — engine codes → Korean display strings.
  *
- * The engine emits machine-readable codes; these helpers are the single
- * place where each code becomes user-facing copy. Locking them here keeps
- * the wearable-first surface consistent and prevents unsupervised AI-style
- * paraphrasing in components.
+ * Covers BOTH helper sets:
+ *   1. Card-style (statusDisplay / cautionLabel / focusLabel / stackTopicLabel /
+ *      alignmentLabel / uncertaintyLabel / evidenceLevelLabel / sourceTypeLabel /
+ *      formatDose) used by RecoveryTodayCard.
+ *   2. Hero-style (getRecoveryStatusDisplay / getUncertaintyTag) used by
+ *      RecoveryHero.
+ *
+ * Locking the Korean strings here keeps the wearable-first surface consistent
+ * and prevents unsupervised AI-style paraphrasing in components.
  */
 import {
   RECOVERY_DISCLAIMER,
@@ -151,5 +156,84 @@ describe('stack-insight helpers', () => {
 
   it('formatDose preserves decimal quantities', () => {
     expect(formatDose(1.5, 'g')).toBe('1.5g');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Hero-style display tests (from main) — same file because both helper sets
+// live together in lib/recovery-display.ts.
+// ---------------------------------------------------------------------------
+
+const { getRecoveryStatusDisplay: heroDisplay, getUncertaintyTag: uncertaintyTag } =
+  require('../lib/recovery-display');
+
+describe('getRecoveryStatusDisplay (hero copy)', () => {
+  const getRecoveryStatusDisplay = heroDisplay;
+  it('fresh → positive accent + 회복 잘 됐어요 copy', () => {
+    const d = getRecoveryStatusDisplay('fresh');
+    expect(d.label).toBe('프레시');
+    expect(d.accent).toBe('positive');
+    expect(d.sub).toMatch(/회복/);
+  });
+
+  it('balanced → neutral accent', () => {
+    const d = getRecoveryStatusDisplay('balanced');
+    expect(d.label).toBe('균형');
+    expect(d.accent).toBe('neutral');
+  });
+
+  it('strained → caution accent (not labeled with a fake number)', () => {
+    const d = getRecoveryStatusDisplay('strained');
+    expect(d.label).toBe('부담');
+    expect(d.accent).toBe('caution');
+    expect(d.sub).not.toMatch(/[0-9]+\/100/);
+  });
+
+  it('insufficient_data → muted, asks for more days', () => {
+    const d = getRecoveryStatusDisplay('insufficient_data');
+    expect(d.accent).toBe('muted');
+    expect(d.sub).toMatch(/며칠/);
+  });
+
+  it('null (no rollup yet) → 데이터 없음 + sync CTA copy', () => {
+    const d = getRecoveryStatusDisplay(null);
+    expect(d.label).toBe('데이터 없음');
+    expect(d.accent).toBe('muted');
+    expect(d.sub).toMatch(/Apple Health/);
+  });
+
+  it('undefined behaves like null (defensive default)', () => {
+    expect(getRecoveryStatusDisplay(undefined)).toEqual(
+      getRecoveryStatusDisplay(null),
+    );
+  });
+
+  it('never emits a numeric "N/100" score (CLAUDE.md fabricated-number rule)', () => {
+    const statuses = ['fresh', 'balanced', 'strained', 'insufficient_data', null] as const;
+    for (const s of statuses) {
+      const d = getRecoveryStatusDisplay(s);
+      expect(d.label).not.toMatch(/^\d+$/);
+      expect(d.sub).not.toMatch(/\d+\s*\/\s*100/);
+    }
+  });
+});
+
+describe('getUncertaintyTag (hero copy)', () => {
+  const getUncertaintyTag = uncertaintyTag;
+  it('low → no tag (clean read)', () => {
+    expect(getUncertaintyTag('low')).toBeNull();
+  });
+
+  it('medium → 참고용', () => {
+    expect(getUncertaintyTag('medium')).toBe('참고용');
+  });
+
+  it('high → 신뢰도 낮음', () => {
+    expect(getUncertaintyTag('high')).toBe('신뢰도 낮음');
+  });
+
+  it('null / undefined → no tag', () => {
+    expect(getUncertaintyTag(null)).toBeNull();
+    expect(getUncertaintyTag(undefined)).toBeNull();
   });
 });

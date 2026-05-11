@@ -4,6 +4,38 @@
 
 ## Entries
 
+### 2026-05-11 - 제품 방향 재확인: active-user calibration · specificity-over-prescription · 상업화 게이트 deferred
+
+- **Context**: 사용자가 "추천 + 먹지 마세요" 멘트를 넣어야 비즈니스 모델로 강하다고 제기. 반면 CLAUDE.md는 "AI must NOT — start/change/stop a medication, claim a supplement will improve a biometric" 명시. 한국 시장은 건강기능식품법 §18 §27에 따라 추천성 광고가 사전심의·형사처벌 영역이라 직접 처방형 톤은 규제·법적 리스크 큼.
+- **Decision**: 추천형 모델로 피벗하지 않고, 기존 evidence-grounded 방향을 **두 축으로 sharpening**한다.
+    1. **Active-user calibration** — 러너/사이클리스트/리프터 페르소나에 맞춰 톤 재조정. Apple Health 기본 "쉬어라" 톤을 명시적으로 counter-anchor. 능동적 사용자에게 정상 주간 부하로 인한 HRV 하락은 비정상이 아님을 새 카드 `normal_training_load_calibration`로 코드화.
+    2. **Specificity-over-prescription** — "마그네슘 끊으세요" 대신 "마그네슘이 두 곳에서 380mg 합산, KDCA UL 350mg 근접"처럼 구체 수치 + UL/상호작용 규칙 + Evidence Library 카드로 무장. 처방어 한 글자 없이도 사용자 즉시 행동 가능한 강도 확보.
+    상업화 추천 모델로 들어갈 만한 두 기능(약사 상담 매칭, curated 카드 marketplace)은 **first-open scope 밖, deferred**로 명시 — 비즈니스 모델 옵션으로 보존하되 지금은 미구현, 의료/약사법/식약처 인허가 트랙 별도 검토 필요.
+- **Implementation evidence**: `CLAUDE.md` Product Definition에 "Active-user calibration" + "Power comes from specificity, not from prescription" 두 단락 추가. `docs/product/evidence-library.md`에 active-user pattern card 8종 백로그 추가 (`training_overload_magnesium`, `endurance_iron_low_hrv`, `elevated_rhr_dehydration_electrolytes`, `poor_sleep_protein_timing_active_users`, `consecutive_hard_days_glycogen_recovery`, `respiration_elevated_training_recovery`, `normal_training_load_calibration`, `subjective_fatigue_vs_objective_signals_mismatch`) + "Pattern → card retrieval mapping" 표 신설. `docs/product/portfolio-log.md` 2026-05-11 엔트리.
+- **Why it matters**: 안전 규칙을 지키면서도 "강한 가치"를 잃지 않는 톤의 합의가 잡혔다. 사용자 입장에서 "검토해보세요" 한 줄보다 "지금 스택에 X가 두 곳에서 합산되어 UL 근접"이 행동 가능성과 신뢰도 모두 높다. 또 능동적 사용자 페르소나는 일반 wellness 앱과의 차별점 — Apple Health/Whoop/Oura 모두 sedentary 톤을 default로 두는데 NUTRISENSE는 그것에 안티-anchor를 의도적으로 박는다.
+- **Portfolio angle**: "AI 안전 가이드라인을 단순히 따르는 게 아니라, 안전 톤이 약함이 아니라 강함이 되도록 설계한" 사례. 처방형으로 가지 않는 결정에는 한국 식약처/약사법 규제 분석을 곁들였다는 점에서 *규제 인지형 제품 설계 (regulation-aware product design)*의 한 예로도 쓸 수 있다. 상업화 게이트(약사 매칭·curated 카드 마켓플레이스)를 즉흥적으로 안 만들고 deferred로 명시한 것 역시 scope 관리 사례.
+
+### 2026-05-11 - Wearable 파이프라인 5개 gap 일괄 정리: mock provider → sync → live recovery UI → e2e → HealthKit 래퍼
+
+- **Context**: 같은 날 오전 감사에서 wearable 파이프라인이 사실상 "백엔드는 production-ready인데 모바일 입력 경로가 전혀 안 이어진 상태"임을 확인했다. B010(native dev build)이 유일한 차단 요인처럼 보였지만, 실제 병목은 native 빌드가 아니라 "추상화 인터페이스는 깔렸는데 그 위에 mock provider도, sync도, recovery UI도, e2e 검증도 없는" 배선 갭이었다. 사용자가 "내실을 다지자"고 한 흐름.
+- **Decision**: 신규 기능을 더 얹기 전에 5개 gap을 순차로 닫는다. 각각 별도 commit으로 단위화해서 nutrisenseapp의 Jest 라인업이 단계별로 늘어나는 걸 보장한다.
+    1. `MockWearableProvider` (commit 2588f92) — deterministic synthetic rollup. 인접 일자에서 RHR이 한 버킷에 묶이던 hash collision은 murmur3-style finalizer로 해결. balanced/strained/fresh 세 시나리오로 분석기 출력을 그대로 흔들 수 있도록 했다.
+    2. `lib/wearable/sync.ts` + `postWearableRollups` (commit 81403a6) — rich mobile `DailyRollup` → slim backend wire shape 변환 + <=90-rollup 배치. DB `CHECK (source IN ('apple_health'))` 제약을 존중해 모든 provider id를 `'apple_health'`로 wire에 매핑(원본 provider id는 telemetry용으로 rollup 안에 보존). 마이그레이션 회피.
+    3. `useRecoveryToday` + `recovery-display` + 홈 탭 재배선 (commit 549ef3b) — 하드코딩된 `82/100`을 deterministic 분석기 결과로 교체. CLAUDE.md "절대 fabricated number 노출 금지" 규칙에 맞춰 숫자 자체를 없애고 한글 상태 라벨(프레시/균형/부담/데이터 부족/데이터 없음) + uncertainty pill(참고용/신뢰도 낮음)로 대체했다.
+    4. e2e 골든 테스트 (commit 68fd5db) — `global.fetch` spy로 mock provider → sync POST → analyze POST → today GET → UI 매핑까지 한 번에 잠금. URL/메서드/JSON body/Bearer 헤더를 모두 단언. Jest `setupFiles`에 `EXPO_PUBLIC_BACKEND_API_URL` 주입 헬퍼(`__tests__/jest.env.ts`)를 추가해 모듈 최상단 env 읽기가 ES-module hoisting과 싸우지 않게 했다.
+    5. `apple-healthkit-provider` wrapper (commit ffc9605) — 기존 `lib/healthkit.ts` 브릿지를 `WearableProvider` 인터페이스로 노출. B010이 풀리면 `lib/healthkit.ts`의 두 TODO 함수 본문만 교체하면 sync/recovery 경로가 그대로 살아 움직인다.
+- **Implementation evidence**: commits `2588f92`, `81403a6`, `549ef3b`, `68fd5db`, `ffc9605` on `origin/main`. `nutriSenseApp/lib/wearable/providers/{mock-provider,apple-healthkit-provider}.ts`, `nutriSenseApp/lib/wearable/sync.ts`, `nutriSenseApp/hooks/useRecoveryToday.ts`, `nutriSenseApp/lib/recovery-display.ts`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/__tests__/{mock-provider,wearable-sync,useRecoveryToday,recovery-display,wearable-e2e,apple-healthkit-provider}.test.ts*`, `docs/product/healthkit-dev-build.md`(2026-05-11 update). Jest 22 / 160 → 29 / 233. tsc clean.
+- **Why it matters**: native 빌드 같은 외부 의존이 진행을 멈춰 세우기 전에 client-side 배선을 미리 깔아 두면, 외부 의존이 풀릴 때까지 mock으로 분석기·UI·테스트가 그대로 굴러간다. 또 fabricated `82/100`을 deterministic 분석기 결과로 교체한 건, 의료 인접 제품에서 "그럴듯한 숫자가 보이면 사용자는 의미를 부여한다"는 가장 흔한 신뢰 사고를 사전에 막은 것이다.
+- **Portfolio angle**: "B010 같은 단일 외부 의존이 풀릴 때까지 기다리는 대신, downstream 계약과 mock provider로 모바일 입력 경로를 먼저 완성해 두는" 아키텍처 + 테스트 전략 사례. fabricated number 제거는 CLAUDE.md 규칙을 production code에 그대로 박아 둔 안전 설계 사례로도 쓸 수 있다.
+
+### 2026-05-11 - Provider-agnostic wearable 모델과 Apple Health export 인벤토리 도구
+
+- **Context**: 2026-05-04 pivot 이후 recovery analyzer, evidence library, AI assistant까지 라이브 스트림은 연결됐지만 wearable 입력은 사실상 B010(Native HealthKit dev build) 하나에만 의존하고 있었다. B010이 풀리기 전까지 실제 사용자 데이터로 e2e를 검증할 길이 없었고, downstream(분석기/AI)는 HealthKit 형태에 묵시적으로 결합되어 있어 다른 provider(JSON/XML export, Garmin)를 끼우려면 코드 분기가 늘어날 위험이 컸다.
+- **Decision**: `DailyRollup`을 모든 provider가 normalize해야 하는 단일 per-day 형태로 정의하고, `WearableProvider` interface(`isAvailable` / `requestPermissions` / `fetchDailyRollups`)를 분석기와 UI가 의존하는 유일한 진입점으로 설정했다. HealthKit native, Apple Health JSON export, Apple Health export.xml, 향후 Garmin Connect API, 테스트용 mock 모두 같은 `DailyRollup`을 반환한다. 필드는 모두 nullable로 두고 `MissingDataWarning` 코드로 누락 사유를 명시한다 — 0과 null을 구분해서 recovery 신뢰도를 낮추는 신호를 잃지 않게 했다. 또한 `analyze-apple-health-export.py`로 export.xml(잠재적 1GB+)을 streaming iterparse + `elem.clear()`로 훑어 <200KB JSON 요약만 남기는 사전 검사 도구를 추가했다 — 원본 XML이 LLM context에 직접 들어가지 않게 하기 위한 워크플로 가드다.
+- **Implementation evidence**: `nutriSenseApp/lib/wearable/types.ts`, `nutriSenseApp/lib/wearable/provider.ts`, `nutriSenseApp/lib/wearable/index.ts`, `nutriSenseApp/__tests__/wearable-types.test.ts`(헬퍼 + 구조적 conformance 잠금), `nutriSenseApp/scripts/analyze-apple-health-export.py`, 커밋 b141e99 + c5f4c5c
+- **Why it matters**: 건강 데이터 제품은 단일 device/provider에 묶이면 사용자 폭과 검증 경로가 동시에 좁아진다. provider-agnostic 모델로 두면 native HealthKit이 아직 안 풀려도 export 파일이나 mock fixture로 분석기/AI까지 가는 라이브 경로를 만들 수 있고, 새 provider가 들어와도 downstream에 변경이 전파되지 않는다. nullable + warning code 방식은 "데이터 없음"을 0으로 깔지 않아 분석기가 잘못된 자신감으로 결론 내지 않도록 막는다.
+- **Portfolio angle**: "B010 같은 외부 의존(native dev build)이 진행을 멈춰 세우기 전에, downstream contract를 추상화해 입력 경로를 다변화한" 아키텍처 판단 사례. 안전 중심 제품에서 provider별 누락 데이터를 `null` + warning 코드로 명시한 점도 "AI가 deterministic analyzer + 명시적 불확실성 위에서만 말하게 한다"는 제품 안전 원칙과 일관된다.
+
 ### 2026-05-06 - 기존 portfolio-log 큐레이터 마이그레이션
 
 - **Context**: 기존 `docs/product/portfolio-log.md`에는 2026-04-11 프로젝트 OS 초기화부터 2026-05-06 Portfolio Curator 추가까지의 제품/하네스/기술 결정이 누적되어 있었다. 하지만 포트폴리오 관점에서는 날짜별 로그만으로는 제품 판단, 기술 선택, 문제 해결 흐름을 재사용하기 어렵다.

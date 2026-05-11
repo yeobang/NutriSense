@@ -1,439 +1,505 @@
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  Animated,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
-import { Card } from '@/components/shared/Card';
+
+import { FadeIn } from '@/components/shared/FadeIn';
+import { PressableScale } from '@/components/shared/PressableScale';
+import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
+import { CautionPill } from '@/components/home/CautionPill';
+import { RecoveryHero } from '@/components/home/RecoveryHero';
+import { SignalCard } from '@/components/home/SignalCard';
+import {
+  Colors,
+  Radius,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSupplementLogs';
 import { useProfile } from '@/hooks/useProfile';
 import { useRecoveryToday } from '@/hooks/useRecoveryToday';
-import { useRecentStateToday } from '@/hooks/useRecentStateToday';
-import { useAIExplanation } from '@/hooks/useAIExplanation';
-import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
-import { RecentStatePromptCard } from '@/components/recovery/RecentStatePromptCard';
-import { RecoveryTodayCard } from '@/components/recovery/RecoveryTodayCard';
+import {
+  useSupplementLogs,
+  type SupplementLogWithEntries,
+} from '@/hooks/useSupplementLogs';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
+import {
+  DEMO_RECOVERY_SUMMARY,
+  DEMO_SIGNAL_VALUES,
+  DEMO_SUPPLEMENT_LOGS,
+  shouldUseDemoFallback,
+} from '@/lib/dev-mock';
+import {
+  formatCautionSignalKo,
+  pickPrimaryCautionSignal,
+} from '@/lib/recovery-display';
 
-// Nutrient overview only renders once the user has at least one supplement
-// log — otherwise we'd be showing fabricated numbers with no source.
+// ─────────────────────────────────────────────────────────────────────────────
+// Geometric tokens — every circle on this screen uses radius = size / 2.
+// Every content tile uses Radius.innerCard. Same-row mixing of round + square
+// is the bug class we're solving here.
+// ─────────────────────────────────────────────────────────────────────────────
+const SIZE_AVATAR = 40;
+const SIZE_BELL = 40;
+const SIZE_SUPP_ICON = 44;
+
+function formatHours(h: number): string {
+  const hh = Math.floor(h);
+  const mm = Math.round((h - hh) * 60);
+  return mm === 0 ? `${hh}시간` : `${hh}시간 ${mm}분`;
+}
+
+function formatDeltaMinutes(deltaMin: number): string {
+  const sign = deltaMin > 0 ? '+' : '−';
+  const abs = Math.abs(deltaMin);
+  return `${sign}${abs}분`;
+}
+
+function formatDeltaPct(deltaPct: number, unit = '%'): string {
+  const sign = deltaPct > 0 ? '+' : '−';
+  return `${sign}${Math.abs(Math.round(deltaPct))}${unit}`;
+}
+
+function formatDeltaBpm(deltaBpm: number): string {
+  const sign = deltaBpm > 0 ? '+' : '−';
+  return `${sign}${Math.abs(Math.round(deltaBpm))}bpm`;
+}
 
 export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
-  const { logs, isLoading: logsLoading } = useSupplementLogs();
-  const recovery = useRecoveryToday();
-  const recentState = useRecentStateToday();
-  const ai = useAIExplanation();
-  const fadeIn = useRef(new Animated.Value(0)).current;
+  const { logs: realLogs, isLoading: logsLoading } = useSupplementLogs();
+  const { summary: realRecovery, isLoading: recoveryLoading } = useRecoveryToday();
 
-  const displayName = profile?.full_name ?? null;
-  const initials = getInitials(displayName);
+  // Dev fallback — fixture data so the wearable-first design path is visible
+  // before the HealthKit dev build (B010) ships. Hidden in production builds.
+  const useDemo = shouldUseDemoFallback();
+  const usingDemoRecovery = useDemo && !realRecovery && !recoveryLoading;
+  const usingDemoLogs = useDemo && realLogs.length === 0 && !logsLoading;
 
-  useEffect(() => {
-    Animated.timing(fadeIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-  }, []);
+  const recovery = usingDemoRecovery ? DEMO_RECOVERY_SUMMARY : realRecovery;
+  const logs = usingDemoLogs
+    ? (DEMO_SUPPLEMENT_LOGS as unknown as SupplementLogWithEntries[])
+    : realLogs;
+  const signalMetrics = usingDemoRecovery ? DEMO_SIGNAL_VALUES : null;
+  const isDemo = usingDemoRecovery || usingDemoLogs;
+
+  const displayName = profile?.full_name ?? t.dashboard.goodMorning;
+  const initials = getInitials(profile?.full_name ?? null);
+
+  // The answer that goes under the status word — single most important
+  // specific reason, derived from caution signals. Falls back to status sub.
+  const primarySignal = pickPrimaryCautionSignal(recovery?.caution_signals);
+  const primaryReason = formatCautionSignalKo(primarySignal);
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Header */}
-        <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
-          <View style={styles.circle1} />
-          <View style={styles.circle2} />
-          <View style={styles.headerTop}>
-            <View>
-              <Text style={styles.greeting}>{t.dashboard.goodMorning}</Text>
-              <Text style={styles.userName}>{displayName ?? t.dashboard.goodMorning}</Text>
-            </View>
-            <View style={styles.headerActions}>
-              <TouchableOpacity style={styles.iconBtn}>
-                <Ionicons name="notifications-outline" size={22} color="#fff" />
-                <View style={styles.badge} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.avatarBtn}>
-                <Text style={styles.avatarText}>{initials}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+      >
+        {/* Hero — answer-first: status word + most important specific reason. */}
+        <RecoveryHero
+          status={recovery?.recovery_status}
+          uncertainty={recovery?.uncertainty_level}
+          primaryReason={primaryReason}
+          loading={recoveryLoading}
+          demo={isDemo}
+          greeting={t.dashboard.goodMorning}
+          userName={displayName}
+          topRight={
+            <>
+              <PressableScale style={{ marginRight: Spacing.xs }}>
+                <View style={styles.bellBtn}>
+                  <Ionicons
+                    name="notifications-outline"
+                    size={20}
+                    color="#fff"
+                  />
+                </View>
+              </PressableScale>
+              <PressableScale>
+                <View style={styles.avatarBtn}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+              </PressableScale>
+            </>
+          }
+        />
 
-          {/* Score card removed in the wearable-first pivot — the legacy
-              "82/100 +6 from yesterday" was fabricated and contradicted the
-              CLAUDE.md no-fake-numbers rule. The RecoveryTodayCard below
-              replaces it as the primary surface. */}
-        </LinearGradient>
-
-        <Animated.View style={{ opacity: fadeIn }}>
-          {/* Daily subjective-state prompt — only renders when the user
-              hasn't logged today. Drives subjective_state_alignment in the
-              recovery engine away from `neutral`. */}
-          <RecentStatePromptCard
-            loggedToday={recentState.loggedToday}
-            isLoading={recentState.isLoading}
-            error={recentState.error}
+        {/* Core signals — sleep / HRV / RHR with delta vs baseline. */}
+        <FadeIn index={5} style={styles.signalRow}>
+          <SignalCard
+            label="수면"
+            value={signalMetrics ? formatHours(signalMetrics.sleep_today_hours) : null}
+            betterWhen="higher"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaMinutes(
+                    Math.round((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) * 60),
+                  )
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) /
+                    signalMetrics.sleep_baseline_hours) *
+                  100
+                : null
+            }
           />
-
-          {/* Today's recovery — wearable-first primary surface (CLAUDE.md
-              wearable-recovery-spec). Renders skeleton / cold-start / error /
-              ready states from the deterministic engine output + matched
-              evidence cards + stack ↔ recovery cross-reference. */}
-          <RecoveryTodayCard
-            summary={recovery.data?.summary ?? null}
-            evidenceCards={recovery.data?.evidence_cards ?? []}
-            stackInsights={recovery.data?.stack_insights ?? []}
-            isLoading={recovery.isLoading}
-            error={recovery.error}
-            onRetry={recovery.refetch}
-            aiStatus={ai.status}
-            aiData={ai.data}
-            aiError={ai.error}
-            onRequestAIExplanation={() => {
-              const id = recovery.data?.summary?.id;
-              if (id) ai.request(id);
-            }}
+          <SignalCard
+            label="심박변이도"
+            value={signalMetrics ? `${Math.round(signalMetrics.hrv_today_ms)}ms` : null}
+            betterWhen="higher"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaPct(
+                    ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
+                      signalMetrics.hrv_baseline_ms) *
+                      100,
+                  )
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
+                    signalMetrics.hrv_baseline_ms) *
+                  100
+                : null
+            }
           />
+          <SignalCard
+            label="안정시 심박"
+            value={signalMetrics ? `${Math.round(signalMetrics.rhr_today_bpm)}bpm` : null}
+            betterWhen="lower"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaBpm(signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm)
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm) /
+                    signalMetrics.rhr_baseline_bpm) *
+                  100
+                : null
+            }
+          />
+        </FadeIn>
 
-          {/* Stats row removed — "taken N today" was the stack length not
-              actual intake-tracking data, and "12d streak" was hardcoded.
-              Real stack count is visible in the supplements section below. */}
-
-          {/* Quick add FAB section */}
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.addButton}
-              onPress={() => router.push('/add-supplement')}
-              activeOpacity={0.85}
+        {/* Caution signals — horizontal carousel. Hidden when none. */}
+        {recovery?.caution_signals?.length ? (
+          <FadeIn index={6}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>회복 신호</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.carousel}
+              decelerationRate="fast"
             >
-              <LinearGradient
-                colors={['#3F7D58', '#5C9B75']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.addButtonGradient}
-              >
-                <View style={styles.addButtonIcon}>
-                  <Ionicons name="scan-outline" size={20} color="#fff" />
+              {recovery.caution_signals.map((s, idx) => {
+                const title = formatCautionSignalKo(s) ?? '회복 신호';
+                // Title already carries the full Korean sentence with the
+                // delta; we deliberately omit body to avoid leaking raw
+                // backend field codes (hrv_sdnn_ms etc.) into user-facing
+                // copy. Severity color tells the reader the rest.
+                return (
+                  <CautionPill
+                    key={`${s.code}-${idx}`}
+                    severity={s.severity}
+                    title={title}
+                  />
+                );
+              })}
+            </ScrollView>
+          </FadeIn>
+        ) : null}
+
+        {/* Focus areas — chip row. Hidden when none. */}
+        {recovery?.suggested_focus_areas?.length ? (
+          <FadeIn index={7}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRow}
+            >
+              {recovery.suggested_focus_areas.map((area) => (
+                <View key={area} style={styles.chip}>
+                  <Text style={styles.chipText}>{formatFocusArea(area)}</Text>
                 </View>
-                <View style={styles.addButtonText}>
-                  <Text style={styles.addButtonTitle}>{t.dashboard.scanLabel}</Text>
-                  <Text style={styles.addButtonSub}>{t.dashboard.scanSub}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.7)" />
-              </LinearGradient>
-            </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </FadeIn>
+        ) : null}
+
+        {/* Stack preview */}
+        <FadeIn index={8}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>{t.dashboard.todaysSupplements}</Text>
+            <PressableScale onPress={() => router.push('/(tabs)/supplements')}>
+              <Text style={styles.sectionLink}>{t.common.seeAll}</Text>
+            </PressableScale>
           </View>
-
-          {/* Today's supplements */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>{t.dashboard.todaysSupplements}</Text>
-              <TouchableOpacity onPress={() => router.push('/(tabs)/supplements')}>
-                <Text style={styles.seeAll}>{t.common.seeAll}</Text>
-              </TouchableOpacity>
+          {logsLoading ? (
+            <View style={styles.skeletonStack}>
+              <SkeletonListItem style={styles.skeletonItem} />
+              <SkeletonListItem style={styles.skeletonItem} />
+              <SkeletonListItem style={styles.skeletonItem} />
             </View>
-            {logsLoading ? (
-              <>
-                <SkeletonListItem style={styles.skeletonItem} />
-                <SkeletonListItem style={styles.skeletonItem} />
-                <SkeletonListItem style={styles.skeletonItem} />
-              </>
-            ) : logs.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="medical-outline" size={40} color={Colors.textTertiary} />
-                <Text style={styles.emptyText}>{t.supplements.noSupplementsText}</Text>
-              </View>
-            ) : (
-              logs.slice(0, 4).map(log => (
-                <SupplementItem key={log.id} log={log} />
-              ))
-            )}
-          </View>
-
-          {/* Nutrient overview — only shown once the user has logged at least
-              one supplement. Empty state is rendered above (in the supplements
-              list) so we don't double up. */}
-          {logs.length > 0 ? (
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{t.dashboard.nutrientOverview}</Text>
-                <TouchableOpacity onPress={() => router.push('/(tabs)/analysis')}>
-                  <Text style={styles.seeAll}>{t.common.fullReport}</Text>
-                </TouchableOpacity>
-              </View>
-              <Card style={styles.nutrientCard}>
-                <Text style={styles.placeholderText}>
-                  영양소 현황은 다음 분석 실행 후에 표시됩니다. 분석 탭에서 확인하세요.
+          ) : logs.length === 0 ? (
+            <PressableScale onPress={() => router.push('/add-supplement')}>
+              <View style={styles.emptyStack}>
+                <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
+                <Text style={styles.emptyStackText}>
+                  {t.supplements.noSupplementsText}
                 </Text>
-              </Card>
+              </View>
+            </PressableScale>
+          ) : (
+            <View style={{ paddingHorizontal: Spacing.lg }}>
+              {logs.slice(0, 4).map((log) => (
+                <SupplementRow key={log.id} log={log} />
+              ))}
             </View>
-          ) : null}
+          )}
+        </FadeIn>
 
-          {/* Insight card — hidden until there's something to talk about. */}
-          {logs.length > 0 ? (
-            <View style={[styles.section, { paddingBottom: Spacing.xxl }]}>
-              <Text style={styles.sectionTitle}>{t.dashboard.todayInsight}</Text>
-              <Card style={styles.insightCard} variant="filled">
-                <View style={styles.insightIconRow}>
-                  <View style={styles.insightIcon}>
-                    <Ionicons name="bulb-outline" size={20} color={Colors.primary} />
-                  </View>
-                  <View style={styles.insightBadge}>
-                    <Text style={styles.insightBadgeText}>{t.dashboard.aiInsight}</Text>
-                  </View>
-                </View>
-                <Text style={styles.insightTitle}>아직 인사이트가 없습니다</Text>
-                <Text style={styles.insightText}>
-                  영양제를 등록하고 분석을 실행하면 맞춤 인사이트가 여기에 표시됩니다.
-                </Text>
-                <TouchableOpacity style={styles.insightAction} onPress={() => router.push('/(tabs)/analysis')}>
+        {/* Scan CTA */}
+        <FadeIn index={9}>
+          <PressableScale onPress={() => router.push('/add-supplement')}>
+            <View style={styles.primaryCta}>
+              <View style={styles.primaryCtaIcon}>
+                <Ionicons name="scan-outline" size={20} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.primaryCtaTitle}>{t.dashboard.scanLabel}</Text>
+                <Text style={styles.primaryCtaSub}>{t.dashboard.scanSub}</Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color="rgba(255,255,255,0.7)"
+              />
+            </View>
+          </PressableScale>
+        </FadeIn>
+
+        {/* AI insight — only when there's something concrete to say. */}
+        {logs.length > 0 ? (
+          <FadeIn index={10}>
+            <View style={styles.insightCard}>
+              <View style={styles.insightHeader}>
+                <Text style={styles.insightTag}>{t.dashboard.aiInsight}</Text>
+              </View>
+              <Text style={styles.insightTitle}>아직 인사이트가 없습니다</Text>
+              <Text style={styles.insightBody}>
+                영양제를 등록하고 분석을 실행하면 맞춤 인사이트가 여기에 표시됩니다.
+              </Text>
+              <PressableScale onPress={() => router.push('/(tabs)/analysis')}>
+                <View style={styles.insightAction}>
                   <Text style={styles.insightActionText}>분석 탭에서 시작하기</Text>
                   <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
-                </TouchableOpacity>
-              </Card>
+                </View>
+              </PressableScale>
+              <Text style={styles.disclaimer}>참고용입니다</Text>
             </View>
-          ) : null}
-        </Animated.View>
+          </FadeIn>
+        ) : null}
       </ScrollView>
     </View>
   );
 }
 
-function SupplementItem({ log }: { log: SupplementLogWithEntries }) {
+function SupplementRow({ log }: { log: SupplementLogWithEntries }) {
   const firstEntry = log.nutrient_entries[0];
   const dose = firstEntry
     ? `${firstEntry.quantity ?? ''} ${firstEntry.unit ?? ''}`.trim()
     : null;
   const { color, iconColor } = getSupplementColor(log.name);
+  const meta = [dose, log.frequency].filter(Boolean).join(' · ');
 
   return (
-    <Card style={styles.supplementItem}>
-      <View style={[styles.suppIcon, { backgroundColor: color }]}>
-        <Ionicons name="medical" size={20} color={iconColor} />
+    <PressableScale onPress={() => router.push('/nutrient-detail')}>
+      <View style={styles.suppRow}>
+        <View style={[styles.suppIcon, { backgroundColor: color }]}>
+          <Ionicons name="medical" size={20} color={iconColor} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.suppName} numberOfLines={1}>{log.name}</Text>
+          {meta ? (
+            <Text style={styles.suppMeta} numberOfLines={1}>{meta}</Text>
+          ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
       </View>
-      <View style={styles.suppInfo}>
-        <Text style={styles.suppName}>{log.name}</Text>
-        <Text style={styles.suppDose}>
-          {dose ? `${dose} • ` : ''}{log.frequency ?? ''}
-        </Text>
-      </View>
-      <TouchableOpacity style={styles.checkBtn}>
-        <Ionicons name="ellipse-outline" size={26} color={Colors.border} />
-      </TouchableOpacity>
-    </Card>
+    </PressableScale>
   );
 }
 
+/** Map analyzer focus-area codes to short Korean chip labels. */
+function formatFocusArea(code: string): string {
+  switch (code) {
+    case 'sleep': return '수면';
+    case 'hydration': return '수분';
+    case 'caffeine': return '카페인';
+    case 'training_volume': return '트레이닝 양';
+    case 'training_intensity': return '트레이닝 강도';
+    case 'stress': return '스트레스';
+    case 'alcohol': return '음주';
+    case 'stack_overlap': return '스택 중복';
+    default: return code.replace(/_/g, ' ');
+  }
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  scrollContent: { paddingBottom: 0 },
-  header: {
-    paddingTop: 60,
-    paddingBottom: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  circle1: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    top: -60,
-    right: -40,
-  },
-  circle2: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    bottom: -30,
-    left: -20,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.xl,
-  },
-  greeting: { fontSize: 14, color: 'rgba(255,255,255,0.65)', letterSpacing: 0.5 },
-  userName: { ...Typography.headingLarge, color: '#fff', marginTop: 2 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+  container: { flex: 1, backgroundColor: Colors.surface },
+  scroll: { paddingBottom: Spacing.xxl },
+
+  bellBtn: {
+    width: SIZE_BELL,
+    height: SIZE_BELL,
+    borderRadius: SIZE_BELL / 2,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-  },
-  badge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#EF4444',
-    borderWidth: 1.5,
-    borderColor: '#3F7D58',
   },
   avatarBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.accent,
+    width: SIZE_AVATAR,
+    height: SIZE_AVATAR,
+    borderRadius: SIZE_AVATAR / 2,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { ...Typography.labelMedium, color: '#fff' },
-  section: {
+  avatarText: { ...Type.label12, color: '#fff', fontWeight: '700' },
+
+  signalRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
+    marginTop: Spacing.lg,
   },
-  sectionHeader: {
+
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.xl,
     marginBottom: Spacing.md,
   },
-  sectionTitle: { ...Typography.headingMedium, color: Colors.textPrimary },
-  seeAll: { ...Typography.labelMedium, color: Colors.primary },
-  addButton: {
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
-    ...(Shadows.medium as object),
+  sectionTitle: { ...Type.title20, color: Colors.textPrimary },
+  sectionLink: { ...Type.label12, color: Colors.primary, fontWeight: '700' },
+
+  carousel: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
   },
-  addButtonGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: Spacing.md,
-    gap: Spacing.md,
+  chipRow: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
   },
-  addButtonIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.md,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: Radius.chip,
   },
-  addButtonText: { flex: 1 },
-  addButtonTitle: { ...Typography.headingSmall, color: '#fff' },
-  addButtonSub: { ...Typography.caption, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
-  supplementItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  chipText: { ...Type.label12, color: Colors.textSecondary },
+
+  skeletonStack: { paddingHorizontal: Spacing.lg },
+  skeletonItem: {
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
     marginBottom: Spacing.sm,
-    padding: Spacing.md,
+  },
+  emptyStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.lg,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+  },
+  emptyStackText: { ...Type.body14, color: Colors.textSecondary },
+
+  suppRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
   },
   suppIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: BorderRadius.md,
+    width: SIZE_SUPP_ICON,
+    height: SIZE_SUPP_ICON,
+    borderRadius: SIZE_SUPP_ICON / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  suppInfo: { flex: 1 },
-  suppName: { ...Typography.headingSmall, color: Colors.textPrimary },
-  suppDose: { ...Typography.bodySmall, color: Colors.textSecondary, marginTop: 2 },
-  checkBtn: { padding: 4 },
-  skeletonItem: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.md,
+  suppName: { ...Type.body16, color: Colors.textPrimary, fontWeight: '700' },
+  suppMeta: { ...Type.caption11, color: Colors.textTertiary, marginTop: 2 },
+
+  primaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.lg,
+    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
+    backgroundColor: Colors.textPrimary,
+    borderRadius: Radius.innerCard,
   },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: Spacing.xl,
-    gap: Spacing.sm,
-  },
-  emptyText: { ...Typography.bodySmall, color: Colors.textTertiary },
-  nutrientCard: { padding: Spacing.md, overflow: 'hidden' },
-  placeholderText: {
-    ...Typography.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  nutrientRow: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  nutrientRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-  },
-  nutrientLeft: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  nutrientName: { ...Typography.labelLarge, color: Colors.textPrimary },
-  nutrientValue: { ...Typography.labelMedium, color: Colors.textSecondary },
-  nutrientBarContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  nutrientBarBg: {
-    flex: 1,
-    height: 6,
-    backgroundColor: Colors.borderLight,
-    borderRadius: BorderRadius.full,
-    overflow: 'hidden',
-  },
-  nutrientBarFill: {
-    height: '100%',
-    borderRadius: BorderRadius.full,
-  },
-  nutrientStatus: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.full,
-  },
-  nutrientStatusText: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-  },
-  insightCard: { gap: Spacing.sm },
-  insightIconRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  insightIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: Colors.surface,
+  primaryCtaIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...(Shadows.small as object),
   },
-  insightBadge: {
+  primaryCtaTitle: { ...Type.body16, color: Colors.textInverse, fontWeight: '700' },
+  primaryCtaSub: { ...Type.caption11, color: 'rgba(255,255,255,0.65)', marginTop: 2 },
+
+  insightCard: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.xl,
+    padding: Spacing.md,
     backgroundColor: Colors.primaryMuted,
+    borderRadius: Radius.innerCard,
+    gap: Spacing.sm,
+  },
+  insightHeader: { flexDirection: 'row', alignItems: 'center' },
+  insightTag: {
+    ...Type.label12,
+    color: Colors.primary,
+    backgroundColor: Colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: BorderRadius.full,
+    borderRadius: Radius.pill,
+    overflow: 'hidden',
+    fontWeight: '700',
   },
-  insightBadgeText: { ...Typography.labelSmall, color: Colors.primary },
-  insightTitle: { ...Typography.headingSmall, color: Colors.textPrimary },
-  insightText: { ...Typography.bodyMedium, color: Colors.textSecondary, lineHeight: 22 },
-  insightAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  insightActionText: { ...Typography.labelMedium, color: Colors.primary },
+  insightTitle: { ...Type.title20, color: Colors.textPrimary },
+  insightBody: { ...Type.body14, color: Colors.textSecondary },
+  insightAction: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: Spacing.xs },
+  insightActionText: { ...Type.label12, color: Colors.primary, fontWeight: '700' },
+  disclaimer: { ...Type.caption11, color: Colors.textTertiary, marginTop: Spacing.xs },
 });

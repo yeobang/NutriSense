@@ -1,24 +1,36 @@
 /**
- * useRecoveryToday — read the user's latest recovery summary + matched
- * evidence cards from `/v1/recovery/today`.
+ * useRecoveryToday — read the latest recovery summary + matched evidence
+ * cards + stack insights from `/v1/recovery/today`.
  *
  * The backend computes the deterministic recovery analysis nightly (or on
  * a fresh wearable sync). This hook is read-only — it does not trigger an
- * analyzer run. The home tab's "오늘의 회복" card consumes this output.
+ * analyzer run. Both the answer-first `RecoveryHero` and the dense
+ * `RecoveryTodayCard` consume this hook.
+ *
+ * Return shape:
+ *   data      — the full `RecoveryTodayResponse` payload (summary +
+ *               evidence_cards + stack_insights). Consumers that want
+ *               evidence / stack insight rendering read from here.
+ *   summary   — convenience alias for `data?.summary ?? null`. Hero-style
+ *               consumers that only need status + cautions use this.
  *
  * Dev / fixture mode:
  *   When `EXPO_PUBLIC_USE_HEALTH_FIXTURE=1` is set in `.env.local`, the
  *   hook returns a static synthetic payload instead of hitting the network.
  *   This unblocks home-tab UI development before the B010 native HealthKit
  *   build is ready and lets contributors demo the daily-read flow without
- *   a real Apple Watch / Garmin sync. The fixture content lives next to
- *   the hook so the shape stays in sync with the API contract.
+ *   a real Apple Watch / Garmin sync.
  *
- * States:
- *   isLoading: true  → render skeleton
- *   summary: null    → cold-start ("데이터가 더 모이면 알려드릴게요")
- *   error: Error     → render error UI with retry button
- *   summary != null  → render the daily-read card
+ * Refetch behavior:
+ *   `useFocusEffect` fires on initial mount AND on every subsequent focus,
+ *   so navigating back from /recent-state-capture immediately refreshes
+ *   the card without a manual reload.
+ *
+ * States the consumer renders against:
+ *   isLoading: true       → render skeleton
+ *   summary === null      → cold-start
+ *   error: Error          → render error UI with retry button
+ *   summary !== null      → render the daily-read
  */
 import { useCallback, useState } from 'react';
 
@@ -27,12 +39,17 @@ import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchRecoveryToday,
+  type RecoverySummary,
   type RecoveryTodayResponse,
 } from '@/lib/backend-api';
 import { devModeRecoveryFixture, isFixtureModeEnabled } from '@/lib/recovery-fixture';
 
 interface UseRecoveryTodayResult {
+  /** Full /v1/recovery/today response. `null` when not yet fetched, no
+   *  session, or backend has no summary for the user. */
   data: RecoveryTodayResponse | null;
+  /** Convenience: data?.summary — what hero-style consumers read. */
+  summary: RecoverySummary | null;
   isLoading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
@@ -75,14 +92,17 @@ export function useRecoveryToday(): UseRecoveryTodayResult {
     }
   }, [session, authLoading]);
 
-  // useFocusEffect fires on initial mount AND on every subsequent focus,
-  // so it doubles as the mount loader and the "user came back from
-  // /recent-state-capture, refresh the card" trigger.
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
 
-  return { data, isLoading, error, refetch: load };
+  return {
+    data,
+    summary: data?.summary ?? null,
+    isLoading: isLoading || authLoading,
+    error,
+    refetch: load,
+  };
 }

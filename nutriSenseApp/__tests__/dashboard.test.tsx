@@ -14,6 +14,10 @@
 const mockLogs: any[] = [];
 let mockLogsLoading = false;
 const mockProfile: any = { full_name: '홍 길동' };
+let mockRecovery: { summary: any; isLoading: boolean } = {
+  summary: null,
+  isLoading: false,
+};
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -41,19 +45,26 @@ jest.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: mockProfile }),
 }));
 
-// Recovery hook is exercised by its own test file. Here we just stub it so
-// the dashboard renders without trying to fetch.
+// useRecoveryToday — main's pattern uses a mutable `mockRecovery` ref so the
+// dashboard suite can assert against different summary states. The hook now
+// returns BOTH `data` (full response) and `summary` (shortcut); the
+// dashboard reads `summary`, so we surface that here and leave `data` null
+// for tests that don't care about evidence_cards / stack_insights.
 jest.mock('@/hooks/useRecoveryToday', () => ({
   useRecoveryToday: () => ({
-    data: null,
-    isLoading: false,
+    data: mockRecovery.summary
+      ? { summary: mockRecovery.summary, as_of: mockRecovery.summary.as_of ?? null, evidence_cards: [], stack_insights: [] }
+      : null,
+    summary: mockRecovery.summary,
+    isLoading: mockRecovery.isLoading,
     error: null,
     refetch: jest.fn(),
   }),
 }));
 
-// Same for the recent-state prompt — its hook talks to supabase directly
-// and is exercised in its own suite.
+// The home tab adds two more optional hooks behind the merged-in
+// answer-first hero. Stub them as no-ops; their behavior is exercised in
+// their own suites.
 jest.mock('@/hooks/useRecentStateToday', () => ({
   useRecentStateToday: () => ({
     loggedToday: true, // hide the banner in dashboard tests by default
@@ -121,6 +132,7 @@ import { router } from 'expo-router';
 beforeEach(() => {
   mockLogs.length = 0;
   mockLogsLoading = false;
+  mockRecovery = { summary: null, isLoading: false };
   (router.push as jest.Mock).mockClear();
 });
 
@@ -163,17 +175,19 @@ describe('DashboardScreen — filled state (one or more logs)', () => {
     );
   });
 
-  it('renders the supplement rows and reveals nutrient overview + insight sections', () => {
+  it('renders the supplement rows and reveals the AI insight card with disclaimer', () => {
     const { getByText } = render(<DashboardScreen />);
     expect(getByText('오메가3')).toBeTruthy();
     expect(getByText('비타민 D3')).toBeTruthy();
-    expect(getByText('영양소 현황')).toBeTruthy();
-    expect(getByText('오늘의 인사이트')).toBeTruthy();
+    // CLAUDE.md "no fabricated numbers" — the old 영양소 현황 placeholder is
+    // gone. The insight card lives on instead with its AI tag + disclaimer.
+    expect(getByText('AI 인사이트')).toBeTruthy();
+    expect(getByText('참고용입니다')).toBeTruthy();
   });
 
-  it('"전체 리포트" CTA routes to /(tabs)/analysis', () => {
+  it('"분석 탭에서 시작하기" routes to /(tabs)/analysis', () => {
     const { getByText } = render(<DashboardScreen />);
-    fireEvent.press(getByText('전체 리포트'));
+    fireEvent.press(getByText('분석 탭에서 시작하기'));
     expect(router.push).toHaveBeenCalledWith('/(tabs)/analysis');
   });
 });
@@ -185,5 +199,53 @@ describe('DashboardScreen — loading state', () => {
     expect(queryAllByTestId('skeleton-item').length).toBeGreaterThan(0);
     // Loading should NOT show empty-state copy yet.
     expect(queryByText('아직 등록된 영양제가 없습니다')).toBeNull();
+  });
+});
+
+describe('DashboardScreen — recovery card', () => {
+  it('shows 데이터 없음 with sync CTA copy when no rollup exists yet', () => {
+    const { getByText } = render(<DashboardScreen />);
+    expect(getByText('데이터 없음')).toBeTruthy();
+    expect(getByText(/Apple Health/)).toBeTruthy();
+  });
+
+  it('does NOT render a fabricated N/100 score (CLAUDE.md)', () => {
+    const { queryByText } = render(<DashboardScreen />);
+    expect(queryByText('82')).toBeNull();
+    expect(queryByText('/100')).toBeNull();
+  });
+
+  it('renders the Korean status label when backend returns balanced', () => {
+    mockRecovery = {
+      summary: {
+        recovery_status: 'balanced',
+        uncertainty_level: 'low',
+      },
+      isLoading: false,
+    };
+    const { getByText, queryByTestId } = render(<DashboardScreen />);
+    expect(getByText('균형')).toBeTruthy();
+    // uncertainty_level=low ⇒ no uncertainty pill
+    expect(queryByTestId('recovery-uncertainty')).toBeNull();
+  });
+
+  it('surfaces 참고용 tag when uncertainty_level is medium', () => {
+    mockRecovery = {
+      summary: {
+        recovery_status: 'strained',
+        uncertainty_level: 'medium',
+      },
+      isLoading: false,
+    };
+    const { getByText, getByTestId } = render(<DashboardScreen />);
+    expect(getByText('부담')).toBeTruthy();
+    expect(getByTestId('recovery-uncertainty')).toBeTruthy();
+    expect(getByText('참고용')).toBeTruthy();
+  });
+
+  it('shows 불러오는 중… while the hook is loading', () => {
+    mockRecovery = { summary: null, isLoading: true };
+    const { getByText } = render(<DashboardScreen />);
+    expect(getByText('불러오는 중…')).toBeTruthy();
   });
 });

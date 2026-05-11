@@ -274,7 +274,8 @@ export function previewAiExplain(
 }
 
 // ---------------------------------------------------------------------------
-// Recovery / wearable surface
+// Recovery / wearable surface — combined (our richer evidence + stack +
+// AI explain types ON TOP of main's wearable rollup POST surface).
 // ---------------------------------------------------------------------------
 
 export type RecoveryStatus =
@@ -285,14 +286,36 @@ export type RecoveryStatus =
 
 export type UncertaintyLevel = 'low' | 'medium' | 'high';
 
-export type SubjectiveAlignment = 'consistent' | 'divergent' | 'neutral';
+/**
+ * Subjective vs wearable alignment. The engine emits the first three; the
+ * latter three (`aligned` / `misaligned` / `unknown`) are aliases the
+ * pre-merge main branch used. Union widened so both vocabularies compile.
+ */
+export type SubjectiveAlignment =
+  | 'consistent'
+  | 'divergent'
+  | 'neutral'
+  | 'aligned'
+  | 'misaligned'
+  | 'unknown';
 
 export interface CautionSignal {
   code: string;
   delta_pct?: number | null;
   delta_hours?: number | null;
-  severity: 'caution' | 'info';
+  /** Engine emits 'caution' or 'info'. Main's tests also referenced 'high'
+   *  — keep it as an accepted value so display helpers don't narrow-fail. */
+  severity: 'caution' | 'info' | 'high';
+  // Optional fields main's tests + dev-mock relied on. The backend doesn't
+  // populate these today; left optional so future engine work can without a
+  // breaking type bump.
+  field?: string | null;
+  observed?: number | null;
+  baseline?: number | null;
 }
+
+/** Alias for callers that grew up against main's naming. Same shape. */
+export type RecoveryCautionSignal = CautionSignal;
 
 export interface RecoverySummary {
   id: string;
@@ -308,6 +331,9 @@ export interface RecoverySummary {
   rules_version: string;
   created_at: string;
 }
+
+/** Alias for callers that grew up against main's naming. Same shape. */
+export type RecoverySummaryBody = RecoverySummary;
 
 export interface EvidenceCardRef {
   id: string;
@@ -345,8 +371,55 @@ export interface RecoveryTodayResponse {
 }
 
 export function fetchRecoveryToday(session: Session | null) {
-  return backendFetch<RecoveryTodayResponse>('/v1/recovery/today', session);
+  // Explicit method so request-spy tests (wearable-e2e) can assert it.
+  return backendFetch<RecoveryTodayResponse>('/v1/recovery/today', session, {
+    method: 'GET',
+  });
 }
+
+/** Main's alias for fetchRecoveryToday — same call, different name. */
+export const getRecoveryToday = fetchRecoveryToday;
+
+// ---- POST /v1/wearable/rollups (mobile → backend sync) ----
+// From main's wearable solidification pass. The mobile sync layer
+// (lib/wearable/sync.ts) translates rich DailyRollup objects to this slim
+// wire shape before POSTing.
+
+export interface WearableRollupBackend {
+  metric_date: string; // ISO YYYY-MM-DD
+  sleep_hours: number | null;
+  resting_hr_bpm: number | null;
+  hrv_sdnn_ms: number | null;
+  respiration_rate: number | null;
+  workouts_summary: {
+    count: number;
+    total_minutes: number;
+    intensity_proxy: number;
+  };
+  training_load_7d: number | null;
+}
+
+export interface WearableRollupsRequest {
+  source: string;
+  rollups: WearableRollupBackend[];
+}
+
+export interface WearableRollupsResponse {
+  accepted: number;
+  source: string;
+}
+
+export function postWearableRollups(
+  body: WearableRollupsRequest,
+  session: Session | null,
+) {
+  return backendFetch<WearableRollupsResponse>('/v1/wearable/rollups', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+// ---- POST /v1/recovery/analyze ----
 
 export interface RecentStateInputBody {
   fatigue?: boolean;
@@ -356,28 +429,47 @@ export interface RecentStateInputBody {
   low_appetite?: boolean;
 }
 
-export interface RecoveryAnalyzeResponseBody {
+export interface RecoveryAnalyzeRequest {
+  as_of?: string | null;
+  recent_state?: (RecentStateInputBody & { custom_note?: string | null }) | null;
+}
+
+export interface RecoveryAnalyzeResponse {
   recovery_summary_id: string;
   summary: RecoverySummary;
 }
 
+/** Alias kept for legacy callers. */
+export type RecoveryAnalyzeResponseBody = RecoveryAnalyzeResponse;
+
+export function analyzeRecovery(
+  body: RecoveryAnalyzeRequest,
+  session: Session | null,
+) {
+  return backendFetch<RecoveryAnalyzeResponse>('/v1/recovery/analyze', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 /**
- * Trigger an analyzer run for today (server-side resolves as_of) with the
- * just-saved subjective state. Used by the recent-state-capture screen so
- * the home tab's daily-read updates immediately on save instead of waiting
- * for the nightly cron.
+ * Trigger an analyzer run for today with the just-saved subjective state.
+ * Used by the recent-state-capture screen so the home tab's daily-read
+ * updates immediately on save instead of waiting for the nightly cron.
+ * Thin wrapper around analyzeRecovery — preserves the legacy
+ * (session, recentState) call signature.
  */
 export function triggerRecoveryAnalyze(
   session: Session | null,
   recentState?: RecentStateInputBody,
 ) {
-  const body: { recent_state?: RecentStateInputBody } = {};
-  if (recentState) body.recent_state = recentState;
-  return backendFetch<RecoveryAnalyzeResponseBody>('/v1/recovery/analyze', session, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return analyzeRecovery(
+    { recent_state: recentState ?? null },
+    session,
+  );
 }
+
+// ---- POST /v1/ai/explain ----
 
 export interface AICitedEvidence {
   evidence_card_id: string;
