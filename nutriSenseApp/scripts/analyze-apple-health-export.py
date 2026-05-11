@@ -86,6 +86,16 @@ def main() -> int:
         "--end",
         help="Last day (YYYY-MM-DD) of fixture window. Defaults to last day with HRV/HR data.",
     )
+    ap.add_argument(
+        "--full",
+        help=(
+            "Path for the FULL-export rollup JSON — every day that has any "
+            "biometric record gets one rollup row. Use this for seeding a "
+            "demo user's wearable_daily_metrics with the entire history "
+            "(typically a few-thousand rows / few-hundred KB). The 28-day "
+            "fixture (--fixture) still emits separately when both are passed."
+        ),
+    )
     args = ap.parse_args()
 
     if not os.path.isfile(args.xml):
@@ -337,6 +347,79 @@ def main() -> int:
         "recommended_window": recommended_window,
     }, ensure_ascii=False, indent=2))
 
+    # ---- Shared helpers used by both --fixture and --full ----
+
+    def _median(values: list[float]) -> float | None:
+        if not values:
+            return None
+        s = sorted(values)
+        n = len(s)
+        mid = n // 2
+        if n % 2:
+            return s[mid]
+        return (s[mid - 1] + s[mid]) / 2
+
+    def _percentile_local(values: list[float], p: float) -> float | None:
+        if not values:
+            return None
+        s = sorted(values)
+        if len(s) == 1:
+            return s[0]
+        k = (len(s) - 1) * (p / 100.0)
+        f = int(k)
+        c = min(f + 1, len(s) - 1)
+        return s[f] + (s[c] - s[f]) * (k - f)
+
+    def _intensity_proxy(workouts: list[dict]) -> float:
+        return float(sum(w["minutes"] for w in workouts))
+
+    def _build_one_rollup(d: date) -> dict:
+        samples = daily_samples.get(d, {"hrv": [], "hr": [], "rhr": [], "resp": []})
+        workouts = daily_workouts.get(d, [])
+        sleep_h = _merge_intervals_hours(daily_sleep_intervals.get(d, []))
+        stages = daily_sleep_stage_intervals.get(d, {"deep": [], "rem": [], "core": []})
+        deep_h = _merge_intervals_hours(stages["deep"])
+        rem_h = _merge_intervals_hours(stages["rem"])
+        core_h = _merge_intervals_hours(stages["core"])
+        rhr = _median(samples["rhr"])
+        if rhr is None and samples["hr"]:
+            hrs = sorted(samples["hr"])
+            low = hrs[: max(1, len(hrs) // 10)]
+            rhr = sum(low) / len(low) if low else None
+        hr_p10 = _percentile_local(samples["hr"], 10) if samples["hr"] else None
+        hr_p50 = _percentile_local(samples["hr"], 50) if samples["hr"] else None
+        hr_p90 = _percentile_local(samples["hr"], 90) if samples["hr"] else None
+        return {
+            "metric_date": d.isoformat(),
+            "sleep_hours": round(sleep_h, 2) if sleep_h > 0 else None,
+            "deep_sleep_hours": round(deep_h, 2) if deep_h > 0 else None,
+            "rem_sleep_hours": round(rem_h, 2) if rem_h > 0 else None,
+            "core_sleep_hours": round(core_h, 2) if core_h > 0 else None,
+            "resting_hr_bpm": round(rhr, 1) if rhr is not None else None,
+            "hr_p10_bpm": round(hr_p10, 1) if hr_p10 is not None else None,
+            "hr_p50_bpm": round(hr_p50, 1) if hr_p50 is not None else None,
+            "hr_p90_bpm": round(hr_p90, 1) if hr_p90 is not None else None,
+            "hrv_sdnn_ms": round(_median(samples["hrv"]), 1) if samples["hrv"] else None,
+            "respiration_rate": round(_median(samples["resp"]), 2) if samples["resp"] else None,
+            "workouts_summary": {
+                "count": len(workouts),
+                "total_minutes": round(sum(w["minutes"] for w in workouts), 1),
+                "intensity_proxy": round(_intensity_proxy(workouts), 1),
+            },
+            "training_load_7d": None,  # filled by the caller
+        }
+
+    def _fill_training_load(rollups: list[dict]) -> None:
+        # Rolling 7-day sum of intensity_proxy, only when ≥ 4 of those 7
+        # days had a workout — same conservative guard the recovery spec uses.
+        for i, r in enumerate(rollups):
+            window = rollups[max(0, i - 6) : i + 1]
+            non_zero_days = sum(1 for w in window if w["workouts_summary"]["count"] > 0)
+            if non_zero_days >= 4:
+                r["training_load_7d"] = round(
+                    sum(w["workouts_summary"]["intensity_proxy"] for w in window), 1
+                )
+
     # ---- Optional fixture ----
     if args.fixture:
         if args.end:
@@ -352,84 +435,12 @@ def main() -> int:
             return 2
         start_d = end_d - timedelta(days=args.window - 1)
 
-        def _median(values: list[float]) -> float | None:
-            if not values:
-                return None
-            s = sorted(values)
-            n = len(s)
-            mid = n // 2
-            if n % 2:
-                return s[mid]
-            return (s[mid - 1] + s[mid]) / 2
-
-        def _percentile(values: list[float], p: float) -> float | None:
-            """Linear-interpolated percentile. p in 0..100."""
-            if not values:
-                return None
-            s = sorted(values)
-            if len(s) == 1:
-                return s[0]
-            k = (len(s) - 1) * (p / 100.0)
-            f = int(k)
-            c = min(f + 1, len(s) - 1)
-            return s[f] + (s[c] - s[f]) * (k - f)
-
-        def _intensity_proxy(workouts: list[dict]) -> float:
-            # Simple: total minutes weighted 1.0 per minute, capped (matches mobile-side rule)
-            return float(sum(w["minutes"] for w in workouts))
-
-        rollups = []
+        rollups: list[dict] = []
         cur = start_d
         while cur <= end_d:
-            samples = daily_samples.get(cur, {"hrv": [], "hr": [], "rhr": [], "resp": []})
-            workouts = daily_workouts.get(cur, [])
-            sleep_h = _merge_intervals_hours(daily_sleep_intervals.get(cur, []))
-            stages = daily_sleep_stage_intervals.get(cur, {"deep": [], "rem": [], "core": []})
-            deep_h = _merge_intervals_hours(stages["deep"])
-            rem_h = _merge_intervals_hours(stages["rem"])
-            core_h = _merge_intervals_hours(stages["core"])
-            rhr = _median(samples["rhr"])
-            if rhr is None and samples["hr"]:
-                # Fall back to the lowest 10% of HR samples on the day.
-                hrs = sorted(samples["hr"])
-                low = hrs[: max(1, len(hrs) // 10)]
-                rhr = sum(low) / len(low) if low else None
-            hr_p10 = _percentile(samples["hr"], 10) if samples["hr"] else None
-            hr_p50 = _percentile(samples["hr"], 50) if samples["hr"] else None
-            hr_p90 = _percentile(samples["hr"], 90) if samples["hr"] else None
-            rollups.append(
-                {
-                    "metric_date": cur.isoformat(),
-                    "sleep_hours": round(sleep_h, 2) if sleep_h > 0 else None,
-                    "deep_sleep_hours": round(deep_h, 2) if deep_h > 0 else None,
-                    "rem_sleep_hours": round(rem_h, 2) if rem_h > 0 else None,
-                    "core_sleep_hours": round(core_h, 2) if core_h > 0 else None,
-                    "resting_hr_bpm": round(rhr, 1) if rhr is not None else None,
-                    "hr_p10_bpm": round(hr_p10, 1) if hr_p10 is not None else None,
-                    "hr_p50_bpm": round(hr_p50, 1) if hr_p50 is not None else None,
-                    "hr_p90_bpm": round(hr_p90, 1) if hr_p90 is not None else None,
-                    "hrv_sdnn_ms": round(_median(samples["hrv"]), 1) if samples["hrv"] else None,
-                    "respiration_rate": round(_median(samples["resp"]), 2) if samples["resp"] else None,
-                    "workouts_summary": {
-                        "count": len(workouts),
-                        "total_minutes": round(sum(w["minutes"] for w in workouts), 1),
-                        "intensity_proxy": round(_intensity_proxy(workouts), 1),
-                    },
-                    "training_load_7d": None,  # filled in below
-                }
-            )
+            rollups.append(_build_one_rollup(cur))
             cur += timedelta(days=1)
-
-        # Compute training_load_7d as rolling sum of intensity_proxy over the
-        # last 7 days (inclusive), only when ≥ 4 of those 7 days had a workout
-        # entry — same conservative guard the recovery spec uses.
-        for i, r in enumerate(rollups):
-            window = rollups[max(0, i - 6) : i + 1]
-            non_zero_days = sum(1 for w in window if w["workouts_summary"]["count"] > 0)
-            if non_zero_days >= 4:
-                r["training_load_7d"] = round(
-                    sum(w["workouts_summary"]["intensity_proxy"] for w in window), 1
-                )
+        _fill_training_load(rollups)
 
         with open(args.fixture, "w", encoding="utf-8") as f:
             json.dump(
@@ -444,6 +455,59 @@ def main() -> int:
                 indent=2,
             )
         print(f"fixture written: {args.fixture} ({len(rollups)} days)", file=sys.stderr)
+
+    # ---- Optional full-export rollup dump ----
+    if args.full:
+        # Union of every day where ANY biometric record landed. Days with
+        # zero signal are skipped so the dump stays compact (rolling-load
+        # backfill happens AFTER the iteration so adjacent gaps are fine).
+        day_set: set[date] = set()
+        day_set.update(daily_samples.keys())
+        day_set.update(daily_sleep_intervals.keys())
+        day_set.update(daily_sleep_stage_intervals.keys())
+        day_set.update(daily_workouts.keys())
+        if not day_set:
+            print("no data days — cannot build full dump", file=sys.stderr)
+            return 2
+
+        first_day = min(day_set)
+        last_day = max(day_set)
+        # Emit a row per day in [first_day, last_day] — including empty days —
+        # so the recovery analyzer's rolling-window math sees gaps as gaps,
+        # not as missing rows. The empty days have all-null fields and zero
+        # workouts; they're cheap (~70 bytes each).
+        full_rollups: list[dict] = []
+        cur = first_day
+        while cur <= last_day:
+            full_rollups.append(_build_one_rollup(cur))
+            cur += timedelta(days=1)
+        _fill_training_load(full_rollups)
+
+        with open(args.full, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "source": "apple_health_export_xml",
+                    "window_start": first_day.isoformat(),
+                    "window_end": last_day.isoformat(),
+                    "rollups": full_rollups,
+                },
+                f,
+                ensure_ascii=False,
+                indent=2,
+            )
+        n_with_signal = sum(
+            1 for r in full_rollups
+            if r["sleep_hours"] is not None
+            or r["resting_hr_bpm"] is not None
+            or r["hrv_sdnn_ms"] is not None
+            or r["workouts_summary"]["count"] > 0
+        )
+        print(
+            f"full dump written: {args.full} "
+            f"({len(full_rollups)} days, {n_with_signal} with at least one signal, "
+            f"{first_day} ~ {last_day})",
+            file=sys.stderr,
+        )
 
     return 0
 

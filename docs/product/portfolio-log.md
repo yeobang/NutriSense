@@ -26,6 +26,25 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Apple Health export → DB full-ingestion workflow
+
+- **Problem**: the 28-day fixture is fine for unit + e2e tests but only exercises one slice of recovery patterns. The user has a real 860MB `export.xml` with 7+ years of data; we want it in the DB as deterministic mock data for staging, demos, and analyzer validation at scale — without the LLM ever reading the raw XML or the full JSON.
+- **Solution — three-stage workflow**:
+  1. `analyze-apple-health-export.py` gains a `--full PATH` flag that emits ONE rollup per calendar day in `[first_signal_day, last_signal_day]`. Empty days are kept so the rolling-window math sees gaps as gaps. Output for our 7-year export: 2,621 days / 1,941 with at least one signal / 1.27 MB JSON.
+  2. New `scripts/seed-wearable-from-export.py` (stdlib-only — `urllib` + `json`, zero `pip install` so it runs anywhere). Reads the FULL JSON, transforms each row to `wearable_daily_metrics` shape, upserts to Supabase via PostgREST with `on_conflict=user_id,source,metric_date` so re-runs are idempotent. Service_role key (dev-only). Flags: `--truncate-existing`, `--dry-run`, `--source` (defaults `apple_health_export_xml` per the migration's CHECK vocabulary).
+  3. New backend pytest `test_full_export_seeds_and_analyzer_runs_across_history` loads the FULL fixture, seeds the in-memory fake supabase, runs the recovery analyzer on 5 sample dates spread across 7 years, asserts every run completes + at least one date escapes `insufficient_data`.
+- **Why the LLM never sees the raw data**: the XML is too big for any context, and the FULL JSON is 1.27 MB. The LLM only ever interacts with the inventory stdout summary (which fits in <200 lines) and the rollup *shape* (one row example). All actual processing happens in Python — `iterparse` + `elem.clear()` for the XML, vanilla `json` + `urllib` for the seed.
+- **Live demo on real user data** (yeobang's export, seeded as user_id `00000000…001`):
+  - 2022-11-07 → `strained` + RHR_ELEVATED + HRV_STRONG_DOWNTREND + topics `[elevated_resting_hr, low_hrv, alcohol_and_hrv]`.
+  - 2023-06-01 / 2024-01-15 / 2025-03-30 / 2026-04-01 → `insufficient_data` because the user wore the watch sparsely those weeks. Realistic; the analyzer is correctly refusing to fabricate a reading.
+- **Pitfalls documented**: service_role key handling (never in mobile bundle, never logged), two-user setup, CHECK-constraint mismatch when `--source` is wrong. See [`docs/product/apple-health-export-ingestion.md`](apple-health-export-ingestion.md).
+- **Verification**:
+  - `npm test --prefix nutriSenseApp` → 319 / 319 pass (unchanged).
+  - Backend pytest → 89 / 89 pass (was 88; +1 multi-year full-export test).
+  - Dry-run of the seed tool against the FULL fixture: 2,621 rollup rows / 1,941 with signal / first row transforms cleanly to the DB shape.
+- **Owner**: Claude
+- **Links**: [`nutriSenseApp/scripts/analyze-apple-health-export.py`](../../nutriSenseApp/scripts/analyze-apple-health-export.py), [`scripts/seed-wearable-from-export.py`](../../scripts/seed-wearable-from-export.py), [`docs/product/apple-health-export-ingestion.md`](apple-health-export-ingestion.md), [`backend-api/tests/test_recovery_apple_health_export_e2e.py`](../../backend-api/tests/test_recovery_apple_health_export_e2e.py)
+
 ### 2026-05-11 — Merge: parallel wearable solidification + 11-PR daily-read stack
 
 - **Decision**: Merge `origin/main`'s wearable solidification pass into the 11-PR `claude/vibrant-kilby-b4d68b` branch. Both branches grew the same wearable-first surface in parallel; they now compose.

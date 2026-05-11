@@ -40,13 +40,14 @@ from app.services.recovery_service import (
 )
 
 
-FIXTURE_PATH = (
+FIXTURE_DIR = (
     Path(__file__).parent.parent.parent
     / "nutriSenseApp"
     / "__tests__"
     / "fixtures"
-    / "apple-health-export-28d.json"
 )
+FIXTURE_PATH = FIXTURE_DIR / "apple-health-export-28d.json"
+FULL_FIXTURE_PATH = FIXTURE_DIR / "apple-health-export-FULL.json"
 
 pytestmark = pytest.mark.skipif(
     not FIXTURE_PATH.exists(),
@@ -622,3 +623,86 @@ def test_idempotent_upsert(export_payload, fake_supabase):
         supabase=fake_supabase,
     )
     assert len(fake_supabase.tables["wearable_daily_metrics"]) == 28
+
+
+# ---------------------------------------------------------------------------
+# Full-export multi-year analyzer test.
+#
+# Loads `apple-health-export-FULL.json` (~2,600 days / 7+ years) and runs the
+# recovery analyzer on several sample dates spread across the history. The
+# test proves:
+#   1. The schema + service layer scales to thousands of rollups without
+#      blowing up the fake_supabase (just a correctness check; the real
+#      Postgres handles 2.5k rows trivially).
+#   2. The analyzer's 28-day baseline window finds enough history to NOT
+#      return insufficient_data on dates where the user clearly wore the
+#      watch (e.g. 2022-10 / 2023-02).
+#   3. Gap days (the user didn't sync) gracefully fall back to
+#      insufficient_data without crashing.
+#
+# Skipped when the full fixture is absent — same pattern as the 28-day path.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def full_export_payload():
+    if not FULL_FIXTURE_PATH.exists():
+        pytest.skip(
+            f"full fixture not at {FULL_FIXTURE_PATH}; "
+            f"run analyze-apple-health-export.py --full to generate it"
+        )
+    with open(FULL_FIXTURE_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_full_export_seeds_and_analyzer_runs_across_history(
+    full_export_payload, fake_supabase
+):
+    rollups = [_to_rollup(r) for r in full_export_payload["rollups"]]
+    n = upsert_wearable_rollups(
+        user_id=USER_ID,
+        source="apple_health_export_xml",
+        rollups=rollups,
+        supabase=fake_supabase,
+    )
+    # Sanity: every day in the dump persisted.
+    assert n == len(rollups)
+    assert len(fake_supabase.tables["wearable_daily_metrics"]) == len(rollups)
+
+    # Pick five sample dates across the history. Mix of "clearly active" days
+    # (where HRV + sleep should both be present in the 28-day window) and
+    # gap days (likely insufficient_data). The test does NOT assert exact
+    # statuses — fixture content varies by user — only that the analyzer
+    # runs to completion and the resulting summary has the v1.1.0 shape.
+    sample_dates = [
+        date(2022, 11, 7),   # known HRV-rich window
+        date(2023, 6, 1),
+        date(2024, 1, 15),
+        date(2025, 3, 30),   # known stage-rich window
+        date(2026, 4, 1),
+    ]
+    for as_of in sample_dates:
+        summary = run_recovery_analysis(
+            user_id=USER_ID, as_of=as_of, recent_state=None, supabase=fake_supabase
+        )
+        assert summary.as_of == as_of
+        assert summary.rules_version.startswith("recovery-")
+        assert summary.recovery_status in (
+            "strained", "balanced", "fresh", "insufficient_data",
+        )
+        # The new v1.1.0 field is populated (may be empty list when status
+        # is fresh / insufficient_data — that's fine).
+        assert isinstance(summary.suggested_evidence_topics, list)
+
+    # At least ONE sample date should NOT have landed at insufficient_data,
+    # since the fixture covers years of dense data — if every sample fails
+    # we likely broke the analyzer or the fixture loader.
+    statuses = []
+    for as_of in sample_dates:
+        s = run_recovery_analysis(
+            user_id=USER_ID, as_of=as_of, recent_state=None, supabase=fake_supabase
+        )
+        statuses.append(s.recovery_status)
+    assert any(s != "insufficient_data" for s in statuses), (
+        f"every sample was insufficient_data — analyzer / fixture sanity failed: {statuses}"
+    )
