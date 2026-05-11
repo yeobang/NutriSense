@@ -14,6 +14,10 @@
 const mockLogs: any[] = [];
 let mockLogsLoading = false;
 const mockProfile: any = { full_name: '홍 길동' };
+let mockRecovery: { summary: any; isLoading: boolean } = {
+  summary: null,
+  isLoading: false,
+};
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -39,6 +43,10 @@ jest.mock('@/hooks/useSupplementLogs', () => ({
 
 jest.mock('@/hooks/useProfile', () => ({
   useProfile: () => ({ profile: mockProfile }),
+}));
+
+jest.mock('@/hooks/useRecoveryToday', () => ({
+  useRecoveryToday: () => mockRecovery,
 }));
 
 jest.mock('@/components/shared/SkeletonLoader', () => {
@@ -88,6 +96,7 @@ import { router } from 'expo-router';
 beforeEach(() => {
   mockLogs.length = 0;
   mockLogsLoading = false;
+  mockRecovery = { summary: null, isLoading: false };
   (router.push as jest.Mock).mockClear();
 });
 
@@ -152,5 +161,53 @@ describe('DashboardScreen — loading state', () => {
     expect(queryAllByTestId('skeleton-item').length).toBeGreaterThan(0);
     // Loading should NOT show empty-state copy yet.
     expect(queryByText('아직 등록된 영양제가 없습니다')).toBeNull();
+  });
+});
+
+describe('DashboardScreen — recovery card', () => {
+  it('shows 데이터 없음 with sync CTA copy when no rollup exists yet', () => {
+    const { getByText } = render(<DashboardScreen />);
+    expect(getByText('데이터 없음')).toBeTruthy();
+    expect(getByText(/Apple Health/)).toBeTruthy();
+  });
+
+  it('does NOT render a fabricated N/100 score (CLAUDE.md)', () => {
+    const { queryByText } = render(<DashboardScreen />);
+    expect(queryByText('82')).toBeNull();
+    expect(queryByText('/100')).toBeNull();
+  });
+
+  it('renders the Korean status label when backend returns balanced', () => {
+    mockRecovery = {
+      summary: {
+        recovery_status: 'balanced',
+        uncertainty_level: 'low',
+      },
+      isLoading: false,
+    };
+    const { getByText, queryByTestId } = render(<DashboardScreen />);
+    expect(getByText('균형')).toBeTruthy();
+    // uncertainty_level=low ⇒ no uncertainty pill
+    expect(queryByTestId('recovery-uncertainty')).toBeNull();
+  });
+
+  it('surfaces 참고용 tag when uncertainty_level is medium', () => {
+    mockRecovery = {
+      summary: {
+        recovery_status: 'strained',
+        uncertainty_level: 'medium',
+      },
+      isLoading: false,
+    };
+    const { getByText, getByTestId } = render(<DashboardScreen />);
+    expect(getByText('부담')).toBeTruthy();
+    expect(getByTestId('recovery-uncertainty')).toBeTruthy();
+    expect(getByText('참고용')).toBeTruthy();
+  });
+
+  it('shows 불러오는 중… while the hook is loading', () => {
+    mockRecovery = { summary: null, isLoading: true };
+    const { getByText } = render(<DashboardScreen />);
+    expect(getByText('불러오는 중…')).toBeTruthy();
   });
 });

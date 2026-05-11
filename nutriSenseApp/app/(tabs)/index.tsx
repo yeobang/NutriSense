@@ -15,8 +15,13 @@ import { Card } from '@/components/shared/Card';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs, type SupplementLogWithEntries } from '@/hooks/useSupplementLogs';
 import { useProfile } from '@/hooks/useProfile';
+import { useRecoveryToday } from '@/hooks/useRecoveryToday';
 import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
+import {
+  getRecoveryStatusDisplay,
+  getUncertaintyTag,
+} from '@/lib/recovery-display';
 
 // Nutrient overview only renders once the user has at least one supplement
 // log — otherwise we'd be showing fabricated numbers with no source.
@@ -25,7 +30,11 @@ export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
   const { logs, isLoading: logsLoading } = useSupplementLogs();
+  const { summary: recovery, isLoading: recoveryLoading } = useRecoveryToday();
   const fadeIn = useRef(new Animated.Value(0)).current;
+
+  const recoveryDisplay = getRecoveryStatusDisplay(recovery?.recovery_status);
+  const uncertaintyTag = getUncertaintyTag(recovery?.uncertainty_level);
 
   const displayName = profile?.full_name ?? null;
   const initials = getInitials(displayName);
@@ -57,19 +66,27 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {/* Score card */}
-          <View style={styles.scoreCard}>
+          {/* Recovery card — deterministic analyzer status (not a 0-100 score).
+              Empty / loading / data states all live here; we never invent a
+              number when there is no rollup history yet. */}
+          <View style={styles.scoreCard} testID="recovery-card">
             <View style={styles.scoreLeft}>
-              <Text style={styles.scoreLabel}>{t.dashboard.todayScore}</Text>
-              <Text style={styles.scoreValue}>82</Text>
-              <Text style={styles.scoreUnit}>/100</Text>
-              <View style={styles.scoreBadge}>
-                <Ionicons name="trending-up" size={12} color={Colors.success} />
-                <Text style={styles.scoreTrend}>+6 {t.dashboard.fromYesterday}</Text>
-              </View>
+              <Text style={styles.scoreLabel}>오늘 컨디션</Text>
+              {recoveryLoading ? (
+                <Text style={styles.recoveryLabel}>불러오는 중…</Text>
+              ) : (
+                <Text style={styles.recoveryLabel}>{recoveryDisplay.label}</Text>
+              )}
+              <Text style={styles.recoverySub}>{recoveryDisplay.sub}</Text>
+              {uncertaintyTag ? (
+                <View style={styles.scoreBadge} testID="recovery-uncertainty">
+                  <Ionicons name="information-circle-outline" size={12} color={Colors.warning} />
+                  <Text style={styles.scoreTrend}>{uncertaintyTag}</Text>
+                </View>
+              ) : null}
             </View>
             <View style={styles.scoreRight}>
-              <ScoreRing progress={82} />
+              <RecoveryRing accent={recoveryDisplay.accent} />
             </View>
           </View>
         </LinearGradient>
@@ -182,12 +199,17 @@ export default function DashboardScreen() {
   );
 }
 
-function ScoreRing({ progress }: { progress: number }) {
+function RecoveryRing({ accent }: { accent: 'positive' | 'neutral' | 'caution' | 'muted' }) {
   const size = 90;
   const strokeWidth = 8;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (progress / 100) * circumference;
+  // Visual hint per status; deliberately NOT a percentage — we don't have one.
+  const fillMap = {
+    positive: { borderColor: 'rgba(255,255,255,0.95)', muted: 'rgba(255,255,255,0.2)', icon: 'leaf-outline' as const },
+    neutral: { borderColor: 'rgba(255,255,255,0.75)', muted: 'rgba(255,255,255,0.25)', icon: 'pulse-outline' as const },
+    caution: { borderColor: 'rgba(255,255,255,0.8)', muted: 'rgba(255,255,255,0.15)', icon: 'alert-circle-outline' as const },
+    muted: { borderColor: 'rgba(255,255,255,0.35)', muted: 'rgba(255,255,255,0.15)', icon: 'cloud-offline-outline' as const },
+  } as const;
+  const f = fillMap[accent];
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -196,13 +218,13 @@ function ScoreRing({ progress }: { progress: number }) {
         width: size - 16,
         height: size - 16,
         borderRadius: (size - 16) / 2,
-        borderColor: 'rgba(255,255,255,0.9)',
+        borderColor: f.borderColor,
         borderWidth: strokeWidth,
-        borderTopColor: 'rgba(255,255,255,0.2)',
-        borderRightColor: 'rgba(255,255,255,0.2)',
+        borderTopColor: f.muted,
+        borderRightColor: f.muted,
       }]} />
       <View style={styles.ringInner}>
-        <Ionicons name="trophy-outline" size={24} color="rgba(255,255,255,0.9)" />
+        <Ionicons name={f.icon} size={24} color="rgba(255,255,255,0.9)" />
       </View>
     </View>
   );
@@ -325,6 +347,8 @@ const styles = StyleSheet.create({
   scoreLabel: { fontSize: 12, color: 'rgba(255,255,255,0.65)', letterSpacing: 0.5, marginBottom: 4 },
   scoreValue: { fontSize: 52, fontWeight: '800', color: '#fff', lineHeight: 56 },
   scoreUnit: { fontSize: 16, color: 'rgba(255,255,255,0.5)', marginTop: -4 },
+  recoveryLabel: { fontSize: 32, fontWeight: '700', color: '#fff', lineHeight: 38, letterSpacing: -0.5 },
+  recoverySub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4, lineHeight: 16 },
   scoreBadge: {
     flexDirection: 'row',
     alignItems: 'center',
