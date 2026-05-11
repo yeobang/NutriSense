@@ -16,7 +16,6 @@ import { RecoveryHero } from '@/components/home/RecoveryHero';
 import { SignalCard } from '@/components/home/SignalCard';
 import {
   Colors,
-  Elevation,
   Radius,
   Spacing,
   Type,
@@ -29,6 +28,12 @@ import {
   type SupplementLogWithEntries,
 } from '@/hooks/useSupplementLogs';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
+import {
+  DEMO_RECOVERY_SUMMARY,
+  DEMO_SIGNAL_VALUES,
+  DEMO_SUPPLEMENT_LOGS,
+  shouldUseDemoFallback,
+} from '@/lib/dev-mock';
 import {
   formatCautionSignalKo,
   pickPrimaryCautionSignal,
@@ -43,11 +48,46 @@ const SIZE_AVATAR = 40;
 const SIZE_BELL = 40;
 const SIZE_SUPP_ICON = 44;
 
+function formatHours(h: number): string {
+  const hh = Math.floor(h);
+  const mm = Math.round((h - hh) * 60);
+  return mm === 0 ? `${hh}시간` : `${hh}시간 ${mm}분`;
+}
+
+function formatDeltaMinutes(deltaMin: number): string {
+  const sign = deltaMin > 0 ? '+' : '−';
+  const abs = Math.abs(deltaMin);
+  return `${sign}${abs}분`;
+}
+
+function formatDeltaPct(deltaPct: number, unit = '%'): string {
+  const sign = deltaPct > 0 ? '+' : '−';
+  return `${sign}${Math.abs(Math.round(deltaPct))}${unit}`;
+}
+
+function formatDeltaBpm(deltaBpm: number): string {
+  const sign = deltaBpm > 0 ? '+' : '−';
+  return `${sign}${Math.abs(Math.round(deltaBpm))}bpm`;
+}
+
 export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
-  const { logs, isLoading: logsLoading } = useSupplementLogs();
-  const { summary: recovery, isLoading: recoveryLoading } = useRecoveryToday();
+  const { logs: realLogs, isLoading: logsLoading } = useSupplementLogs();
+  const { summary: realRecovery, isLoading: recoveryLoading } = useRecoveryToday();
+
+  // Dev fallback — fixture data so the wearable-first design path is visible
+  // before the HealthKit dev build (B010) ships. Hidden in production builds.
+  const useDemo = shouldUseDemoFallback();
+  const usingDemoRecovery = useDemo && !realRecovery && !recoveryLoading;
+  const usingDemoLogs = useDemo && realLogs.length === 0 && !logsLoading;
+
+  const recovery = usingDemoRecovery ? DEMO_RECOVERY_SUMMARY : realRecovery;
+  const logs = usingDemoLogs
+    ? (DEMO_SUPPLEMENT_LOGS as unknown as SupplementLogWithEntries[])
+    : realLogs;
+  const signalMetrics = usingDemoRecovery ? DEMO_SIGNAL_VALUES : null;
+  const isDemo = usingDemoRecovery || usingDemoLogs;
 
   const displayName = profile?.full_name ?? t.dashboard.goodMorning;
   const initials = getInitials(profile?.full_name ?? null);
@@ -69,6 +109,7 @@ export default function DashboardScreen() {
           uncertainty={recovery?.uncertainty_level}
           primaryReason={primaryReason}
           loading={recoveryLoading}
+          demo={isDemo}
           greeting={t.dashboard.goodMorning}
           userName={displayName}
           topRight={
@@ -78,7 +119,7 @@ export default function DashboardScreen() {
                   <Ionicons
                     name="notifications-outline"
                     size={20}
-                    color={Colors.textPrimary}
+                    color="#fff"
                   />
                 </View>
               </PressableScale>
@@ -95,21 +136,60 @@ export default function DashboardScreen() {
         <FadeIn index={5} style={styles.signalRow}>
           <SignalCard
             label="수면"
-            value={null}
+            value={signalMetrics ? formatHours(signalMetrics.sleep_today_hours) : null}
             betterWhen="higher"
-            emptyHint="동기화 후 표시"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaMinutes(
+                    Math.round((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) * 60),
+                  )
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) /
+                    signalMetrics.sleep_baseline_hours) *
+                  100
+                : null
+            }
           />
           <SignalCard
             label="HRV"
-            value={null}
+            value={signalMetrics ? `${Math.round(signalMetrics.hrv_today_ms)}ms` : null}
             betterWhen="higher"
-            emptyHint="동기화 후 표시"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaPct(
+                    ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
+                      signalMetrics.hrv_baseline_ms) *
+                      100,
+                  )
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
+                    signalMetrics.hrv_baseline_ms) *
+                  100
+                : null
+            }
           />
           <SignalCard
             label="안정시 심박"
-            value={null}
+            value={signalMetrics ? `${Math.round(signalMetrics.rhr_today_bpm)}bpm` : null}
             betterWhen="lower"
-            emptyHint="동기화 후 표시"
+            deltaLabel={
+              signalMetrics
+                ? formatDeltaBpm(signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm)
+                : null
+            }
+            deltaPct={
+              signalMetrics
+                ? ((signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm) /
+                    signalMetrics.rhr_baseline_bpm) *
+                  100
+                : null
+            }
           />
         </FadeIn>
 
@@ -284,7 +364,7 @@ const styles = StyleSheet.create({
     width: SIZE_BELL,
     height: SIZE_BELL,
     borderRadius: SIZE_BELL / 2,
-    backgroundColor: 'rgba(255,255,255,0.6)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -292,11 +372,11 @@ const styles = StyleSheet.create({
     width: SIZE_AVATAR,
     height: SIZE_AVATAR,
     borderRadius: SIZE_AVATAR / 2,
-    backgroundColor: Colors.primary,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { ...Type.label12, color: Colors.textInverse, fontWeight: '700' },
+  avatarText: { ...Type.label12, color: '#fff', fontWeight: '700' },
 
   signalRow: {
     flexDirection: 'row',

@@ -6,15 +6,19 @@
  * reason that explains it (e.g. "HRV 평소보다 27% 낮음"). No 0-100 score,
  * no decorative ring — CLAUDE.md "specificity, not fabricated numbers".
  *
- * Background tint is driven by the status accent so the user sees
- * "어떤 날인지" before reading. Loading state holds the same geometry to
- * avoid layout shift.
+ * The background is a deep sage-green gradient by default. Status only
+ * modulates the gradient stops within the green family — we never fall
+ * back to gray, even on data-empty / insufficient states, because a
+ * washed-out hero made the screen look broken (user feedback 2026-05-11).
+ *
+ * Loading state holds the same geometry to avoid layout shift.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { FadeIn } from '@/components/shared/FadeIn';
-import { Colors, Radius, Spacing, Type } from '@/constants/theme';
+import { Radius, Spacing, Type } from '@/constants/theme';
 import type {
   RecoveryStatus,
   UncertaintyLevel,
@@ -34,31 +38,24 @@ interface RecoveryHeroProps {
   primaryReason?: string | null;
   /** Show "불러오는 중…" placeholder instead of the status label. */
   loading?: boolean;
+  /** Show a small "데모" pill so demo data never gets confused with real. */
+  demo?: boolean;
   greeting: string;
   userName: string;
   /** Render slot for the right side of the top row (bell, avatar). */
   topRight?: React.ReactNode;
 }
 
-const ACCENT_BG: Record<Accent, string> = {
-  positive: '#E7F5EC', // pale sage — fresh
-  neutral: '#EFF3EE', // off-white green — balanced
-  caution: '#FCEFE0', // pale amber — strained
-  muted: '#F1F2F0', // pale gray — insufficient / missing
-};
-
-const ACCENT_TEXT: Record<Accent, string> = {
-  positive: '#1E5235',
-  neutral: '#1F3329',
-  caution: '#7A3D04',
-  muted: '#5C6E63',
-};
-
-const ACCENT_HINT_DOT: Record<Accent, string> = {
-  positive: Colors.primary,
-  neutral: Colors.primary,
-  caution: Colors.warning,
-  muted: Colors.textTertiary,
+/**
+ * Gradient stops per status — always within the sage / forest family.
+ * Strained warms up at the bottom; fresh brightens; muted stays the
+ * canonical hero green.
+ */
+const GRADIENT: Record<Accent, readonly [string, string]> = {
+  positive: ['#1F3329', '#5C9B75'] as const, // fresh — brighter middle
+  neutral: ['#1F3329', '#3F7D58'] as const, // balanced — canonical
+  caution: ['#1F3329', '#4A6F4F'] as const, // strained — slightly warmer / olive
+  muted: ['#1F3329', '#3F7D58'] as const, // data missing — same as neutral, never gray
 };
 
 export function RecoveryHero({
@@ -66,26 +63,35 @@ export function RecoveryHero({
   uncertainty,
   primaryReason,
   loading = false,
+  demo = false,
   greeting,
   userName,
   topRight,
 }: RecoveryHeroProps) {
   const display = getRecoveryStatusDisplay(status);
   const uncertaintyTag = getUncertaintyTag(uncertainty);
-  const accent = display.accent;
-  const bg = ACCENT_BG[accent];
-  const fg = ACCENT_TEXT[accent];
-  const dotColor = ACCENT_HINT_DOT[accent];
+  const colors = GRADIENT[display.accent];
 
   return (
-    <View style={[styles.container, { backgroundColor: bg }]} testID="recovery-card">
+    <LinearGradient
+      colors={colors}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.container}
+      testID="recovery-card"
+    >
+      {/* Soft ambient circles — borrowed from the previous header so the hero
+          doesn't read as a flat color block. */}
+      <View style={styles.ambientCircleTop} />
+      <View style={styles.ambientCircleBottom} />
+
       {/* Top row — greeting + actions slot. Sits inside the hero so the
           colored surface flows under safe-area top inset. */}
       <FadeIn index={0}>
         <View style={styles.topRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.greeting, { color: fg, opacity: 0.65 }]}>{greeting}</Text>
-            <Text style={[styles.userName, { color: fg }]} numberOfLines={1}>
+            <Text style={styles.greeting}>{greeting}</Text>
+            <Text style={styles.userName} numberOfLines={1}>
               {userName}
             </Text>
           </View>
@@ -95,12 +101,21 @@ export function RecoveryHero({
 
       {/* The answer */}
       <View style={styles.answerBlock}>
-        <FadeIn index={1}>
-          <Text style={[styles.heroLabel, { color: fg, opacity: 0.7 }]}>오늘 회복</Text>
-        </FadeIn>
+        <View style={styles.heroLabelRow}>
+          <FadeIn index={1}>
+            <Text style={styles.heroLabel}>오늘 회복</Text>
+          </FadeIn>
+          {demo ? (
+            <FadeIn index={1}>
+              <View style={styles.demoPill}>
+                <Text style={styles.demoText}>데모</Text>
+              </View>
+            </FadeIn>
+          ) : null}
+        </View>
         <FadeIn index={2} translateY={8}>
           <Text
-            style={[styles.heroWord, { color: fg }]}
+            style={styles.heroWord}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -108,24 +123,21 @@ export function RecoveryHero({
           </Text>
         </FadeIn>
         <FadeIn index={3}>
-          <Text style={[styles.heroSub, { color: fg, opacity: 0.85 }]}>
+          <Text style={styles.heroSub}>
             {primaryReason ?? display.sub}
           </Text>
         </FadeIn>
 
         {uncertaintyTag ? (
           <FadeIn index={4}>
-            <View
-              style={[styles.uncertaintyPill, { backgroundColor: 'rgba(255,255,255,0.55)' }]}
-              testID="recovery-uncertainty"
-            >
-              <View style={[styles.uncertaintyDot, { backgroundColor: dotColor }]} />
-              <Text style={[styles.uncertaintyText, { color: fg }]}>{uncertaintyTag}</Text>
+            <View style={styles.uncertaintyPill} testID="recovery-uncertainty">
+              <View style={styles.uncertaintyDot} />
+              <Text style={styles.uncertaintyText}>{uncertaintyTag}</Text>
             </View>
           </FadeIn>
         ) : null}
       </View>
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -136,20 +148,48 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     borderBottomLeftRadius: Radius.card,
     borderBottomRightRadius: Radius.card,
+    overflow: 'hidden',
+  },
+  ambientCircleTop: {
+    position: 'absolute',
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    top: -80,
+    right: -50,
+  },
+  ambientCircleBottom: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    bottom: -50,
+    left: -30,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: Spacing.xl,
   },
-  greeting: { ...Type.body14 },
-  userName: { ...Type.title20, marginTop: 2 },
+  greeting: { ...Type.body14, color: 'rgba(255,255,255,0.72)' },
+  userName: { ...Type.title20, color: '#fff', marginTop: 2 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 
   answerBlock: { paddingTop: Spacing.sm },
-  heroLabel: { ...Type.label12, marginBottom: 4 },
-  heroWord: { ...Type.hero60, marginBottom: 8 },
-  heroSub: { ...Type.body16 },
+  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: 4 },
+  heroLabel: { ...Type.label12, color: 'rgba(255,255,255,0.72)' },
+  heroWord: { ...Type.hero60, color: '#fff', marginBottom: 8 },
+  heroSub: { ...Type.body16, color: 'rgba(255,255,255,0.88)' },
+
+  demoPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  demoText: { ...Type.caption11, color: '#fff', fontWeight: '700', letterSpacing: 0.5 },
 
   uncertaintyPill: {
     alignSelf: 'flex-start',
@@ -160,7 +200,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: Radius.pill,
     marginTop: Spacing.md,
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
-  uncertaintyDot: { width: 6, height: 6, borderRadius: 3 },
-  uncertaintyText: { ...Type.caption11, fontWeight: '600' },
+  uncertaintyDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFE6A8' },
+  uncertaintyText: { ...Type.caption11, color: '#fff', fontWeight: '600' },
 });
