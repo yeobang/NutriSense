@@ -5,14 +5,14 @@
   "analysis": "in_progress",
   "backend": "in_progress",
   "expo": "in_progress",
-  "wearable": "not_started",
+  "wearable": "in_progress",
   "recovery": "not_started",
   "evidence": "not_started",
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-07",
+    "date": "2026-05-11",
     "owner": "claude",
-    "summary": "Mobile precision pass V — cleared every remaining Jest debt item from the post-pivot list. Added 11 new suites (login 6, onboarding 5, nutrient-detail 5, report-preview 3, dashboard-utils 9, dashboard 5, supplements-tab 6, analysis-tab 3, settings-tab 4, result-summary-screen 8, ocr-review-ready 6) + extracted lib/dashboard-utils.ts. Mobile suite now 22 suites / 160 tests pass (was 11/100 after pass IV → +11/+60). Locks: auth routing contract (sign-in→tabs / sign-up→profile-setup), zero-data CTAs that never show fabricated numbers, AI disclaimer renders verbatim alongside every AI body (CLAUDE.md medical-safe rule), OCR review release-criteria Edit/Retake/Pick-from-suggestions affordances, language switcher, search filter, save flow payload shape. Skipped: app/modal.tsx (Expo Router scaffold) and (tabs)/_layout.tsx (router config). tsc --noEmit clean (PowerShell). B010 native dev build still blocking real Apple Watch e2e — only blocker not clearable from local Jest."
+    "summary": "Provider-agnostic wearable model + Apple Health export inventory tool. Added nutriSenseApp/lib/wearable/{types,provider,index}.ts: canonical DailyRollup shape (sleep/HR/RHR/HRV/respiration/workouts/body comp + missing-data warnings), WearableProvider interface (isAvailable / requestPermissions / fetchDailyRollups returning per-local-calendar-day rollups), helpers preflightCapabilityWarnings/emptyDailyRollup/providerLabel. Locked by nutriSenseApp/__tests__/wearable-types.test.ts (helper + structural conformance). Added nutriSenseApp/scripts/analyze-apple-health-export.py: streaming iterparse + elem.clear() inventory of export.xml / .xml.gz / .zip, emits <200KB JSON (counts, sources, sample records, sleep value distribution, workouts) safe to hand to an LLM without reading the multi-GB raw file. This shifts the wearable track from B010-only (native HealthKit) to a multi-source plan where HealthKit JSON/XML export and future Garmin API plug into the same downstream recovery analyzer. Pushed as b141e99 + c5f4c5c on origin/main."
   }
 }

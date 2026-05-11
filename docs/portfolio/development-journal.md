@@ -4,6 +4,14 @@
 
 ## Entries
 
+### 2026-05-11 - Provider-agnostic wearable 모델과 Apple Health export 인벤토리 도구
+
+- **Context**: 2026-05-04 pivot 이후 recovery analyzer, evidence library, AI assistant까지 라이브 스트림은 연결됐지만 wearable 입력은 사실상 B010(Native HealthKit dev build) 하나에만 의존하고 있었다. B010이 풀리기 전까지 실제 사용자 데이터로 e2e를 검증할 길이 없었고, downstream(분석기/AI)는 HealthKit 형태에 묵시적으로 결합되어 있어 다른 provider(JSON/XML export, Garmin)를 끼우려면 코드 분기가 늘어날 위험이 컸다.
+- **Decision**: `DailyRollup`을 모든 provider가 normalize해야 하는 단일 per-day 형태로 정의하고, `WearableProvider` interface(`isAvailable` / `requestPermissions` / `fetchDailyRollups`)를 분석기와 UI가 의존하는 유일한 진입점으로 설정했다. HealthKit native, Apple Health JSON export, Apple Health export.xml, 향후 Garmin Connect API, 테스트용 mock 모두 같은 `DailyRollup`을 반환한다. 필드는 모두 nullable로 두고 `MissingDataWarning` 코드로 누락 사유를 명시한다 — 0과 null을 구분해서 recovery 신뢰도를 낮추는 신호를 잃지 않게 했다. 또한 `analyze-apple-health-export.py`로 export.xml(잠재적 1GB+)을 streaming iterparse + `elem.clear()`로 훑어 <200KB JSON 요약만 남기는 사전 검사 도구를 추가했다 — 원본 XML이 LLM context에 직접 들어가지 않게 하기 위한 워크플로 가드다.
+- **Implementation evidence**: `nutriSenseApp/lib/wearable/types.ts`, `nutriSenseApp/lib/wearable/provider.ts`, `nutriSenseApp/lib/wearable/index.ts`, `nutriSenseApp/__tests__/wearable-types.test.ts`(헬퍼 + 구조적 conformance 잠금), `nutriSenseApp/scripts/analyze-apple-health-export.py`, 커밋 b141e99 + c5f4c5c
+- **Why it matters**: 건강 데이터 제품은 단일 device/provider에 묶이면 사용자 폭과 검증 경로가 동시에 좁아진다. provider-agnostic 모델로 두면 native HealthKit이 아직 안 풀려도 export 파일이나 mock fixture로 분석기/AI까지 가는 라이브 경로를 만들 수 있고, 새 provider가 들어와도 downstream에 변경이 전파되지 않는다. nullable + warning code 방식은 "데이터 없음"을 0으로 깔지 않아 분석기가 잘못된 자신감으로 결론 내지 않도록 막는다.
+- **Portfolio angle**: "B010 같은 외부 의존(native dev build)이 진행을 멈춰 세우기 전에, downstream contract를 추상화해 입력 경로를 다변화한" 아키텍처 판단 사례. 안전 중심 제품에서 provider별 누락 데이터를 `null` + warning 코드로 명시한 점도 "AI가 deterministic analyzer + 명시적 불확실성 위에서만 말하게 한다"는 제품 안전 원칙과 일관된다.
+
 ### 2026-05-06 - 기존 portfolio-log 큐레이터 마이그레이션
 
 - **Context**: 기존 `docs/product/portfolio-log.md`에는 2026-04-11 프로젝트 OS 초기화부터 2026-05-06 Portfolio Curator 추가까지의 제품/하네스/기술 결정이 누적되어 있었다. 하지만 포트폴리오 관점에서는 날짜별 로그만으로는 제품 판단, 기술 선택, 문제 해결 흐름을 재사용하기 어렵다.

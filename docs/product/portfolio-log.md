@@ -26,6 +26,14 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-11 — Provider-agnostic wearable model + Apple Health export inventory tool
+
+- **Decision**: Introduce a canonical `DailyRollup` shape and `WearableProvider` interface so every wearable source — native HealthKit (B010), Apple Health JSON export, Apple Health export.xml, future Garmin Connect API, mock fixtures — normalizes into the same downstream contract before reaching the recovery analyzer or the AI Condition Assistant. Add a streaming inventory script that lets us audit a real `export.xml` (potentially multi-GB) into a <200KB JSON summary before any LLM reads the raw file.
+- **Rationale**: The recovery + analyzer stream from 2026-05-04 was wired against a HealthKit-shaped assumption, but B010 (native dev build) is still blocking. Without a provider abstraction, the only path to live wearable data was "wait for B010". With this abstraction, the JSON / XML export paths can land on the same `DailyRollup`s the analyzer already consumes, unblocking real-data e2e in parallel with the native build. The XML inventory tool is the precondition for the export.xml path: at 100MB-1GB+ the raw file can't go into an LLM context, so a streaming iterparse + `elem.clear()` summary script becomes part of the workflow.
+- **Owner**: Claude
+- **Links**: `nutriSenseApp/lib/wearable/types.ts`, `nutriSenseApp/lib/wearable/provider.ts`, `nutriSenseApp/lib/wearable/index.ts`, `nutriSenseApp/__tests__/wearable-types.test.ts`, `nutriSenseApp/scripts/analyze-apple-health-export.py`, commits b141e99 + c5f4c5c on `origin/main`
+- **Notes**: `lib/healthkit.ts` is intentionally left in place this pass so the existing 22 Jest suites keep passing; renaming it to `apple-healthkit-provider.ts` (the first real implementation of `WearableProvider`) is a follow-up. B010 stays open — this abstraction doesn't replace the native build, it makes the wearable track multi-source so the native build is no longer a single point of failure.
+
 ### 2026-05-05 — Mobile precision pass V: clear remaining Jest debt — auth + tabs + result-summary screen + OCR review ready state
 
 - **Decision**: Close every remaining mobile Jest gap from the post-pivot debt list. Pass V adds 11 new suites bringing the mobile suite from 11 / 100 (after pass IV) to **22 / 160**. Coverage spans:
