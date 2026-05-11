@@ -2,6 +2,27 @@
 
 > Created 2026-05-04 to track Blocker B010 (HealthKit native integration). This document captures **what needs to happen** before any HealthKit code can run, and **how to verify** at each step.
 
+## 2026-05-11 update — client-side prep landed
+
+The client-side wiring that needs to be in place BEFORE the native build is ready is now done. After the dev-client build lands, **only the body of `requestHealthKitScopes` and `readDailyRollup` in `nutriSenseApp/lib/healthkit.ts` changes**. Everything else — provider abstraction, sync, recovery analyzer call, home tab UI — already runs against `nutriSenseApp/lib/wearable/providers/apple-healthkit-provider.ts` today (with all-null rollups treated as missing-data signals).
+
+What's already in place (verifiable from `npm test` / `tsc --noEmit`):
+
+- `lib/wearable/types.ts` + `provider.ts` — canonical `DailyRollup` + `WearableProvider` contract every source normalizes into
+- `lib/wearable/providers/apple-healthkit-provider.ts` — wraps `lib/healthkit.ts` and exposes the WearableProvider interface; ready to consume the real native call once the dev-client is installed
+- `lib/wearable/providers/mock-provider.ts` — deterministic synthetic rollups for analyzer-path validation without a device
+- `lib/wearable/sync.ts` + `lib/backend-api.ts::postWearableRollups` — POSTs translated rollups to `/v1/wearable/rollups` in <=90-rollup batches
+- `hooks/useRecoveryToday.ts` — calls `GET /v1/recovery/today`
+- `app/(tabs)/index.tsx` — home tab renders the Korean status label (CLAUDE.md fabricated-number rule) + uncertainty pill
+- `__tests__/wearable-e2e.test.ts` — e2e golden lock for the whole client contract with fetch mocked
+
+What still requires the native dev build (the remainder of B010):
+
+- `npx expo install expo-dev-client @kingstinct/react-native-healthkit`
+- Replace the TODO stubs at `lib/healthkit.ts:56-78` (`requestHealthKitScopes`) and `lib/healthkit.ts:111-121` (`readDailyRollup`) with the real native calls — signatures and call sites are final
+- EAS dev build + install on a physical iPhone
+- Manual verification of the granted / partial / denied paths in iOS Settings → Privacy → Health
+
 ## Why a development build is required
 
 Expo Go cannot link arbitrary native modules. The HealthKit packages we need (`@kingstinct/react-native-healthkit` or `react-native-health`) are native modules that only work in:

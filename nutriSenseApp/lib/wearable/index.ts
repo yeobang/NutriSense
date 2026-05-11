@@ -31,3 +31,4 @@ export {
 
 export type { MockProviderOptions, MockScenario } from './providers/mock-provider';
 export { createMockProvider, synthesizeRollup } from './providers/mock-provider';
+export { createAppleHealthKitProvider } from './providers/apple-healthkit-provider';
