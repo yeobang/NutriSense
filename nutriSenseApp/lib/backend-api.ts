@@ -272,3 +272,102 @@ export function previewAiExplain(
     body: JSON.stringify(body),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Wearable + recovery
+// ---------------------------------------------------------------------------
+
+export interface WearableRollupBackend {
+  metric_date: string; // ISO YYYY-MM-DD
+  sleep_hours: number | null;
+  resting_hr_bpm: number | null;
+  hrv_sdnn_ms: number | null;
+  respiration_rate: number | null;
+  workouts_summary: {
+    count: number;
+    total_minutes: number;
+    intensity_proxy: number;
+  };
+  training_load_7d: number | null;
+}
+
+export interface WearableRollupsRequest {
+  source: string;
+  rollups: WearableRollupBackend[];
+}
+
+export interface WearableRollupsResponse {
+  accepted: number;
+  source: string;
+}
+
+export function postWearableRollups(
+  body: WearableRollupsRequest,
+  session: Session | null
+) {
+  return backendFetch<WearableRollupsResponse>('/v1/wearable/rollups', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export interface RecoveryCautionSignal {
+  code: string;
+  severity: 'info' | 'caution' | 'high';
+  field?: string | null;
+  observed?: number | null;
+  baseline?: number | null;
+  delta_pct?: number | null;
+}
+
+export interface RecoverySummaryBody {
+  id: string;
+  user_id: string;
+  as_of: string; // ISO date
+  recovery_status: 'strained' | 'balanced' | 'fresh' | 'insufficient_data';
+  uncertainty_level: 'low' | 'medium' | 'high';
+  caution_signals: RecoveryCautionSignal[];
+  suggested_focus_areas: string[];
+  subjective_state_alignment: 'aligned' | 'misaligned' | 'unknown';
+  missing_data_warnings: string[];
+  rules_version: string;
+  created_at: string;
+}
+
+export interface RecoveryAnalyzeRequest {
+  as_of?: string | null;
+  recent_state?: {
+    fatigue?: boolean;
+    poor_sleep?: boolean;
+    stress?: boolean;
+    soreness?: boolean;
+    low_appetite?: boolean;
+    custom_note?: string | null;
+  } | null;
+}
+
+export interface RecoveryAnalyzeResponse {
+  recovery_summary_id: string;
+  summary: RecoverySummaryBody;
+}
+
+export interface RecoveryTodayResponse {
+  summary: RecoverySummaryBody | null;
+  as_of: string | null;
+}
+
+export function analyzeRecovery(
+  body: RecoveryAnalyzeRequest,
+  session: Session | null
+) {
+  return backendFetch<RecoveryAnalyzeResponse>('/v1/recovery/analyze', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function getRecoveryToday(session: Session | null) {
+  return backendFetch<RecoveryTodayResponse>('/v1/recovery/today', session, {
+    method: 'GET',
+  });
+}
