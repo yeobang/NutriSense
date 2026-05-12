@@ -1,16 +1,6 @@
 {
   "open_blockers": [
     {
-      "id": "B002",
-      "phase": 2,
-      "severity": "blocking",
-      "description": "Formal Supabase verification remains: confirm remote/local migrations and content seeds are applied, including ingredient_aliases, ai_explanations, recent_state_logs, profiles health fields, and the latest catalog/alias enrichment. Schema files exist and live DB was updated during recent Claude Code work, but a reproducible seed/migration verification pass is still needed.",
-      "owner": "supabase-data",
-      "logged_at": "2026-04-15",
-      "source": "docs/product/domain-model.md",
-      "updated_at": "2026-05-02"
-    },
-    {
       "id": "B004",
       "phase": 2,
       "severity": "blocking",
@@ -39,16 +29,6 @@
       "logged_at": "2026-04-15",
       "source": "docs/product/domain-model.md",
       "updated_at": "2026-05-02"
-    },
-    {
-      "id": "B008",
-      "phase": 3,
-      "severity": "non_blocking_for_mvp",
-      "description": "Recent-state capture screen IMPLEMENTED 2026-05-05 at app/recent-state-capture.tsx. Captures fatigue/poor_sleep/stress/soreness/low_appetite + optional note, writes to recent_state_logs (extended via 20260504000500 migration to include soreness + low_appetite). Mobile tsc clean. Wiring it onto the home tab as a daily prompt is a future polish task.",
-      "owner": "mobile-ui",
-      "logged_at": "2026-04-21",
-      "source": ".claude/agents/mobile-ui.md, docs/product/product-vision.md",
-      "updated_at": "2026-05-05"
     },
     {
       "id": "B010",
@@ -212,6 +192,16 @@
       "id": "B018",
       "description": "Per-table data retention policy + executor. Migration 20260512000200 added public.retention_policy (one row per table with ttl_days, age_column, rationale) and public.run_retention() (SECURITY DEFINER, JSONB summary). Initial seed: ocr_sessions=90, ai_explanations=365, ai_assistant_sessions=365, api_idempotency_keys=7; wearable_daily_metrics + recovery_summaries + recent_state_logs explicitly ttl_days=NULL (keep forever, cascade-deleted only via account delete). docs/product/data-retention.md documents pg_cron + external-worker paths. Open follow-up: operator decides scheduling (pg_cron 1-line enable).",
       "resolved_at": "2026-05-12"
+    },
+    {
+      "id": "B002",
+      "description": "Reproducible Supabase state verification now lives at scripts/verify-supabase-state.py — stdlib-only Python (urllib + json), reads SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, runs read-only PostgREST probes for 23 expected tables, 22 columns added by later migrations, and 4 seed-data floor counts (ingredient_aliases >= 1000, supplements_catalog >= 100, evidence_cards >= 8, retention_policy >= 4). Verified live 2026-05-13 against the linked production project: 49 / 49 checks passed. docs/product/supabase-verification.md documents when to run, expected output, failure remediation, and the manual SQL snippet for RLS verification (PostgREST can't introspect policies cleanly). Catalog inside the script must be kept in sync with new migrations.",
+      "resolved_at": "2026-05-13"
+    },
+    {
+      "id": "B008",
+      "description": "RecentStatePromptCard wired into the home tab. Component + tests already existed but home-tab rewrites had dropped the import; without it the recovery engine's subjective_state_alignment stayed at neutral for everyone and the 'wearable shows strain but you reported feeling fine' divergence never fired. Now: home tab reads useRecentStateToday + an AsyncStorage 'don't ask again today' flag (lib/recent-state-dismiss.ts — local-day YYYY-MM-DD key, self-expires at midnight without cleanup). Card renders a small dismiss X when onDismiss is wired. Capture-screen Skip also writes the dismiss flag so the home prompt doesn't reappear on next focus. 9 new dismiss-helper tests + 2 new dismiss-button tests on the prompt card. Mobile tsc clean, jest 342/347 (5 pre-existing skips).",
+      "resolved_at": "2026-05-13"
     }
   ]
 }

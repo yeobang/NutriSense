@@ -26,6 +26,21 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — B002 Supabase state verification + B008 recent-state daily prompt wired
+
+- **Decision**: Close two long-standing blockers in one pass — (a) ship a reproducible "is the live DB caught up?" script for B002, (b) wire the existing `RecentStatePromptCard` component into the home tab for B008.
+- **B002 — Supabase verification**:
+  - New `scripts/verify-supabase-state.py` (stdlib-only — `urllib` + `json`, no `pip install`). Reads `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` and runs read-only PostgREST probes for 23 expected tables, 22 columns added by later migrations, and 4 seed-data floor counts. Each migration's *effect* is checked (a column added, a row seeded), not just the bookkeeping table — more reliable when the migrations table and the actual DDL diverge.
+  - Verified live against the linked production project (`ypbzsfkhkvcjeyxpekbt`): **49 / 49 checks passed.** All 33 migrations' effects are present.
+  - `docs/product/supabase-verification.md` (~150 lines) documents when to run, expected output, failure remediation table, the manual SQL snippet for RLS verification (PostgREST can't introspect policies cleanly), and the rule for keeping the script's catalog in sync with new migrations.
+- **B008 — Recent-state daily prompt**:
+  - `RecentStatePromptCard` and its tests had existed since 2026-05-05, but home-tab rewrites (toss-style → revert → answer-first) all dropped the import. Result: the recovery engine's `subjective_state_alignment` stayed at `neutral` for everyone, and the spec's "wearable shows strain but you reported feeling fine" divergence never fired.
+  - Home tab now imports the card, gates it on `useRecentStateToday().loggedToday`, and places it above the caution-signals carousel. New `lib/recent-state-dismiss.ts` is a local-day "don't ask again today" flag stored as a `YYYY-MM-DD` string under one AsyncStorage key — self-expires at local midnight without a cleanup job. Card renders a small dismiss X when `onDismiss` is wired; Skip on the capture screen also writes the flag so the home prompt doesn't reappear on next focus.
+  - 9 new dismiss-helper tests + 2 new dismiss-button tests on the prompt card. `dashboard.test.tsx` mocks `AsyncStorage` + `useFocusEffect` for the new home-tab imports. Mobile tsc clean, jest 342 / 347 (5 pre-existing skips).
+- **Why these two together**: both were in the "actually doable, just nobody had picked them up" bucket. B002 is safety/release-readiness (no behavior change). B008 makes the recovery engine actually receive the subjective signal it was specced to use.
+- **Owner**: Claude (this PC).
+- **Links**: commits `40bbca7` (B008), B002 commit pending in this same pass; `scripts/verify-supabase-state.py`; `docs/product/supabase-verification.md`; `nutriSenseApp/lib/recent-state-dismiss.ts`; `nutriSenseApp/components/recovery/RecentStatePromptCard.tsx`.
+
 ### 2026-05-13 — State hygiene: B015–B018 moved to resolved_blockers + splash entrance polish
 
 - **Decision**: Reconcile `.claude/state/blockers.json` against actual project state, then commit the in-progress splash entrance tuning that had been sitting in the working tree.
