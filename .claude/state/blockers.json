@@ -99,6 +99,96 @@
       "logged_at": "2026-05-04",
       "source": "docs/product/pharmacist-review.md",
       "updated_at": "2026-05-04"
+    },
+    {
+      "id": "B015",
+      "phase": 3,
+      "severity": "blocking",
+      "description": "Account deletion + data export are NOT implemented. settings.tsx has labels for {deleteAccount} and data-export, both with onPress={() => {}}. No /v1/account/delete or /v1/account/export route on the backend. Korean PIPA (개인정보 보호법) and GDPR both require right-to-erasure + portable export — this gates app-store release in EU regions and Korea-side compliance. Implementation: backend cascade-delete via auth.users CASCADE (already in place at DB level) wrapped in a Supabase RPC + a JSON export endpoint streaming wearable_daily_metrics + recovery_summaries + supplement_logs + recent_state_logs + profile; mobile a confirmation modal with re-auth + a download CTA.",
+      "owner": "portfolio-ops",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#1-account-deletion--data-export, nutriSenseApp/app/(tabs)/settings.tsx",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B016",
+      "phase": 3,
+      "severity": "blocking",
+      "description": "No user consent record + no profile change audit log. PIPA / GDPR / 식약처 expect: which consent version did the user agree to, when, for what scopes (health data, wearable, AI explanations) — and an append-only audit of every conditions/medications/allergies mutation. Today profiles row has updated_at only — no history. Implementation: new user_consents table (user_id, version, scope, accepted_at) + profile_audit_log table (user_id, field, old_value, new_value, changed_at, source) + Supabase trigger on profiles UPDATE.",
+      "owner": "supabase-data",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#7-privacy--consent",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B017",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Profile completeness gaps. height_cm and weight_kg are captured in profile-setup.tsx state but NOT persisted (no columns in profiles table) — values are discarded on save. Also missing: training_type (running/cycling/lifting/other), training_frequency_per_week, training_intensity_preference, life_stage_history (current life_stage is point-in-time only; can't track pregnant March-June). Quick win: 1 migration adding height_cm/weight_kg/training_type/training_frequency_per_week + profile-setup PUT path updates.",
+      "owner": "supabase-data",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#1-user-profile-data-model",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B018",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "No retention/archival policy on wearable_daily_metrics, recovery_summaries, recent_state_logs, ocr_sessions (90-day TTL is a placeholder comment in migration, no job). At 3-year scale this becomes a storage cost + data-liability surface. Define: 7-year retention for wearable + recovery (training history value), cold-storage move after 2 years, hard delete on user request only. Implementation: scheduled Supabase function (pg_cron or external worker) + retention_policy table per signal type.",
+      "owner": "supabase-data",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#3-health-history-retention",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B019",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Push notification backend is non-existent. settings.tsx has 3 toggle UIs (dailyReminders, weeklyInsights, deficiencyAlerts) wired only to local React state — no notification_preferences table, no FCM/APNs integration, no reminder scheduler. Retention features (daily supplement reminders, caution alerts when HRV is low for 3 days, sync-failed alerts) all require this. Implementation: expo-notifications + FCM/APNs + notification_preferences table + scheduled jobs hitting /v1/notifications/send.",
+      "owner": "backend",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#6-notifications--engagement",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B020",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Health history view/edit + supplement adherence depth. (a) No UI to view own recovery_summaries history, recent_state_logs history, or wearable trend over 90 days — data accumulates but is invisible. (b) No way to edit past entries (backfill 'didn't sleep well last night' a day later). (c) supplement_logs.active is intent, not the actual intake record — no daily check-in / adherence table. (d) frequency is a string ('daily', 'twice_daily', ...) — no time_of_day, with_food, every_other_day. (e) Brand/SKU/batch_number not tracked beyond name. (f) Original OCR label image not retained on supplement_logs.",
+      "owner": "mobile-ui",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#3-health-history-retention, docs/product/maturity-backlog.md#4-supplement-stack-tracking-depth",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B021",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Multi-source wearable merge logic + sync visibility gaps. (a) CHECK currently allows apple_health / apple_health_export_xml / garmin but no deduplication when Apple Watch + Garmin produce the same day — needs source priority or aggregation rule. (b) No 'wearable connection lost' / 'last sync failed >24h' alerts. (c) No in-app flow to import a fresh Apple Health export.xml (CLI-only today via scripts/seed-wearable-from-export.py). (d) No 'no-wear day' surfacing — gaps in data are silent.",
+      "owner": "wearable-data",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#5-wearable-data",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B022",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Goals are cosmetic + no habit mechanics. profiles.goals TEXT[] stores user-selected intent (energy/sleep/stress/...) but it does not drive analyzer prioritisation, evidence retrieval ranking, or AI assistant focus. Also missing: goal start/end date (can't say '4-week sleep improvement'), progress measurement against own baseline, streak / habit counter, goal-review nudge. Implementation: goals table with start_at/end_at/target_metric + analyzer fetch_by_goal hook.",
+      "owner": "analysis-engine",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#9-goals--progress-tracking",
+      "updated_at": "2026-05-11"
+    },
+    {
+      "id": "B023",
+      "phase": 4,
+      "severity": "non_blocking_for_mvp",
+      "description": "Deferred commercial / multi-user surfaces (confirmed deferred 2026-05-11 portfolio-log direction-sharpening entry). (a) Pharmacist matching / consultation_reports PDF export — table exists, no route or UI. (b) Family / shared accounts — 1 account = 1 person fixed. (c) Subscription tier + paywall + receipt validation infrastructure — zero today. (d) Admin / support tooling (account lookup, abuse handling, restore) — none. These are NOT first-open scope but should ship before year 1 of operations.",
+      "owner": "portfolio-ops",
+      "logged_at": "2026-05-11",
+      "source": "docs/product/maturity-backlog.md#10-professional--family-connection, #8-subscription--monetization-scaffold, #11-audit--ops",
+      "updated_at": "2026-05-11"
     }
   ],
   "resolved_blockers": [
