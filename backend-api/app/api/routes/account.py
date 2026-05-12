@@ -21,12 +21,24 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse, Response
 
 from app.core.auth import CurrentUserId
 from app.core.supabase import get_supabase
+from app.schemas.consent import (
+    ConsentListResponse,
+    ConsentRecord,
+    ConsentRecordRequest,
+    ProfileAuditListResponse,
+    ProfileAuditRecord,
+)
 from app.services.account_service import delete_account, export_account_data
+from app.services.consent_service import (
+    list_consents,
+    list_profile_audit,
+    record_consent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,3 +103,85 @@ async def delete_account_route(user_id: CurrentUserId) -> Response:
     logger.info("DELETE /v1/account user=%s", user_id)
     delete_account(user_id=user_id, supabase=get_supabase())
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Consent log (B016 — PIPA / GDPR consent record)
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/consents",
+    response_model=ConsentRecord,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record one consent event (accept / withdraw)",
+    responses={
+        201: {"description": "Event appended to user_consents"},
+        401: {"description": "Missing or invalid JWT"},
+        422: {"description": "Unknown scope or invalid version string"},
+        500: {"description": "Supabase insert failed"},
+    },
+)
+async def record_consent_route(
+    body: ConsentRecordRequest,
+    user_id: CurrentUserId,
+    request: Request,
+) -> ConsentRecord:
+    """
+    Append one consent event. IP + user-agent are captured from the request
+    server-side — never from the request body, so a client can't backdate
+    or forge legal evidence.
+
+    Withdrawal is a separate POST with action='withdrawn'; the API does NOT
+    expose UPDATE / DELETE on this table.
+    """
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    row = record_consent(
+        user_id=user_id,
+        scope=body.scope,
+        version=body.version,
+        action=body.action,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        supabase=get_supabase(),
+    )
+    return ConsentRecord(**row)
+
+
+@router.get(
+    "/consents",
+    response_model=ConsentListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Full append-only consent history for the authenticated user",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+    },
+)
+async def list_consents_route(user_id: CurrentUserId) -> ConsentListResponse:
+    rows = list_consents(user_id=user_id, supabase=get_supabase())
+    return ConsentListResponse(records=[ConsentRecord(**r) for r in rows])
+
+
+@router.get(
+    "/audit/profile",
+    response_model=ProfileAuditListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Profile change audit log (append-only, written by DB trigger)",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+    },
+)
+async def list_profile_audit_route(
+    user_id: CurrentUserId,
+) -> ProfileAuditListResponse:
+    """
+    Returns every field-level diff the DB trigger has written for this user
+    in descending changed_at order. The user is entitled to see their own
+    record — RLS on the table enforces this, the service-role client here
+    just provides a stable consumer.
+    """
+    rows = list_profile_audit(user_id=user_id, supabase=get_supabase())
+    return ProfileAuditListResponse(
+        records=[ProfileAuditRecord(**r) for r in rows]
+    )

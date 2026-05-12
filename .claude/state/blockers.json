@@ -114,11 +114,11 @@
       "id": "B016",
       "phase": 3,
       "severity": "blocking",
-      "description": "No user consent record + no profile change audit log. PIPA / GDPR / 식약처 expect: which consent version did the user agree to, when, for what scopes (health data, wearable, AI explanations) — and an append-only audit of every conditions/medications/allergies mutation. Today profiles row has updated_at only — no history. Implementation: new user_consents table (user_id, version, scope, accepted_at) + profile_audit_log table (user_id, field, old_value, new_value, changed_at, source) + Supabase trigger on profiles UPDATE.",
+      "description": "RESOLVED 2026-05-12 (backend infrastructure). Migration 20260512000100_user_consents_and_profile_audit applied to live DB. New tables: (1) public.user_consents — append-only event log per (user, scope, version, action). 6-scope vocabulary: terms_of_service / privacy_policy / health_data_processing (PIPA 민감정보) / wearable_sync / ai_explanation / marketing_email. Withdrawal is a NEW row with action='withdrawn' — table NEVER UPDATEs / DELETEs. ip_address + user_agent captured server-side from Request (never trusted from client body). (2) public.profile_audit_log — append-only JSONB diff per tracked field per UPDATE. (3) public.log_profile_audit trigger function (SECURITY DEFINER) writes one row per changed field across 14 tracked profiles columns (conditions / medications / allergies / pregnancy_status / dob / gender / height_cm / weight_kg / training_type / training_frequency_per_week / training_intensity_preference / life_stage / reference_source / goals). RLS on both: user reads own, service_role writes; no UPDATE/DELETE policies (append-only by convention). New routes registered on /v1/account: POST /consents, GET /consents, GET /audit/profile. New backend modules: app/services/consent_service.py + app/schemas/consent.py + extended app/api/routes/account.py. 9 new pytest cases cover the route contract — ip/user-agent capture, withdrawal as separate action, unknown scope 422, list ordering, audit JSONB shape preserved. Live trigger smoke-test verified inside a rolled-back transaction: a single UPDATE on conditions produced one audit_log row. Backend pytest 389/389. Open follow-ups: mobile consent capture during signup (need a consent screen + initial accept call) — separate work; settings UI for viewing consent history + audit log — separate work.",
       "owner": "supabase-data",
       "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#7-privacy--consent",
-      "updated_at": "2026-05-11"
+      "source": "supabase/migrations/20260512000100_user_consents_and_profile_audit.sql, backend-api/app/services/consent_service.py, backend-api/app/api/routes/account.py, backend-api/app/schemas/consent.py",
+      "updated_at": "2026-05-12"
     },
     {
       "id": "B017",
