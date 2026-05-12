@@ -95,6 +95,22 @@ class RecoveryAnalyzeRequest(BaseModel):
     recent_state: Optional[RecentState] = None
 
 
+class SignalSnapshot(BaseModel):
+    """One key signal's today + baseline window, surfaced for the home tab.
+
+    Mirrors the engine-internal MetricSnapshot but slimmed to what the mobile
+    SignalCard actually renders: today + baseline_p50 (for the delta line) +
+    n_days (so the UI can soften copy when the baseline is thin).
+    """
+
+    today: Optional[float] = None
+    baseline_p50: Optional[float] = None
+    baseline_p25: Optional[float] = None
+    baseline_p75: Optional[float] = None
+    recent_p50: Optional[float] = None
+    n_days: int = 0
+
+
 class RecoverySummary(BaseModel):
     """Persisted recovery_summaries row in API form."""
 
@@ -113,6 +129,18 @@ class RecoverySummary(BaseModel):
             "Evidence-library topics the engine suggests retrieving for this "
             "summary. Mobile reads this to render the daily recovery card's "
             "근거 section. Empty for fresh / insufficient_data states."
+        ),
+    )
+    # Per-signal observed + baseline snapshot. Mobile SignalCard reads from
+    # here to render "수면 6h 30m · −42분" instead of falling back to
+    # "동기화 후 표시". Pulled out of input_snapshot.metrics on the server
+    # side so the mobile client never has to know the full engine shape.
+    signal_snapshots: dict[str, SignalSnapshot] = Field(
+        default_factory=dict,
+        description=(
+            "Map of key-signal name → {today, baseline_p50, ...} for the home "
+            "tab. Keys come from KEY_SIGNALS in the engine: resting_hr_bpm, "
+            "hrv_sdnn_ms, sleep_hours. Empty when the summary is insufficient_data."
         ),
     )
     rules_version: str

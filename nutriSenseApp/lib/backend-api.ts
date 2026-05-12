@@ -317,6 +317,23 @@ export interface CautionSignal {
 /** Alias for callers that grew up against main's naming. Same shape. */
 export type RecoveryCautionSignal = CautionSignal;
 
+/**
+ * Per-signal observed + baseline snapshot. One entry per key signal
+ * (resting_hr_bpm / hrv_sdnn_ms / sleep_hours). The home tab's SignalCard
+ * reads `today` and `baseline_p50` from here to render real "수면 6h 30m
+ * · −42분" deltas instead of the "동기화 후 표시" empty fallback.
+ *
+ * Mirrors backend-api/app/schemas/recovery.py::SignalSnapshot.
+ */
+export interface SignalSnapshot {
+  today: number | null;
+  baseline_p50: number | null;
+  baseline_p25: number | null;
+  baseline_p75: number | null;
+  recent_p50: number | null;
+  n_days: number;
+}
+
 export interface RecoverySummary {
   id: string;
   user_id: string;
@@ -328,6 +345,8 @@ export interface RecoverySummary {
   subjective_state_alignment: SubjectiveAlignment;
   missing_data_warnings: string[];
   suggested_evidence_topics: string[];
+  /** Map keyed by engine signal name. Empty for insufficient_data summaries. */
+  signal_snapshots?: Record<string, SignalSnapshot>;
   rules_version: string;
   created_at: string;
 }

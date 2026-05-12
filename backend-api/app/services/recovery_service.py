@@ -363,6 +363,7 @@ def _persist_summary(
         subjective_state_alignment=output.subjective_state_alignment,
         missing_data_warnings=output.missing_data_warnings,
         suggested_evidence_topics=output.suggested_evidence_topics,
+        signal_snapshots=_extract_signal_snapshots(engine_input.model_dump()),
         rules_version=output.rules_version,
         created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
             if row.get("created_at") else datetime.utcnow(),
@@ -564,7 +565,46 @@ def fetch_today_recovery(
         subjective_state_alignment=row.get("subjective_state_alignment") or "neutral",
         missing_data_warnings=row.get("missing_data_warnings") or [],
         suggested_evidence_topics=row.get("suggested_evidence_topics") or [],
+        signal_snapshots=_extract_signal_snapshots(row.get("input_snapshot")),
         rules_version=row.get("rules_version") or RULES_VERSION,
         created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
             if row.get("created_at") else datetime.utcnow(),
     )
+
+
+# Keys the mobile SignalCard renders. Order matters only for log readability;
+# the dict on the wire is keyed lookup.
+_HOME_TAB_SIGNALS = ("sleep_hours", "hrv_sdnn_ms", "resting_hr_bpm")
+
+
+def _extract_signal_snapshots(
+    input_snapshot: Optional[dict],
+) -> dict[str, dict]:
+    """
+    Pull today + baseline percentiles for the 3 home-tab signals out of the
+    engine's `input_snapshot.metrics` jsonb that's already persisted with
+    every row. Returns a plain dict — Pydantic coerces to SignalSnapshot.
+
+    Defensive: any missing key returns an empty SignalSnapshot (all-null +
+    n_days=0). The home tab treats those as "no value, show — / 동기화 후"
+    so a partial row never renders as garbage.
+    """
+    if not isinstance(input_snapshot, dict):
+        return {}
+    metrics = input_snapshot.get("metrics")
+    if not isinstance(metrics, dict):
+        return {}
+    out: dict[str, dict] = {}
+    for key in _HOME_TAB_SIGNALS:
+        snap = metrics.get(key)
+        if not isinstance(snap, dict):
+            continue
+        out[key] = {
+            "today": snap.get("today"),
+            "baseline_p50": snap.get("baseline_p50"),
+            "baseline_p25": snap.get("baseline_p25"),
+            "baseline_p75": snap.get("baseline_p75"),
+            "recent_p50": snap.get("recent_p50"),
+            "n_days": snap.get("n_days") or 0,
+        }
+    return out

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,9 +36,11 @@ import {
   shouldUseDemoFallback,
 } from '@/lib/dev-mock';
 import {
+  explainCautionSignalKo,
   formatCautionSignalKo,
   pickPrimaryCautionSignal,
 } from '@/lib/recovery-display';
+import type { RecoveryCautionSignal } from '@/lib/backend-api';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Geometric tokens — every circle on this screen uses radius = size / 2.
@@ -70,6 +73,62 @@ function formatDeltaBpm(deltaBpm: number): string {
   return `${sign}${Math.abs(Math.round(deltaBpm))}bpm`;
 }
 
+interface SignalView {
+  value: string | null;
+  deltaLabel: string | null;
+  deltaPct: number | null;
+}
+
+type SignalKind = 'sleep' | 'hrv' | 'rhr';
+
+interface SnapshotShape {
+  today: number | null;
+  baseline_p50: number | null;
+  baseline_p25: number | null;
+  baseline_p75: number | null;
+  recent_p50: number | null;
+  n_days: number;
+}
+
+/**
+ * Resolve a SignalCard view from either a live snapshot or the demo
+ * fallback. Returns null fields when neither side has both `today` and
+ * `baseline_p50` — SignalCard then renders "—" + "동기화 후 표시" rather
+ * than fabricating context. CLAUDE.md no-fabricated-numbers rule.
+ */
+function pickSignalView(
+  live: SnapshotShape | undefined | null,
+  demo: SnapshotShape | null,
+  kind: SignalKind,
+): SignalView {
+  const snap = live && live.today != null ? live : demo;
+  if (!snap || snap.today == null || snap.baseline_p50 == null) {
+    return { value: null, deltaLabel: null, deltaPct: null };
+  }
+  const today = snap.today;
+  const base = snap.baseline_p50;
+  const deltaPct = base !== 0 ? ((today - base) / base) * 100 : null;
+  if (kind === 'sleep') {
+    return {
+      value: formatHours(today),
+      deltaLabel: formatDeltaMinutes(Math.round((today - base) * 60)),
+      deltaPct,
+    };
+  }
+  if (kind === 'hrv') {
+    return {
+      value: `${Math.round(today)}ms`,
+      deltaLabel: deltaPct != null ? formatDeltaPct(deltaPct) : null,
+      deltaPct,
+    };
+  }
+  return {
+    value: `${Math.round(today)}bpm`,
+    deltaLabel: formatDeltaBpm(today - base),
+    deltaPct,
+  };
+}
+
 export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
@@ -86,8 +145,34 @@ export default function DashboardScreen() {
   const logs = usingDemoLogs
     ? (DEMO_SUPPLEMENT_LOGS as unknown as SupplementLogWithEntries[])
     : realLogs;
-  const signalMetrics = usingDemoRecovery ? DEMO_SIGNAL_VALUES : null;
   const isDemo = usingDemoRecovery || usingDemoLogs;
+
+  // Build the 3 SignalCard inputs. Real recovery summaries now carry
+  // signal_snapshots (today + baseline_p50 per key signal); when those are
+  // present we render real numbers + a real delta. Demo path uses
+  // DEMO_SIGNAL_VALUES. Empty / insufficient_data summaries pass through
+  // as null → SignalCard shows "—" + "동기화 후 표시".
+  const sleepView = pickSignalView(
+    recovery?.signal_snapshots?.sleep_hours,
+    usingDemoRecovery
+      ? { today: DEMO_SIGNAL_VALUES.sleep_today_hours, baseline_p50: DEMO_SIGNAL_VALUES.sleep_baseline_hours, baseline_p25: null, baseline_p75: null, recent_p50: null, n_days: 28 }
+      : null,
+    'sleep',
+  );
+  const hrvView = pickSignalView(
+    recovery?.signal_snapshots?.hrv_sdnn_ms,
+    usingDemoRecovery
+      ? { today: DEMO_SIGNAL_VALUES.hrv_today_ms, baseline_p50: DEMO_SIGNAL_VALUES.hrv_baseline_ms, baseline_p25: null, baseline_p75: null, recent_p50: null, n_days: 28 }
+      : null,
+    'hrv',
+  );
+  const rhrView = pickSignalView(
+    recovery?.signal_snapshots?.resting_hr_bpm,
+    usingDemoRecovery
+      ? { today: DEMO_SIGNAL_VALUES.rhr_today_bpm, baseline_p50: DEMO_SIGNAL_VALUES.rhr_baseline_bpm, baseline_p25: null, baseline_p75: null, recent_p50: null, n_days: 28 }
+      : null,
+    'rhr',
+  );
 
   const displayName = profile?.full_name ?? t.dashboard.goodMorning;
   const initials = getInitials(profile?.full_name ?? null);
@@ -136,60 +221,24 @@ export default function DashboardScreen() {
         <FadeIn index={5} style={styles.signalRow}>
           <SignalCard
             label="수면"
-            value={signalMetrics ? formatHours(signalMetrics.sleep_today_hours) : null}
+            value={sleepView.value}
             betterWhen="higher"
-            deltaLabel={
-              signalMetrics
-                ? formatDeltaMinutes(
-                    Math.round((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) * 60),
-                  )
-                : null
-            }
-            deltaPct={
-              signalMetrics
-                ? ((signalMetrics.sleep_today_hours - signalMetrics.sleep_baseline_hours) /
-                    signalMetrics.sleep_baseline_hours) *
-                  100
-                : null
-            }
+            deltaLabel={sleepView.deltaLabel}
+            deltaPct={sleepView.deltaPct}
           />
           <SignalCard
             label="심박변이도"
-            value={signalMetrics ? `${Math.round(signalMetrics.hrv_today_ms)}ms` : null}
+            value={hrvView.value}
             betterWhen="higher"
-            deltaLabel={
-              signalMetrics
-                ? formatDeltaPct(
-                    ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
-                      signalMetrics.hrv_baseline_ms) *
-                      100,
-                  )
-                : null
-            }
-            deltaPct={
-              signalMetrics
-                ? ((signalMetrics.hrv_today_ms - signalMetrics.hrv_baseline_ms) /
-                    signalMetrics.hrv_baseline_ms) *
-                  100
-                : null
-            }
+            deltaLabel={hrvView.deltaLabel}
+            deltaPct={hrvView.deltaPct}
           />
           <SignalCard
             label="안정시 심박"
-            value={signalMetrics ? `${Math.round(signalMetrics.rhr_today_bpm)}bpm` : null}
+            value={rhrView.value}
             betterWhen="lower"
-            deltaLabel={
-              signalMetrics
-                ? formatDeltaBpm(signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm)
-                : null
-            }
-            deltaPct={
-              signalMetrics
-                ? ((signalMetrics.rhr_today_bpm - signalMetrics.rhr_baseline_bpm) /
-                    signalMetrics.rhr_baseline_bpm) *
-                  100
-                : null
-            }
+            deltaLabel={rhrView.deltaLabel}
+            deltaPct={rhrView.deltaPct}
           />
         </FadeIn>
 
@@ -207,15 +256,12 @@ export default function DashboardScreen() {
             >
               {recovery.caution_signals.map((s, idx) => {
                 const title = formatCautionSignalKo(s) ?? '회복 신호';
-                // Title already carries the full Korean sentence with the
-                // delta; we deliberately omit body to avoid leaking raw
-                // backend field codes (hrv_sdnn_ms etc.) into user-facing
-                // copy. Severity color tells the reader the rest.
                 return (
                   <CautionPill
                     key={`${s.code}-${idx}`}
                     severity={s.severity}
                     title={title}
+                    onPress={() => openCautionDetail(s, title)}
                   />
                 );
               })}
@@ -342,6 +388,17 @@ function SupplementRow({ log }: { log: SupplementLogWithEntries }) {
       </View>
     </PressableScale>
   );
+}
+
+/**
+ * Tapping a caution pill opens a detail Alert with the engine's reasoning
+ * in plain Korean. Title = the short one-liner; body = explainCautionSignalKo
+ * with the disclaimer baked in. Falls back gracefully when the explainer
+ * has no template for the code (returns null) — we just show the title.
+ */
+function openCautionDetail(signal: RecoveryCautionSignal, title: string) {
+  const body = explainCautionSignalKo(signal);
+  Alert.alert(title, body ?? '참고용입니다. 자세한 분석은 분석 탭에서 확인하세요.');
 }
 
 /** Map analyzer focus-area codes to short Korean chip labels. */

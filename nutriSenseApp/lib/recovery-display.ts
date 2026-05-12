@@ -309,6 +309,87 @@ export function formatCautionSignalKo(
   }
 }
 
+/**
+ * Long-form explanation for a caution signal — what the engine saw and what
+ * it might mean in plain Korean. Surfaced when the user taps a CautionPill.
+ *
+ * Tone rules (CLAUDE.md safety copy):
+ *   - never tell the user to start / stop a supplement or medication
+ *   - frame findings as "may", "consider reviewing", "참고용"
+ *   - quote the delta verbatim — specificity over prescription
+ */
+export function explainCautionSignalKo(
+  signal: RecoveryCautionSignal | null | undefined,
+): string | null {
+  if (!signal) return null;
+  const pct = signal.delta_pct;
+  const pctText = pct != null ? `${Math.abs(pct).toFixed(0)}%` : null;
+  switch (signal.code) {
+    case 'HRV_DECREASED':
+    case 'HRV_DOWNTREND':
+    case 'HRV_STRONG_DOWNTREND':
+      return (
+        (pctText
+          ? `심박변이도(HRV)가 본인 평소 범위보다 ${pctText} 낮은 상태예요. `
+          : '심박변이도가 평소보다 낮은 상태예요. ') +
+        '자율신경 회복이 약해진 신호일 수 있고, 능동적 운동가에게는 누적된 트레이닝 부하·수면 부족·수분 부족·과한 카페인 중 하나가 흔한 요인이에요. ' +
+        '수면 시간과 수분 섭취를 먼저 점검하고, 며칠 지나도 회복되지 않으면 운동 강도를 조절해보세요.\n\n참고용입니다.'
+      );
+    case 'HRV_INCREASED':
+      return (
+        (pctText
+          ? `심박변이도가 평소보다 ${pctText} 높은 상태예요. `
+          : '심박변이도가 평소보다 높은 상태예요. ') +
+        '회복이 잘 됐다는 신호일 가능성이 큽니다.\n\n참고용입니다.'
+      );
+    case 'RHR_ELEVATED':
+    case 'RHR_HIGHLY_ELEVATED':
+    case 'RHR_UPTREND':
+    case 'RHR_STRONG_UPTREND':
+      return (
+        (pctText
+          ? `안정시 심박수가 본인 평소 범위보다 ${pctText} 높아요. `
+          : '안정시 심박수가 평소보다 높아요. ') +
+        '회복 부담, 가벼운 탈수, 수면 부족, 또는 컨디션 변화에서 흔히 나타납니다. ' +
+        '수분·수면을 먼저 점검하고, 지속되면 전문가와 상의해보세요.\n\n참고용입니다.'
+      );
+    case 'SLEEP_DEFICIT':
+    case 'SLEEP_SEVERE_DEFICIT':
+      return (
+        (pctText
+          ? `수면 시간이 본인 평소보다 ${pctText} 적었어요. `
+          : '어제 수면이 평소보다 부족했어요. ') +
+        '오늘은 강도 높은 트레이닝 대신 가벼운 활동 + 일찍 잠자리에 드는 걸 고려해보세요.\n\n참고용입니다.'
+      );
+    case 'TRAINING_LOAD_HIGH':
+    case 'TRAINING_LOAD_SPIKE':
+    case 'TRAINING_LOAD_SURGE':
+      return (
+        (pctText
+          ? `최근 7일 운동 부하가 평소보다 ${pctText} 높아요. `
+          : '최근 7일 운동 부하가 평소보다 높아요. ') +
+        '능동적 운동가에게 정상적인 한 주일 수 있지만, 회복 신호(HRV·수면·심박)와 함께 보면 부담이 누적된 상태일 수 있습니다. ' +
+        '하루 정도 회복일을 두는 걸 검토해보세요.\n\n참고용입니다.'
+      );
+    case 'RESPIRATION_ELEVATED':
+      return (
+        '호흡수가 평소보다 높아요. 컨디션 변화, 발열 초기, 트레이닝 부하 누적 등에서 흔히 나타납니다. ' +
+        '몸 상태를 점검해보고, 호흡 곤란 등 다른 증상이 있으면 전문가와 상의하세요.\n\n참고용입니다.'
+      );
+    case 'LOW_DEEP_SLEEP':
+    case 'LOW_DEEP_SLEEP_SEVERE':
+      return (
+        '깊은 수면이 평소보다 부족했어요. 카페인·알코올·취침 직전 활동을 점검해보세요.\n\n참고용입니다.'
+      );
+    case 'LOW_REM_SLEEP':
+      return (
+        'REM 수면이 평소보다 부족했어요. 일정한 취침 시간과 취침 전 스크린 사용을 점검해보세요.\n\n참고용입니다.'
+      );
+    default:
+      return null;
+  }
+}
+
 export interface RecoveryStatusDisplay {
   /** Short Korean label shown in place of "82". */
   label: string;
