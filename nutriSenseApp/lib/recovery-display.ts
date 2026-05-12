@@ -419,6 +419,99 @@ export function getRecoveryStatusDisplay(
   }
 }
 
+/**
+ * Help blob for a wearable signal — what it is, what unit, what time window
+ * the displayed value covers, what "평소" (baseline) means here. Surfaced
+ * when the user taps a SignalCard on the home tab.
+ *
+ * The strings are intentionally short — Alert UI on iOS truncates long
+ * bodies. Each ends with the safety disclaimer line.
+ */
+export type SignalKind = 'sleep' | 'hrv' | 'rhr';
+
+export interface SignalHelp {
+  /** Full name shown as the Alert title. */
+  name: string;
+  /** Multi-line body shown inside the Alert. */
+  body: string;
+  /** Tiny line shown UNDER the value on the SignalCard itself. */
+  windowHint: string;
+}
+
+const SIGNAL_HELP: Record<SignalKind, SignalHelp> = {
+  sleep: {
+    name: '수면 시간',
+    body:
+      '어젯밤 잠든 시간(분 단위)이에요. Apple Watch / iPhone이 자동으로 측정한 값을 그대로 보여드립니다.\n\n' +
+      '"평소"는 본인의 최근 28일 중앙값(p50)이에요. 일주일 단위 평균이 아니라 본인 자기 기준입니다.\n\n참고용입니다.',
+    windowHint: '어젯밤',
+  },
+  hrv: {
+    name: '심박변이도 (HRV)',
+    body:
+      '심장 박동 사이 간격이 얼마나 변화하는지를 본 값이에요. 단위는 밀리초(ms). 높을수록 자율신경이 잘 회복돼 있다는 신호로 봅니다.\n\n' +
+      '표시된 값은 오늘(또는 어제 밤 수면 중) 측정값이고, "평소"는 본인의 최근 28일 중앙값(p50)입니다.\n\n참고용입니다.',
+    windowHint: '오늘 측정값',
+  },
+  rhr: {
+    name: '안정시 심박수 (RHR)',
+    body:
+      '쉬고 있을 때(주로 잠든 동안 또는 가만히 앉아있을 때)의 분당 심장 박동 수예요. 단위는 bpm.\n\n' +
+      '낮을수록 회복 상태가 좋다고 봅니다. "평소"는 본인 최근 28일 중앙값(p50)이에요.\n\n참고용입니다.',
+    windowHint: '오늘 측정값',
+  },
+};
+
+export function getSignalHelp(kind: SignalKind): SignalHelp {
+  return SIGNAL_HELP[kind];
+}
+
+/**
+ * What the recovery-status word actually means. Tapped from the hero so the
+ * user can find out why "부담" is shown.
+ */
+export interface RecoveryStatusHelp {
+  title: string;
+  body: string;
+}
+
+const STATUS_HELP: Record<string, RecoveryStatusHelp> = {
+  fresh: {
+    title: '프레시 — 회복 잘 됐어요',
+    body:
+      '수면, 심박변이도, 안정시 심박수 등 회복 신호가 본인 평소 범위 안쪽 또는 더 좋은 쪽에 있어요. 오늘은 무리 없이 진행하셔도 좋을 컨디션으로 보입니다.\n\n참고용입니다.',
+  },
+  balanced: {
+    title: '균형 — 평소와 비슷해요',
+    body:
+      '회복 신호가 본인 평소 범위 안에 있어요. 특이 신호는 없고, 일상 유지하기 좋은 날입니다.\n\n참고용입니다.',
+  },
+  strained: {
+    title: '부담 — 회복이 부족해 보여요',
+    body:
+      '여러 회복 신호(심박변이도 / 안정시 심박 / 수면 등 중 하나 이상)가 본인 평소 범위를 벗어났어요. ' +
+      '능동적 운동가에게 부담 신호가 며칠 보이는 건 흔하지만, 누적된 트레이닝 부하 / 수면 부족 / 수분 부족 / 가벼운 컨디션 변화 등이 흔한 요인이에요. ' +
+      '아래 회복 신호를 눌러서 어떤 게 평소와 다른지 확인해보세요.\n\n참고용입니다.',
+  },
+  insufficient_data: {
+    title: '데이터 부족',
+    body:
+      '오늘 또는 비교에 필요한 최근 며칠치 수면 / 심박변이도 / 안정시 심박 데이터 중 일부가 비어 있어요. ' +
+      '며칠 더 watch를 착용하시면 본인 기준선이 모이면서 정확한 회복 판단이 가능해집니다.\n\n참고용입니다.',
+  },
+};
+
+export function getRecoveryStatusHelp(
+  status: RecoveryStatus | null | undefined,
+): RecoveryStatusHelp {
+  if (status && STATUS_HELP[status]) return STATUS_HELP[status];
+  return {
+    title: '오늘 회복',
+    body:
+      '본인 wearable 데이터로 회복 상태를 분석한 결과예요. 데이터가 더 모이면 정확도가 올라갑니다.\n\n참고용입니다.',
+  };
+}
+
 export function getUncertaintyTag(
   level: UncertaintyLevel | null | undefined,
 ): string | null {

@@ -14,7 +14,8 @@
  * Loading state holds the same geometry to avoid layout shift.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FadeIn } from '@/components/shared/FadeIn';
@@ -44,6 +45,9 @@ interface RecoveryHeroProps {
   userName: string;
   /** Render slot for the right side of the top row (bell, avatar). */
   topRight?: React.ReactNode;
+  /** Tap on the status word fires this — opens the "회복 / 부담이 뭐예요?"
+   *  explanation Alert on the home tab. */
+  onPressStatus?: () => void;
 }
 
 /**
@@ -67,6 +71,7 @@ export function RecoveryHero({
   greeting,
   userName,
   topRight,
+  onPressStatus,
 }: RecoveryHeroProps) {
   const display = getRecoveryStatusDisplay(status);
   const uncertaintyTag = getUncertaintyTag(uncertainty);
@@ -114,13 +119,32 @@ export function RecoveryHero({
           ) : null}
         </View>
         <FadeIn index={2} translateY={8}>
-          <Text
-            style={styles.heroWord}
-            numberOfLines={1}
-            adjustsFontSizeToFit
+          <Pressable
+            onPress={onPressStatus}
+            disabled={!onPressStatus}
+            accessibilityRole={onPressStatus ? 'button' : undefined}
+            accessibilityLabel="회복 상태 설명 보기"
+            style={({ pressed }) => [
+              styles.heroWordRow,
+              pressed && onPressStatus ? styles.heroWordPressed : null,
+            ]}
           >
-            {loading ? '불러오는 중…' : display.label}
-          </Text>
+            <Text
+              style={styles.heroWord}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {loading ? '불러오는 중…' : display.label}
+            </Text>
+            {onPressStatus ? (
+              <Ionicons
+                name="information-circle-outline"
+                size={20}
+                color="rgba(255,255,255,0.65)"
+                style={styles.heroWordInfo}
+              />
+            ) : null}
+          </Pressable>
         </FadeIn>
         <FadeIn index={3}>
           <Text style={styles.heroSub}>
@@ -180,7 +204,10 @@ const styles = StyleSheet.create({
   answerBlock: { paddingTop: Spacing.sm },
   heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: 4 },
   heroLabel: { ...Type.label12, color: 'rgba(255,255,255,0.72)' },
-  heroWord: { ...Type.hero60, color: '#fff', marginBottom: 8 },
+  heroWordRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  heroWordPressed: { opacity: 0.78 },
+  heroWord: { ...Type.hero60, color: '#fff' },
+  heroWordInfo: { marginTop: -18 },
   heroSub: { ...Type.body16, color: 'rgba(255,255,255,0.88)' },
 
   demoPill: {

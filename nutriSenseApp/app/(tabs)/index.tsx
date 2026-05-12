@@ -38,9 +38,12 @@ import {
 import {
   explainCautionSignalKo,
   formatCautionSignalKo,
+  getRecoveryStatusHelp,
+  getSignalHelp,
   pickPrimaryCautionSignal,
+  type SignalKind as HelpSignalKind,
 } from '@/lib/recovery-display';
-import type { RecoveryCautionSignal } from '@/lib/backend-api';
+import type { RecoveryCautionSignal, RecoveryStatus } from '@/lib/backend-api';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Geometric tokens — every circle on this screen uses radius = size / 2.
@@ -197,6 +200,7 @@ export default function DashboardScreen() {
           demo={isDemo}
           greeting={t.dashboard.goodMorning}
           userName={displayName}
+          onPressStatus={() => openStatusHelp(recovery?.recovery_status)}
           topRight={
             <>
               <PressableScale style={{ marginRight: Spacing.xs }}>
@@ -217,7 +221,9 @@ export default function DashboardScreen() {
           }
         />
 
-        {/* Core signals — sleep / HRV / RHR with delta vs baseline. */}
+        {/* Core signals — sleep / HRV / RHR with delta vs baseline. Each
+            card is tappable for a definition Alert (what the signal is,
+            what unit, what "평소" means). */}
         <FadeIn index={5} style={styles.signalRow}>
           <SignalCard
             label="수면"
@@ -225,6 +231,8 @@ export default function DashboardScreen() {
             betterWhen="higher"
             deltaLabel={sleepView.deltaLabel}
             deltaPct={sleepView.deltaPct}
+            windowHint={getSignalHelp('sleep').windowHint}
+            onPress={() => openSignalHelp('sleep')}
           />
           <SignalCard
             label="심박변이도"
@@ -232,6 +240,8 @@ export default function DashboardScreen() {
             betterWhen="higher"
             deltaLabel={hrvView.deltaLabel}
             deltaPct={hrvView.deltaPct}
+            windowHint={getSignalHelp('hrv').windowHint}
+            onPress={() => openSignalHelp('hrv')}
           />
           <SignalCard
             label="안정시 심박"
@@ -239,6 +249,8 @@ export default function DashboardScreen() {
             betterWhen="lower"
             deltaLabel={rhrView.deltaLabel}
             deltaPct={rhrView.deltaPct}
+            windowHint={getSignalHelp('rhr').windowHint}
+            onPress={() => openSignalHelp('rhr')}
           />
         </FadeIn>
 
@@ -399,6 +411,25 @@ function SupplementRow({ log }: { log: SupplementLogWithEntries }) {
 function openCautionDetail(signal: RecoveryCautionSignal, title: string) {
   const body = explainCautionSignalKo(signal);
   Alert.alert(title, body ?? '참고용입니다. 자세한 분석은 분석 탭에서 확인하세요.');
+}
+
+/**
+ * Tapping a SignalCard opens an Alert with "what is HRV, what unit, what
+ * does 평소 mean for this signal" — the fix for the user feedback
+ * "변이도가 뭔지 모르겠다".
+ */
+function openSignalHelp(kind: HelpSignalKind) {
+  const help = getSignalHelp(kind);
+  Alert.alert(help.name, help.body);
+}
+
+/**
+ * Tapping the recovery status word ("부담" / "균형" / "프레시") opens an
+ * Alert explaining what the status itself means + why it's shown.
+ */
+function openStatusHelp(status: RecoveryStatus | null | undefined) {
+  const help = getRecoveryStatusHelp(status);
+  Alert.alert(help.title, help.body);
 }
 
 /** Map analyzer focus-area codes to short Korean chip labels. */
