@@ -122,16 +122,29 @@ export const DEMO_SUPPLEMENT_LOGS = [
 /**
  * Whether to surface demo data when the live hooks return empty.
  *
- * Off in production. Off inside Jest (JEST_WORKER_ID is set on every
- * worker) so screen tests can still exercise the empty / loading branches
- * without the fixture clobbering their `mockLogs = []` setup.
+ * Now an EXPLICIT opt-in via the same env switch the recovery-fixture
+ * uses: `EXPO_PUBLIC_USE_HEALTH_FIXTURE=1` in `.env.local`. Earlier this
+ * helper returned true on every dev build, which meant a user with real
+ * seeded wearable data still saw demo supplements + a demo recovery hero
+ * (because their `recovery_summaries` row for today wasn't created yet
+ * and their `supplement_logs` was empty). One switch covers both surfaces
+ * so iterating UI vs. inspecting real data is a clean toggle.
  *
- * Exported as a function so any consumer can override via jest.spyOn if
- * a test specifically needs the demo path.
+ * Off in production. Off inside Jest workers (JEST_WORKER_ID is set on
+ * every worker) so screen tests still exercise the empty / loading
+ * branches without the fixture clobbering their `mockLogs = []` setup,
+ * even if a developer ran the suite with the env var set.
  */
 export function shouldUseDemoFallback(): boolean {
   if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID != null) {
     return false;
   }
-  return typeof __DEV__ !== 'undefined' && __DEV__;
+  if (typeof process === 'undefined' || !process.env) {
+    return false;
+  }
+  return (
+    process.env.EXPO_PUBLIC_USE_HEALTH_FIXTURE === '1' &&
+    typeof __DEV__ !== 'undefined' &&
+    __DEV__
+  );
 }
