@@ -159,4 +159,12 @@ class TestRecoveryTodayHappy:
         resp = auth_client.get(TODAY_ENDPOINT)
         assert resp.status_code == 200
         data = resp.json()
-        assert data == {"summary": None, "as_of": None}
+        # Response shape grew with the recovery↔evidence orchestration pass —
+        # evidence_cards + stack_insights now always present, empty when no
+        # summary exists. Test was stale; assertion now matches contract.
+        assert data == {
+            "summary": None,
+            "as_of": None,
+            "evidence_cards": [],
+            "stack_insights": [],
+        }

@@ -20,6 +20,14 @@ Gender = Literal["male", "female", "other", "prefer_not_to_say"]
 
 PregnancyStatus = Literal["not_applicable", "pregnant", "breastfeeding", "prefer_not_to_say"]
 
+# Active-user calibration (migration 20260511000100_profiles_biometric_baseline).
+# sedentary is an explicit choice, not the same as null — the analyzer treats it
+# differently from "no preference declared".
+TrainingType = Literal[
+    "running", "cycling", "lifting", "mixed", "other", "sedentary"
+]
+TrainingIntensityPreference = Literal["light", "moderate", "hard", "competitive"]
+
 
 class ProfileResponse(BaseModel):
     """
@@ -61,6 +69,43 @@ class ProfileResponse(BaseModel):
     conditions: list[str] = Field(default_factory=list)
     medications: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(default_factory=list)
+    # Active-user calibration baseline (migration 20260511000100).
+    # All NULLable — existing rows are valid without them.
+    height_cm: float | None = Field(
+        None,
+        ge=50,
+        le=250,
+        description="User-reported height in centimetres. NULL when skipped.",
+    )
+    weight_kg: float | None = Field(
+        None,
+        ge=20,
+        le=250,
+        description="User-reported weight in kilograms. NULL when skipped. Revisable.",
+    )
+    training_type: TrainingType | None = Field(
+        None,
+        description=(
+            "Primary training modality for active-user calibration. "
+            "sedentary is an explicit choice, NOT the same as null."
+        ),
+    )
+    training_frequency_per_week: int | None = Field(
+        None,
+        ge=0,
+        le=14,
+        description=(
+            "Self-reported training sessions per week. Used by the recovery "
+            "analyzer to interpret training_load_7d in the user's OWN context."
+        ),
+    )
+    training_intensity_preference: TrainingIntensityPreference | None = Field(
+        None,
+        description=(
+            "How hard the user typically pushes. Drives the analyzer's "
+            "'this is normal for you' anchor on high-intensity weeks."
+        ),
+    )
     created_at: str
     updated_at: str | None = None
 
@@ -86,3 +131,25 @@ class ProfileUpdateRequest(BaseModel):
     conditions: list[str] | None = Field(None, description="Replace the full conditions array. Pass [] to clear.")
     medications: list[str] | None = Field(None, description="Replace the full medications array. Pass [] to clear.")
     allergies: list[str] | None = Field(None, description="Replace the full allergies array. Pass [] to clear.")
+    # Biometric baseline (migration 20260511000100). All optional partial
+    # updates. Pass null to clear; omit to leave unchanged.
+    height_cm: float | None = Field(
+        None,
+        ge=50,
+        le=250,
+        description="Height in centimetres (50-250). Pass null to clear.",
+    )
+    weight_kg: float | None = Field(
+        None,
+        ge=20,
+        le=250,
+        description="Weight in kilograms (20-250). Pass null to clear.",
+    )
+    training_type: TrainingType | None = Field(None, description="Pass null to clear.")
+    training_frequency_per_week: int | None = Field(
+        None,
+        ge=0,
+        le=14,
+        description="Sessions per week (0-14). Pass null to clear.",
+    )
+    training_intensity_preference: TrainingIntensityPreference | None = Field(None, description="Pass null to clear.")

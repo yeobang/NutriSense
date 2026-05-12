@@ -124,11 +124,11 @@
       "id": "B017",
       "phase": 3,
       "severity": "non_blocking_for_mvp",
-      "description": "Profile completeness gaps. height_cm and weight_kg are captured in profile-setup.tsx state but NOT persisted (no columns in profiles table) — values are discarded on save. Also missing: training_type (running/cycling/lifting/other), training_frequency_per_week, training_intensity_preference, life_stage_history (current life_stage is point-in-time only; can't track pregnant March-June). Quick win: 1 migration adding height_cm/weight_kg/training_type/training_frequency_per_week + profile-setup PUT path updates.",
+      "description": "RESOLVED 2026-05-12. Profile biometric baseline columns added (migration 20260511000100_profiles_biometric_baseline applied to live DB): height_cm + weight_kg + training_type + training_frequency_per_week + training_intensity_preference, all NULLable with CHECK ranges (height 50-250 / weight 20-250 / freq 0-14 / training_type and intensity restricted vocab). profile-setup.tsx now persists height_cm + weight_kg + training_frequency_per_week (the latter mapped from the existing activity radio: sedentary=0 / light=2 / moderate=4 / active=6). New lib/profile-utils helpers parsePositiveNumber + activityToFrequency, locked by 11 new jest tests (335 / 333 + 5 skipped suite-wide, was 327). backend schemas/profile.py ProfileResponse + ProfileUpdateRequest also gained the same 5 fields with matching Pydantic constraints. Open follow-ups: training_type + training_intensity_preference UI step (columns exist + accept values, but profile-setup doesn't ask yet); life_stage history table (single point-in-time only — separate work).",
       "owner": "supabase-data",
       "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#1-user-profile-data-model",
-      "updated_at": "2026-05-11"
+      "source": "supabase/migrations/20260511000100_profiles_biometric_baseline.sql, nutriSenseApp/app/profile-setup.tsx, nutriSenseApp/lib/profile-utils.ts, backend-api/app/schemas/profile.py",
+      "updated_at": "2026-05-12"
     },
     {
       "id": "B018",

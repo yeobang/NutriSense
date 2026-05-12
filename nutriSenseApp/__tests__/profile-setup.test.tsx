@@ -192,6 +192,13 @@ describe('ProfileSetupScreen — analyzer-driving save payload', () => {
       medications: ['와파린'],
       allergies: ['대두'],
       goals: ['sleep', 'stress'],
+      // New B017 columns. This walkthrough doesn't enter height / weight or
+      // tap an activity radio, so all three persist as null — that's the
+      // explicit "user skipped this" record the migration's NULLable
+      // columns model.
+      height_cm: null,
+      weight_kg: null,
+      training_frequency_per_week: null,
     });
     expect(mockEqFn).toHaveBeenCalledWith('id', 'u1');
     expect((router.replace as jest.Mock)).toHaveBeenCalledWith('/(tabs)');

@@ -17,7 +17,12 @@ import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { parseLines, isValidIsoDate } from '@/lib/profile-utils';
+import {
+  activityToFrequency,
+  isValidIsoDate,
+  parseLines,
+  parsePositiveNumber,
+} from '@/lib/profile-utils';
 
 const { width } = Dimensions.get('window');
 
@@ -94,6 +99,12 @@ export default function ProfileSetupScreen() {
     }
     setSaving(true);
     try {
+      // height_cm / weight_kg arrive as free-form strings. Parse defensively
+      // — any non-numeric input (or out-of-range value the DB CHECK would
+      // reject anyway) becomes null so the row save still succeeds. Range
+      // bounds match the migration: height 50-250 cm, weight 20-250 kg.
+      const parsedHeight = parsePositiveNumber(height, 50, 250);
+      const parsedWeight = parsePositiveNumber(weight, 20, 250);
       const updates: Record<string, unknown> = {
         date_of_birth: trimmedDateOfBirth || null,
         gender: gender ?? null,
@@ -103,6 +114,13 @@ export default function ProfileSetupScreen() {
         medications: parseLines(medicationsText),
         allergies: parseLines(allergiesText),
         goals,
+        height_cm: parsedHeight,
+        weight_kg: parsedWeight,
+        // Map the activity radio to a coarse weekly-frequency integer for
+        // the analyzer's active-user calibration. training_type +
+        // training_intensity_preference are added by the same migration
+        // but stay null until we add their own UI step.
+        training_frequency_per_week: activityToFrequency(activity),
       };
       // supabase-js types aren't generated for this project's schema, so cast.
       await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);

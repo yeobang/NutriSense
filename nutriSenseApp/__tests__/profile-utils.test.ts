@@ -5,7 +5,12 @@
  * conditions/medications text, or accepting an impossible date, would
  * silently change which warnings the user sees.
  */
-import { parseLines, isValidIsoDate } from '../lib/profile-utils';
+import {
+  activityToFrequency,
+  isValidIsoDate,
+  parseLines,
+  parsePositiveNumber,
+} from '../lib/profile-utils';
 
 describe('parseLines', () => {
   it('returns empty array for empty input', () => {
@@ -78,5 +83,63 @@ describe('isValidIsoDate', () => {
   it('rejects strings that have extra characters around a valid date', () => {
     expect(isValidIsoDate('2026-05-12T10:00:00Z')).toBe(false);
     expect(isValidIsoDate(' 2026-05-12 ')).toBe(false);
+  });
+});
+
+describe('parsePositiveNumber', () => {
+  it('parses a plain integer string', () => {
+    expect(parsePositiveNumber('70', 20, 250)).toBe(70);
+  });
+
+  it('parses a decimal and rounds to one decimal place', () => {
+    expect(parsePositiveNumber('70.55', 20, 250)).toBe(70.6);
+    expect(parsePositiveNumber('175.4', 50, 250)).toBe(175.4);
+  });
+
+  it('trims surrounding whitespace', () => {
+    expect(parsePositiveNumber('  72  ', 20, 250)).toBe(72);
+  });
+
+  it('returns null for empty / whitespace input', () => {
+    expect(parsePositiveNumber('', 20, 250)).toBeNull();
+    expect(parsePositiveNumber('   ', 20, 250)).toBeNull();
+  });
+
+  it('returns null for non-numeric input (never coerces silently)', () => {
+    expect(parsePositiveNumber('abc', 20, 250)).toBeNull();
+    expect(parsePositiveNumber('70kg', 20, 250)).toBeNull();
+    expect(parsePositiveNumber('NaN', 20, 250)).toBeNull();
+  });
+
+  it('returns null when below min (analyzer never reads an out-of-range value)', () => {
+    expect(parsePositiveNumber('15', 20, 250)).toBeNull();
+  });
+
+  it('returns null when above max', () => {
+    expect(parsePositiveNumber('300', 20, 250)).toBeNull();
+  });
+
+  it('accepts exact bounds (inclusive)', () => {
+    expect(parsePositiveNumber('20', 20, 250)).toBe(20);
+    expect(parsePositiveNumber('250', 20, 250)).toBe(250);
+  });
+});
+
+describe('activityToFrequency', () => {
+  it.each([
+    ['sedentary', 0],
+    ['light', 2],
+    ['moderate', 4],
+    ['active', 6],
+  ])('%s → %d sessions per week', (label, expected) => {
+    expect(activityToFrequency(label)).toBe(expected);
+  });
+
+  it('returns null when no choice was made', () => {
+    expect(activityToFrequency(null)).toBeNull();
+  });
+
+  it('returns null for an unknown label (defensive — never invents a frequency)', () => {
+    expect(activityToFrequency('weekend_warrior')).toBeNull();
   });
 });

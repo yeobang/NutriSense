@@ -36,3 +36,49 @@ export function isValidIsoDate(value: string): boolean {
     parsed.getUTCDate() === day
   );
 }
+
+/**
+ * Parse a free-form numeric string from a TextInput and clamp by range.
+ *
+ * Used for height_cm / weight_kg in profile-setup. Returns null when the
+ * input is empty, non-numeric, or outside `[min, max]` — caller writes a
+ * null into Supabase, which respects the matching CHECK on the column.
+ * Never silently mutates the value (e.g. clamping to nearest valid),
+ * because the user should re-enter rather than discover the analyzer
+ * read a wrong number.
+ */
+export function parsePositiveNumber(
+  value: string,
+  min: number,
+  max: number,
+): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) return null;
+  if (parsed < min || parsed > max) return null;
+  // Round to one decimal so the DB NUMERIC(5,2) never stores fp noise like
+  // 70.000000001 from a "70" entry that went through a Number cast.
+  return Math.round(parsed * 10) / 10;
+}
+
+/**
+ * Map the profile-setup activity radio to an integer training_frequency_per_week.
+ *
+ * Returns null when no choice has been made. Values are deliberately coarse
+ * — the analyzer treats them as a hint, not a precise count.
+ *   sedentary → 0
+ *   light     → 2
+ *   moderate  → 4
+ *   active    → 6
+ */
+export function activityToFrequency(activity: string | null): number | null {
+  if (activity == null) return null;
+  switch (activity) {
+    case 'sedentary': return 0;
+    case 'light': return 2;
+    case 'moderate': return 4;
+    case 'active': return 6;
+    default: return null;
+  }
+}
