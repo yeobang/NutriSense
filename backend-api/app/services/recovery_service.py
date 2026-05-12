@@ -505,23 +505,53 @@ def fetch_today_recovery(
     user_id: str,
     supabase: Client,
 ) -> Optional[RecoverySummary]:
-    """Latest recovery_summaries row for the user, or None if no runs exist."""
+    """
+    Latest recovery_summaries row the user would actually find informative.
+
+    Prefer the most recent row whose status is meaningful (fresh / balanced /
+    strained); only if none exists, fall back to the most recent
+    `insufficient_data` row. This stops the home tab from rendering "데이터
+    부족" for a long-time user whose most recent watch-wear day happens to
+    lack baseline coverage when they have many older rows that DO carry a
+    real read.
+
+    The mobile surface still shows the `as_of` date alongside the status so
+    a stale read can never be mistaken for "today's actual answer".
+    """
     try:
-        resp = (
+        meaningful = (
             supabase.table("recovery_summaries")
             .select("*")
             .eq("user_id", user_id)
+            .in_("recovery_status", ["fresh", "balanced", "strained"])
             .order("as_of", desc=True)
             .limit(1)
             .execute()
         )
     except Exception as exc:
-        logger.error("fetch_today_recovery failed for user=%s: %s", user_id, exc)
+        logger.error("fetch_today_recovery (meaningful) failed for user=%s: %s", user_id, exc)
         raise internal_error("Failed to fetch recovery summary")
 
-    rows = resp.data or []
+    rows = meaningful.data or []
     if not rows:
-        return None
+        # Fall back to the absolute latest, including insufficient_data —
+        # better than null when SOME analyze run has happened for the user.
+        try:
+            fallback = (
+                supabase.table("recovery_summaries")
+                .select("*")
+                .eq("user_id", user_id)
+                .order("as_of", desc=True)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            logger.error("fetch_today_recovery (fallback) failed for user=%s: %s", user_id, exc)
+            raise internal_error("Failed to fetch recovery summary")
+        rows = fallback.data or []
+        if not rows:
+            return None
+
     row = rows[0]
     return RecoverySummary(
         id=row["id"],
