@@ -101,46 +101,6 @@
       "updated_at": "2026-05-04"
     },
     {
-      "id": "B015",
-      "phase": 3,
-      "severity": "blocking",
-      "description": "RESOLVED 2026-05-12. Account deletion + data export now end-to-end. CASCADE audit confirmed every user-owned table FKs to profiles ON DELETE CASCADE and profiles FKs to auth.users ON DELETE CASCADE — no migration needed. Backend GET /v1/account/export streams a portable JSON snapshot of every user-owned row (profiles + supplement_logs + nutrient_entries + wearable_daily_metrics + recovery_summaries + recent_state_logs + ai_explanations + ai_assistant_sessions + ocr_sessions + consultation_reports + analysis_runs + analysis_results + wearable_connections — defensive per-table try/except so a missing table never aborts the export). DELETE /v1/account calls supabase.auth.admin.delete_user, the CASCADE chain clears every owned row downstream. New service module at backend-api/app/services/account_service.py + route module at backend-api/app/api/routes/account.py registered in main.py. Mobile settings.tsx wires both flows: export hands the JSON to React Native Share API (works in Expo Go without expo-file-system); delete shows a destructive confirmation Alert, calls DELETE, then supabase.auth.signOut() + router.replace('/onboarding'). 4 new jest tests lock both flows (export + share + alert / export failure / destructive confirm / signs out + routes). Verification: backend pytest 380/380, mobile jest 35/337, tsc clean. Open follow-ups: re-auth modal before delete (currently relies on existing JWT — fine for MVP but a 2nd factor pre-delete is a future hardening).",
-      "owner": "portfolio-ops",
-      "logged_at": "2026-05-11",
-      "source": "backend-api/app/api/routes/account.py, backend-api/app/services/account_service.py, nutriSenseApp/app/(tabs)/settings.tsx, nutriSenseApp/lib/backend-api.ts",
-      "updated_at": "2026-05-12"
-    },
-    {
-      "id": "B016",
-      "phase": 3,
-      "severity": "blocking",
-      "description": "RESOLVED 2026-05-12 (backend infrastructure). Migration 20260512000100_user_consents_and_profile_audit applied to live DB. New tables: (1) public.user_consents — append-only event log per (user, scope, version, action). 6-scope vocabulary: terms_of_service / privacy_policy / health_data_processing (PIPA 민감정보) / wearable_sync / ai_explanation / marketing_email. Withdrawal is a NEW row with action='withdrawn' — table NEVER UPDATEs / DELETEs. ip_address + user_agent captured server-side from Request (never trusted from client body). (2) public.profile_audit_log — append-only JSONB diff per tracked field per UPDATE. (3) public.log_profile_audit trigger function (SECURITY DEFINER) writes one row per changed field across 14 tracked profiles columns (conditions / medications / allergies / pregnancy_status / dob / gender / height_cm / weight_kg / training_type / training_frequency_per_week / training_intensity_preference / life_stage / reference_source / goals). RLS on both: user reads own, service_role writes; no UPDATE/DELETE policies (append-only by convention). New routes registered on /v1/account: POST /consents, GET /consents, GET /audit/profile. New backend modules: app/services/consent_service.py + app/schemas/consent.py + extended app/api/routes/account.py. 9 new pytest cases cover the route contract — ip/user-agent capture, withdrawal as separate action, unknown scope 422, list ordering, audit JSONB shape preserved. Live trigger smoke-test verified inside a rolled-back transaction: a single UPDATE on conditions produced one audit_log row. Backend pytest 389/389. Open follow-ups: mobile consent capture during signup (need a consent screen + initial accept call) — separate work; settings UI for viewing consent history + audit log — separate work.",
-      "owner": "supabase-data",
-      "logged_at": "2026-05-11",
-      "source": "supabase/migrations/20260512000100_user_consents_and_profile_audit.sql, backend-api/app/services/consent_service.py, backend-api/app/api/routes/account.py, backend-api/app/schemas/consent.py",
-      "updated_at": "2026-05-12"
-    },
-    {
-      "id": "B017",
-      "phase": 3,
-      "severity": "non_blocking_for_mvp",
-      "description": "RESOLVED 2026-05-12. Profile biometric baseline columns added (migration 20260511000100_profiles_biometric_baseline applied to live DB): height_cm + weight_kg + training_type + training_frequency_per_week + training_intensity_preference, all NULLable with CHECK ranges (height 50-250 / weight 20-250 / freq 0-14 / training_type and intensity restricted vocab). profile-setup.tsx now persists height_cm + weight_kg + training_frequency_per_week (the latter mapped from the existing activity radio: sedentary=0 / light=2 / moderate=4 / active=6). New lib/profile-utils helpers parsePositiveNumber + activityToFrequency, locked by 11 new jest tests (335 / 333 + 5 skipped suite-wide, was 327). backend schemas/profile.py ProfileResponse + ProfileUpdateRequest also gained the same 5 fields with matching Pydantic constraints. Open follow-ups: training_type + training_intensity_preference UI step (columns exist + accept values, but profile-setup doesn't ask yet); life_stage history table (single point-in-time only — separate work).",
-      "owner": "supabase-data",
-      "logged_at": "2026-05-11",
-      "source": "supabase/migrations/20260511000100_profiles_biometric_baseline.sql, nutriSenseApp/app/profile-setup.tsx, nutriSenseApp/lib/profile-utils.ts, backend-api/app/schemas/profile.py",
-      "updated_at": "2026-05-12"
-    },
-    {
-      "id": "B018",
-      "phase": 3,
-      "severity": "non_blocking_for_mvp",
-      "description": "RESOLVED 2026-05-12 (policy + executor in place; scheduling left to operator). Migration 20260512000200_retention_policy applied. New table public.retention_policy is the source of truth — one row per table with ttl_days (NULL = keep forever) + age_column + rationale. New SQL function public.run_retention() (SECURITY DEFINER, fixed search_path) iterates the policy, deletes aged rows, returns JSONB summary {table_name: rows_deleted}. Initial seed: ocr_sessions=90 (raw user text PIPA minimisation), ai_explanations=365, ai_assistant_sessions=365, api_idempotency_keys=7. wearable_daily_metrics + recovery_summaries + recent_state_logs are explicitly ttl_days=NULL (keep forever — training history is product value, cascade-deleted only via account delete). Migration creates the function but does NOT auto-schedule pg_cron because availability varies by plan; docs/product/data-retention.md (245 lines) describes both the pg_cron path and an external-worker fallback, plus how to edit the policy + what's intentionally out of scope (cold-storage archive, per-user retention). Live smoke test inside rolled-back transaction: function compiled + executed cleanly, returned {ocr_sessions:0, ai_explanations:0, ai_assistant_sessions:0, api_idempotency_keys:0} — no data old enough to age out yet, so initial scheduling will have zero loss. Open follow-up: operator-side decision to enable pg_cron + schedule the daily call (1 SQL line per the doc).",
-      "owner": "supabase-data",
-      "logged_at": "2026-05-11",
-      "source": "supabase/migrations/20260512000200_retention_policy.sql, docs/product/data-retention.md",
-      "updated_at": "2026-05-12"
-    },
-    {
       "id": "B019",
       "phase": 3,
       "severity": "non_blocking_for_mvp",
@@ -232,6 +192,26 @@
       "description": "B003 AI explanation route resolved. /v1/ai/explain and /v1/ai/explain-preview are implemented in backend-api with Gemini 2.5 Flash provider and ai_explanations persistence.",
       "resolved_at": "2026-04-27",
       "updated_at": "2026-05-02"
+    },
+    {
+      "id": "B015",
+      "description": "Account deletion + data export end-to-end. GET /v1/account/export streams a portable JSON snapshot of every user-owned table (defensive per-table try/except). DELETE /v1/account calls supabase.auth.admin.delete_user; existing CASCADE chain (user-owned tables → profiles → auth.users) clears downstream rows. Mobile settings.tsx wires both flows: export → React Native Share API; delete → destructive Alert → DELETE → signOut → /onboarding. Backend pytest 380/380, mobile jest 35/337, tsc clean. Open follow-up: re-auth modal before delete (relies on existing JWT for MVP).",
+      "resolved_at": "2026-05-12"
+    },
+    {
+      "id": "B016",
+      "description": "PIPA / GDPR consent + profile audit infrastructure. Migration 20260512000100 added: (1) public.user_consents — append-only event log per (user, scope, version, action), 6-scope vocabulary, withdrawal as a NEW row, ip/user_agent captured server-side; (2) public.profile_audit_log — append-only JSONB diff per tracked field per UPDATE, log_profile_audit trigger covers 14 columns. RLS: user reads own, service_role writes, no UPDATE/DELETE policies. New /v1/account routes: POST /consents, GET /consents, GET /audit/profile. Backend pytest 389/389. Open follow-ups: mobile consent capture during signup; settings UI for viewing consent history + audit log.",
+      "resolved_at": "2026-05-12"
+    },
+    {
+      "id": "B017",
+      "description": "Profile biometric baseline columns. Migration 20260511000100 added height_cm + weight_kg + training_type + training_frequency_per_week + training_intensity_preference (NULLable, with CHECK ranges). profile-setup.tsx persists height_cm + weight_kg + training_frequency_per_week (mapped from existing activity radio: sedentary=0 / light=2 / moderate=4 / active=6). Backend ProfileResponse + ProfileUpdateRequest mirrored with Pydantic constraints. 11 new jest tests (335/333 + 5 skipped). Open follow-ups: training_type + training_intensity_preference UI step; life_stage history table.",
+      "resolved_at": "2026-05-12"
+    },
+    {
+      "id": "B018",
+      "description": "Per-table data retention policy + executor. Migration 20260512000200 added public.retention_policy (one row per table with ttl_days, age_column, rationale) and public.run_retention() (SECURITY DEFINER, JSONB summary). Initial seed: ocr_sessions=90, ai_explanations=365, ai_assistant_sessions=365, api_idempotency_keys=7; wearable_daily_metrics + recovery_summaries + recent_state_logs explicitly ttl_days=NULL (keep forever, cascade-deleted only via account delete). docs/product/data-retention.md documents pg_cron + external-worker paths. Open follow-up: operator decides scheduling (pg_cron 1-line enable).",
+      "resolved_at": "2026-05-12"
     }
   ]
 }
