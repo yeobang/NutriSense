@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { FadeIn } from '@/components/shared/FadeIn';
@@ -15,6 +15,7 @@ import { SkeletonListItem } from '@/components/shared/SkeletonLoader';
 import { CautionPill } from '@/components/home/CautionPill';
 import { RecoveryHero } from '@/components/home/RecoveryHero';
 import { SignalCard } from '@/components/home/SignalCard';
+import { RecentStatePromptCard } from '@/components/recovery/RecentStatePromptCard';
 import {
   Colors,
   Radius,
@@ -23,12 +24,14 @@ import {
 } from '@/constants/theme';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProfile } from '@/hooks/useProfile';
+import { useRecentStateToday } from '@/hooks/useRecentStateToday';
 import { useRecoveryToday } from '@/hooks/useRecoveryToday';
 import {
   useSupplementLogs,
   type SupplementLogWithEntries,
 } from '@/hooks/useSupplementLogs';
 import { getInitials, getSupplementColor } from '@/lib/dashboard-utils';
+import { isDismissedToday, setDismissedToday } from '@/lib/recent-state-dismiss';
 import {
   DEMO_RECOVERY_SUMMARY,
   DEMO_SIGNAL_VALUES,
@@ -137,6 +140,32 @@ export default function DashboardScreen() {
   const { profile } = useProfile();
   const { logs: realLogs, isLoading: logsLoading } = useSupplementLogs();
   const { summary: realRecovery, isLoading: recoveryLoading } = useRecoveryToday();
+  const {
+    loggedToday: recentStateLoggedToday,
+    isLoading: recentStateLoading,
+    error: recentStateError,
+  } = useRecentStateToday();
+
+  // "Don't ask again today" gate. The flag self-expires at local midnight
+  // because it's stored as a YYYY-MM-DD string and compared against today.
+  // Reload on focus so the prompt reappears the next calendar day without
+  // a manual app restart.
+  const [dismissedToday, setDismissedTodayState] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      isDismissedToday().then((flag) => {
+        if (active) setDismissedTodayState(flag);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+  const onDismissRecentStatePrompt = useCallback(() => {
+    setDismissedTodayState(true);
+    void setDismissedToday();
+  }, []);
 
   // Dev fallback — fixture data so the wearable-first design path is visible
   // before the HealthKit dev build (B010) ships. Hidden in production builds.
@@ -253,6 +282,20 @@ export default function DashboardScreen() {
             onPress={() => openSignalHelp('rhr')}
           />
         </FadeIn>
+
+        {/* Recent-state daily prompt (B008). Shown only when the user hasn't
+            logged subjective state today AND hasn't dismissed today's prompt.
+            Without this signal, the recovery engine's subjective_state_alignment
+            stays at neutral and the "wearable shows strain but you reported
+            feeling fine" divergence never fires. */}
+        {!dismissedToday ? (
+          <RecentStatePromptCard
+            loggedToday={recentStateLoggedToday}
+            isLoading={recentStateLoading}
+            error={recentStateError}
+            onDismiss={onDismissRecentStatePrompt}
+          />
+        ) : null}
 
         {/* Caution signals — horizontal carousel. Hidden when none. */}
         {recovery?.caution_signals?.length ? (

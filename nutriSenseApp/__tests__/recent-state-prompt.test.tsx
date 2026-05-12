@@ -68,4 +68,27 @@ describe('RecentStatePromptCard', () => {
     fireEvent.press(getByTestId('recent-state-prompt'));
     expect(mockPush).toHaveBeenCalledWith('/recent-state-capture');
   });
+
+  it('hides the dismiss button when no onDismiss is wired', () => {
+    const { queryByTestId } = render(
+      <RecentStatePromptCard loggedToday={false} isLoading={false} error={null} />,
+    );
+    expect(queryByTestId('recent-state-prompt-dismiss')).toBeNull();
+  });
+
+  it('shows the dismiss button and calls onDismiss without navigating away', () => {
+    const onDismiss = jest.fn();
+    const { getByTestId } = render(
+      <RecentStatePromptCard
+        loggedToday={false}
+        isLoading={false}
+        error={null}
+        onDismiss={onDismiss}
+      />,
+    );
+    fireEvent.press(getByTestId('recent-state-prompt-dismiss'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    // Tapping the X must not trigger the card's main onPress route push.
+    expect(mockPush).not.toHaveBeenCalled();
+  });
 });

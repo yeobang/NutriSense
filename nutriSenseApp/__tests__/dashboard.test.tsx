@@ -21,6 +21,25 @@ let mockRecovery: { summary: any; isLoading: boolean } = {
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  // The home tab uses useFocusEffect to load the recent-state dismiss flag
+  // on focus. In tests we just invoke the callback once at mount so any
+  // setState inside still runs, then return its cleanup synchronously.
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    const cleanup = cb();
+    return typeof cleanup === 'function' ? cleanup : undefined;
+  },
+}));
+
+// AsyncStorage shim — the home tab imports lib/recent-state-dismiss which
+// in turn imports the native module. Without this mock the dashboard suite
+// fails to even load the file.
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn(() => Promise.resolve(null)),
+    setItem: jest.fn(() => Promise.resolve()),
+    removeItem: jest.fn(() => Promise.resolve()),
+  },
 }));
 
 jest.mock('expo-linear-gradient', () => {

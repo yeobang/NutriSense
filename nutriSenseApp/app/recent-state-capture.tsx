@@ -27,6 +27,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { triggerRecoveryAnalyze } from '@/lib/backend-api';
 import { useRecentStateToday } from '@/hooks/useRecentStateToday';
+import { setDismissedToday } from '@/lib/recent-state-dismiss';
 
 type StateKey = 'fatigue' | 'poor_sleep' | 'stress' | 'soreness' | 'low_appetite';
 
@@ -127,6 +128,11 @@ export default function RecentStateCaptureScreen() {
   };
 
   const onSkip = () => {
+    // Treat Skip as "don't ask again today" so the home prompt also disappears.
+    // Fire-and-forget — the route should happen immediately; the AsyncStorage
+    // write is best-effort (helper swallows its own errors). If it fails, the
+    // user just sees the prompt again on next focus.
+    void setDismissedToday();
     const nextRoute = (params.next as string) || '/(tabs)';
     router.replace(nextRoute as never);
   };

@@ -28,9 +28,15 @@ interface Props {
   loggedToday: boolean;
   isLoading: boolean;
   error: Error | null;
+  /**
+   * Optional "X" affordance. When provided, the card renders a small dismiss
+   * button so the user can hide today's prompt without going through the
+   * capture screen. Hidden when omitted — keeps existing call sites unaffected.
+   */
+  onDismiss?: () => void;
 }
 
-export function RecentStatePromptCard({ loggedToday, isLoading, error }: Props) {
+export function RecentStatePromptCard({ loggedToday, isLoading, error, onDismiss }: Props) {
   // Conservative-by-default: anything other than "not logged" → show nothing.
   if (isLoading || error || loggedToday) return null;
 
@@ -50,7 +56,18 @@ export function RecentStatePromptCard({ loggedToday, isLoading, error }: Props) 
             피로 / 스트레스 / 수면 등 짧게 알려주시면 회복 분석이 더 정확해져요.
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+        {onDismiss ? (
+          <TouchableOpacity
+            onPress={onDismiss}
+            hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+            testID="recent-state-prompt-dismiss"
+            accessibilityLabel="오늘은 그만 보기"
+          >
+            <Ionicons name="close" size={18} color={Colors.textSecondary} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+        )}
       </Card>
     </TouchableOpacity>
   );
