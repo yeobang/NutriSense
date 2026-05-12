@@ -19,50 +19,56 @@ export default function SplashScreen() {
   const { session, isLoading: authLoading } = useAuth();
   const [splashDone, setSplashDone] = useState(false);
 
-  const logoScale = useRef(new Animated.Value(0.7)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
+  // Logo starts visible-ish and almost full-size so there's no perceptible
+  // "blank gradient → logo appears" gap on cold start. The spring just
+  // settles the last 8% of the scale instead of doing the whole travel.
+  const logoScale = useRef(new Animated.Value(0.88)).current;
+  const logoOpacity = useRef(new Animated.Value(0.15)).current;
   const textOpacity = useRef(new Animated.Value(0)).current;
   const taglineOpacity = useRef(new Animated.Value(0)).current;
   const dotsOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // All entrance animations run in parallel with staggered delays so the
-    // logo/text appear together within ~500 ms instead of cascading over 1.7 s.
+    // Compressed cascade — logo lands first (~160 ms total), name + tagline
+    // follow tight on its heels (~340 ms by the time everything is in). The
+    // old version felt slow because the logo had to travel 0.7→1.0 over a
+    // springy 500ms curve while the brand sat invisible.
     Animated.parallel([
       Animated.spring(logoScale, {
         toValue: 1,
-        tension: 80,
-        friction: 7,
+        tension: 160,
+        friction: 11,
         useNativeDriver: true,
       }),
       Animated.timing(logoOpacity, {
         toValue: 1,
-        duration: 320,
+        duration: 160,
         useNativeDriver: true,
       }),
       Animated.timing(textOpacity, {
         toValue: 1,
-        duration: 280,
-        delay: 120,
+        duration: 220,
+        delay: 80,
         useNativeDriver: true,
       }),
       Animated.timing(taglineOpacity, {
         toValue: 1,
-        duration: 240,
-        delay: 220,
+        duration: 200,
+        delay: 160,
         useNativeDriver: true,
       }),
       Animated.timing(dotsOpacity, {
         toValue: 1,
         duration: 180,
-        delay: 320,
+        delay: 240,
         useNativeDriver: true,
       }),
     ]).start();
 
-    // Minimum splash duration. 1400 ms gives the brand a moment to land
-    // without feeling laggy on cold start.
-    const timer = setTimeout(() => setSplashDone(true), 1400);
+    // Minimum splash duration. 1100 ms gives the brand a moment to land
+    // without feeling laggy on cold start. Trimmed from 1400 ms now that
+    // the entrance is itself ~250 ms tighter.
+    const timer = setTimeout(() => setSplashDone(true), 1100);
     return () => clearTimeout(timer);
   }, [logoScale, logoOpacity, textOpacity, taglineOpacity, dotsOpacity]);
 
