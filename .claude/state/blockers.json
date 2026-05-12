@@ -134,11 +134,11 @@
       "id": "B018",
       "phase": 3,
       "severity": "non_blocking_for_mvp",
-      "description": "No retention/archival policy on wearable_daily_metrics, recovery_summaries, recent_state_logs, ocr_sessions (90-day TTL is a placeholder comment in migration, no job). At 3-year scale this becomes a storage cost + data-liability surface. Define: 7-year retention for wearable + recovery (training history value), cold-storage move after 2 years, hard delete on user request only. Implementation: scheduled Supabase function (pg_cron or external worker) + retention_policy table per signal type.",
+      "description": "RESOLVED 2026-05-12 (policy + executor in place; scheduling left to operator). Migration 20260512000200_retention_policy applied. New table public.retention_policy is the source of truth — one row per table with ttl_days (NULL = keep forever) + age_column + rationale. New SQL function public.run_retention() (SECURITY DEFINER, fixed search_path) iterates the policy, deletes aged rows, returns JSONB summary {table_name: rows_deleted}. Initial seed: ocr_sessions=90 (raw user text PIPA minimisation), ai_explanations=365, ai_assistant_sessions=365, api_idempotency_keys=7. wearable_daily_metrics + recovery_summaries + recent_state_logs are explicitly ttl_days=NULL (keep forever — training history is product value, cascade-deleted only via account delete). Migration creates the function but does NOT auto-schedule pg_cron because availability varies by plan; docs/product/data-retention.md (245 lines) describes both the pg_cron path and an external-worker fallback, plus how to edit the policy + what's intentionally out of scope (cold-storage archive, per-user retention). Live smoke test inside rolled-back transaction: function compiled + executed cleanly, returned {ocr_sessions:0, ai_explanations:0, ai_assistant_sessions:0, api_idempotency_keys:0} — no data old enough to age out yet, so initial scheduling will have zero loss. Open follow-up: operator-side decision to enable pg_cron + schedule the daily call (1 SQL line per the doc).",
       "owner": "supabase-data",
       "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#3-health-history-retention",
-      "updated_at": "2026-05-11"
+      "source": "supabase/migrations/20260512000200_retention_policy.sql, docs/product/data-retention.md",
+      "updated_at": "2026-05-12"
     },
     {
       "id": "B019",
