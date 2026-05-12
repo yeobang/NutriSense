@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
+  Alert,
   Image,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -14,16 +16,88 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Card } from '@/components/shared/Card';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/lib/supabase';
+import { deleteAccount, exportAccount } from '@/lib/backend-api';
 import type { Language } from '@/constants/translations';
 
 export default function SettingsScreen() {
   const { t, language, setLanguage } = useLanguage();
+  const { session } = useAuth();
 
   const [notifications, setNotifications] = useState<Record<string, boolean>>({
     reminder: true,
     insights: true,
     alerts: false,
   });
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // PIPA / GDPR portable export. The payload can be MBs; we hand it to the
+  // OS Share sheet (Files / Mail / AirDrop) instead of attempting a
+  // download UI — that's the simplest path that works in Expo Go without
+  // expo-file-system / expo-sharing modules.
+  const handleExportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const payload = await exportAccount(session);
+      const rowsTotal = Object.values(payload.tables ?? {}).reduce(
+        (sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0),
+        0,
+      );
+      const json = JSON.stringify(payload, null, 2);
+      // Share API on iOS accepts a long message via the share sheet —
+      // user can save to Files, send to themselves, or paste to email.
+      await Share.share(
+        {
+          title: `nutrisense-export-${payload.user_id}.json`,
+          message: json,
+        },
+        { dialogTitle: '내 데이터 내보내기' },
+      );
+      Alert.alert(
+        '데이터 준비 완료',
+        `테이블 ${Object.keys(payload.tables ?? {}).length}개, 총 ${rowsTotal.toLocaleString()}행을 내보냈어요.`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '알 수 없는 오류';
+      Alert.alert('데이터 내보내기 실패', message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Right-to-erasure. Confirmation Alert protects the destructive call;
+  // the local supabase.auth.signOut() clears the persisted session so
+  // the now-401 access_token never appears in another request.
+  const handleDeleteAccount = () => {
+    if (deleting) return;
+    Alert.alert(
+      '계정을 정말 삭제할까요?',
+      '이 작업은 되돌릴 수 없습니다. 영양제 기록, 회복 데이터, 프로필 정보를 포함해 모든 데이터가 즉시 삭제됩니다.',
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteAccount(session);
+              await supabase.auth.signOut();
+              router.replace('/onboarding');
+            } catch (err) {
+              const message = err instanceof Error ? err.message : '알 수 없는 오류';
+              Alert.alert('계정 삭제 실패', message);
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const NOTIFICATION_SETTINGS = [
     { id: 'reminder', label: t.settings.dailyReminders, desc: t.settings.dailyRemindersDesc },
@@ -128,8 +202,20 @@ export default function SettingsScreen() {
 
         {/* Data & Privacy */}
         <Section title={t.settings.dataPrivacy}>
-          <SettingRow icon="cloud-download-outline" label={t.settings.exportData} onPress={() => {}} />
-          <SettingRow icon="trash-outline" label={t.settings.deleteAccount} onPress={() => {}} destructive isLast />
+          <SettingRow
+            icon="cloud-download-outline"
+            label={t.settings.exportData}
+            value={exporting ? '준비 중…' : undefined}
+            onPress={handleExportData}
+          />
+          <SettingRow
+            icon="trash-outline"
+            label={t.settings.deleteAccount}
+            value={deleting ? '삭제 중…' : undefined}
+            onPress={handleDeleteAccount}
+            destructive
+            isLast
+          />
         </Section>
 
         {/* Support */}

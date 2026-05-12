@@ -104,11 +104,11 @@
       "id": "B015",
       "phase": 3,
       "severity": "blocking",
-      "description": "Account deletion + data export are NOT implemented. settings.tsx has labels for {deleteAccount} and data-export, both with onPress={() => {}}. No /v1/account/delete or /v1/account/export route on the backend. Korean PIPA (개인정보 보호법) and GDPR both require right-to-erasure + portable export — this gates app-store release in EU regions and Korea-side compliance. Implementation: backend cascade-delete via auth.users CASCADE (already in place at DB level) wrapped in a Supabase RPC + a JSON export endpoint streaming wearable_daily_metrics + recovery_summaries + supplement_logs + recent_state_logs + profile; mobile a confirmation modal with re-auth + a download CTA.",
+      "description": "RESOLVED 2026-05-12. Account deletion + data export now end-to-end. CASCADE audit confirmed every user-owned table FKs to profiles ON DELETE CASCADE and profiles FKs to auth.users ON DELETE CASCADE — no migration needed. Backend GET /v1/account/export streams a portable JSON snapshot of every user-owned row (profiles + supplement_logs + nutrient_entries + wearable_daily_metrics + recovery_summaries + recent_state_logs + ai_explanations + ai_assistant_sessions + ocr_sessions + consultation_reports + analysis_runs + analysis_results + wearable_connections — defensive per-table try/except so a missing table never aborts the export). DELETE /v1/account calls supabase.auth.admin.delete_user, the CASCADE chain clears every owned row downstream. New service module at backend-api/app/services/account_service.py + route module at backend-api/app/api/routes/account.py registered in main.py. Mobile settings.tsx wires both flows: export hands the JSON to React Native Share API (works in Expo Go without expo-file-system); delete shows a destructive confirmation Alert, calls DELETE, then supabase.auth.signOut() + router.replace('/onboarding'). 4 new jest tests lock both flows (export + share + alert / export failure / destructive confirm / signs out + routes). Verification: backend pytest 380/380, mobile jest 35/337, tsc clean. Open follow-ups: re-auth modal before delete (currently relies on existing JWT — fine for MVP but a 2nd factor pre-delete is a future hardening).",
       "owner": "portfolio-ops",
       "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#1-account-deletion--data-export, nutriSenseApp/app/(tabs)/settings.tsx",
-      "updated_at": "2026-05-11"
+      "source": "backend-api/app/api/routes/account.py, backend-api/app/services/account_service.py, nutriSenseApp/app/(tabs)/settings.tsx, nutriSenseApp/lib/backend-api.ts",
+      "updated_at": "2026-05-12"
     },
     {
       "id": "B016",

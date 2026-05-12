@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers import health
-from app.api.routes import ocr, supplements, analysis, profile, reports, ai, recovery
+from app.api.routes import account, ocr, supplements, analysis, profile, reports, ai, recovery
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -147,6 +147,7 @@ app.include_router(profile.router, prefix=_V1)
 app.include_router(reports.router, prefix=_V1)
 app.include_router(ai.router, prefix=_V1)
 app.include_router(recovery.router, prefix=_V1)
+app.include_router(account.router, prefix=_V1)
 
 # Route map (all active):
 #   GET  /health                              → app/routers/health.py

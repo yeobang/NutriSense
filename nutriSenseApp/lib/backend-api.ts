@@ -506,3 +506,40 @@ export function explainRecovery(
     body: JSON.stringify({ recovery_summary_id: recoverySummaryId }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Account lifecycle (B015 — PIPA / GDPR right-to-erasure + portable export)
+// ---------------------------------------------------------------------------
+
+export interface AccountExportPayload {
+  exported_at: string;
+  schema_version: number;
+  user_id: string;
+  tables: Record<string, unknown[]>;
+}
+
+/**
+ * Pull a portable JSON snapshot of every user-owned row. The response can
+ * be MBs large for long-running users (7+ years of wearable data). The
+ * caller saves it to FileSystem / Share / Files app on iOS so the user
+ * gets an actual file, not an in-memory blob.
+ */
+export function exportAccount(session: Session | null) {
+  return backendFetch<AccountExportPayload>('/v1/account/export', session, {
+    method: 'GET',
+  });
+}
+
+/**
+ * Hard delete the account. The backend's Supabase admin call removes the
+ * row from `auth.users`; the DB's ON DELETE CASCADE chain handles every
+ * user-owned row downstream. Returns void on 204.
+ *
+ * After a successful call, the mobile app MUST locally sign out and clear
+ * any cached profile / supplement / recovery state — the access_token in
+ * `session` is now bound to a deleted user and will 401 on the next
+ * request.
+ */
+export async function deleteAccount(session: Session | null): Promise<void> {
+  await backendFetch<null>('/v1/account', session, { method: 'DELETE' });
+}
