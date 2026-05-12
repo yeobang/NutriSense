@@ -26,6 +26,16 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — State hygiene: B015–B018 moved to resolved_blockers + splash entrance polish
+
+- **Decision**: Reconcile `.claude/state/blockers.json` against actual project state, then commit the in-progress splash entrance tuning that had been sitting in the working tree.
+- **Why state was drifting**: B015 (account export/delete), B016 (consents + profile audit), B017 (biometric baseline), and B018 (retention policy) all carried `RESOLVED 2026-05-12` in their description text but were never moved out of `open_blockers`. Open-blocker count therefore overstated remaining work and contradicted the resolved commits already on `main` (`619f980`, `17e804f`, `cca122b`, `72b4296`).
+- **What changed**:
+  - Moved B015–B018 into `resolved_blockers`, keeping the `B###` IDs (not renumbered to `R###`) so the historical linkage to maturity-backlog + portfolio-log stays intact. Verbose audit text condensed; implementation pointers preserved.
+  - `nutriSenseApp/app/index.tsx` splash entrance: logo now starts at scale 0.88 / opacity 0.15 (was 0.7 / 0) so cold-start no longer flashes a blank gradient before the brand; spring tension 80→160, friction 7→11, and the text + tagline + dots delays compressed so the cascade lands inside ~340 ms instead of ~1.7 s. Minimum splash hold trimmed from 1400 ms to 1100 ms.
+- **Owner**: Claude (this PC).
+- **Links**: commits `6b738a0` (state hygiene), `e60e34e` (splash polish).
+
 ### 2026-05-11 — Live seed: 2,621 days of real Apple Health data to remote Supabase
 
 - **Decision**: Execute `docs/prompts/seed-wearable-from-export.md` end-to-end on this PC so the mobile recovery card renders against real user data instead of the synthetic 28-day fixture / DEMO fallback.
