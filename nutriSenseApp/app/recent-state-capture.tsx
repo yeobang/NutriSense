@@ -4,30 +4,28 @@
  * Captures fatigue / poor sleep / stress / soreness / low appetite + an
  * optional short note. Writes one row per day to `recent_state_logs` and
  * routes the user back where they came from.
- *
- * Triggers: home tab daily prompt, or before any AI Condition Assistant call
- * that hasn't already received recent state for today.
  */
 import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
   Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
+
 import { Button } from '@/components/shared/Button';
 import { Input } from '@/components/shared/Input';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { BorderRadius, Colors, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/lib/supabase';
-import { triggerRecoveryAnalyze } from '@/lib/backend-api';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useRecentStateToday } from '@/hooks/useRecentStateToday';
+import { triggerRecoveryAnalyze } from '@/lib/backend-api';
 import { setDismissedToday } from '@/lib/recent-state-dismiss';
+import { supabase } from '@/lib/supabase';
 
 type StateKey = 'fatigue' | 'poor_sleep' | 'stress' | 'soreness' | 'low_appetite';
 
@@ -39,18 +37,16 @@ interface StateOption {
 }
 
 const OPTIONS: StateOption[] = [
-  { key: 'fatigue',     ko: '피로감',       en: 'Fatigue',       icon: 'battery-dead-outline' },
-  { key: 'poor_sleep',  ko: '수면 부족',    en: 'Poor sleep',    icon: 'moon-outline' },
-  { key: 'stress',      ko: '스트레스',     en: 'Stress',        icon: 'cloudy-outline' },
-  { key: 'soreness',    ko: '근육통/피로',  en: 'Soreness',      icon: 'fitness-outline' },
-  { key: 'low_appetite',ko: '식욕 저하',    en: 'Low appetite',  icon: 'restaurant-outline' },
+  { key: 'fatigue', ko: '피로감', en: 'Fatigue', icon: 'battery-dead-outline' },
+  { key: 'poor_sleep', ko: '수면 부족', en: 'Poor sleep', icon: 'moon-outline' },
+  { key: 'stress', ko: '스트레스', en: 'Stress', icon: 'cloudy-outline' },
+  { key: 'soreness', ko: '근육 뻐근함', en: 'Soreness', icon: 'fitness-outline' },
+  { key: 'low_appetite', ko: '식욕 저하', en: 'Low appetite', icon: 'restaurant-outline' },
 ];
 
 export default function RecentStateCaptureScreen() {
   const { language } = useLanguage();
   const { user, session } = useAuth();
-  // Detect whether today already has a row — if yes the save handler
-  // updates that row instead of inserting a duplicate.
   const { todayRowId } = useRecentStateToday();
   const params = useLocalSearchParams<{ next?: string; recentStateId?: string }>();
   const [selected, setSelected] = useState<Record<StateKey, boolean>>({
@@ -97,6 +93,7 @@ export default function RecentStateCaptureScreen() {
       Alert.alert(isKo ? '로그인이 필요합니다' : 'Login required');
       return;
     }
+
     setSaving(true);
     try {
       const payload = {
@@ -108,9 +105,7 @@ export default function RecentStateCaptureScreen() {
         low_appetite: selected.low_appetite,
         custom_note: note.trim() || null,
       };
-      // If the user already logged today, update that row in place. Without
-      // this branch, opening the screen twice on the same day would create
-      // two rows and the engine would average / pick the wrong one.
+
       let dbError: any = null;
       if (editRowId) {
         const { error: updateError } = await (supabase.from('recent_state_logs') as any)
@@ -128,12 +123,9 @@ export default function RecentStateCaptureScreen() {
           .insert(payload);
         dbError = insertError;
       }
+
       if (dbError) throw dbError;
-      // Trigger an immediate recovery analyzer re-run with the just-saved
-      // subjective state so the home tab card reflects the new alignment
-      // without waiting for the nightly cron. Best-effort: failures are
-      // logged but don't block the user from leaving the screen — the
-      // backend's nightly run will pick the row up regardless.
+
       if (!editRowId) {
         try {
           await triggerRecoveryAnalyze(session, {
@@ -147,9 +139,8 @@ export default function RecentStateCaptureScreen() {
           console.warn('[recent-state] analyze trigger failed (non-blocking):', analyzeError);
         }
       }
-      // Route back. Default: home tab.
-      const nextRoute = (params.next as string) || '/(tabs)';
-      router.replace(nextRoute as never);
+
+      router.replace(((params.next as string) || '/(tabs)') as never);
     } catch (e: any) {
       Alert.alert(
         isKo ? '저장 실패' : 'Save failed',
@@ -161,22 +152,17 @@ export default function RecentStateCaptureScreen() {
   };
 
   const onSkip = () => {
-    // Treat Skip as "don't ask again today" so the home prompt also disappears.
-    // Fire-and-forget — the route should happen immediately; the AsyncStorage
-    // write is best-effort (helper swallows its own errors). If it fails, the
-    // user just sees the prompt again on next focus.
     void setDismissedToday();
-    const nextRoute = (params.next as string) || '/(tabs)';
-    router.replace(nextRoute as never);
+    router.replace(((params.next as string) || '/(tabs)') as never);
   };
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{isKo ? '오늘 컨디션은 어떠세요?' : "How are you feeling today?"}</Text>
+        <Text style={styles.title}>{isKo ? '오늘 컨디션은 어떤가요?' : 'How are you feeling today?'}</Text>
         <Text style={styles.subtitle}>
           {isKo
-            ? '오늘 해당하는 항목을 선택해주세요. 회복 분석에 참고로만 쓰입니다.'
+            ? '해당되는 항목만 선택하세요. 회복 분석의 참고 정보로만 사용됩니다.'
             : 'Tap whichever applies today. Used only as context for recovery analysis.'}
         </Text>
 
@@ -189,6 +175,8 @@ export default function RecentStateCaptureScreen() {
                 style={[styles.tile, active && styles.tileActive]}
                 onPress={() => toggle(opt.key)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={isKo ? opt.ko : opt.en}
               >
                 <Ionicons
                   name={opt.icon}
@@ -209,13 +197,13 @@ export default function RecentStateCaptureScreen() {
         <Input
           value={note}
           onChangeText={setNote}
-          placeholder={isKo ? '선택 입력 (예: 어제 늦게 잤음)' : 'Optional (e.g. went to bed late)'}
+          placeholder={isKo ? '예: 늦게 잠들었어요' : 'Optional (e.g. went to bed late)'}
         />
 
         <View style={styles.disclaimerBox}>
           <Text style={styles.disclaimer}>
             {isKo
-              ? '이 정보는 오늘 회복 분석에만 사용되며, 의학적 진단이 아닙니다. 참고용입니다.'
+              ? '이 정보는 회복 분석의 참고용이며, 진단이나 치료 판단이 아닙니다.'
               : 'Used only as context for today\'s recovery read. Not a medical diagnosis.'}
           </Text>
         </View>

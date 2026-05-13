@@ -299,7 +299,7 @@ export default function DashboardScreen() {
               <View style={styles.historyIcon}>
                 <Ionicons name="time-outline" size={18} color={Colors.primary} />
               </View>
-              <Text style={styles.historyText}>Health history</Text>
+              <Text style={styles.historyText}>건강 히스토리</Text>
               <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
             </View>
           </PressableScale>

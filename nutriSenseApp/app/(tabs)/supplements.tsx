@@ -65,7 +65,7 @@ export default function SupplementsScreen() {
           <View>
             <Text style={styles.headerTitle}>{t.supplements.title}</Text>
             <Text style={styles.headerSub}>
-              {isLoading || adherenceLoading ? '…' : `${takenCount}/${logs.length}`} {t.supplements.takenToday}
+              {isLoading || adherenceLoading ? '...' : `${takenCount}/${logs.length}`} {t.supplements.takenToday}
             </Text>
           </View>
           <TouchableOpacity
@@ -80,7 +80,7 @@ export default function SupplementsScreen() {
           <View style={styles.progressBar}>
             <View style={[styles.progressFill, { width: isLoading ? '0%' : '100%' }]} />
           </View>
-          <Text style={styles.progressText}>{isLoading || adherenceLoading ? '…' : `${takenCount}`}</Text>
+          <Text style={styles.progressText}>{isLoading || adherenceLoading ? '...' : `${takenCount}`}</Text>
         </View>
       </LinearGradient>
 
@@ -205,7 +205,7 @@ export default function SupplementsScreen() {
                           <MetaTag icon="restaurant-outline" text={log.with_food ? '식사와 함께' : '식사 무관'} />
                         ) : null}
                         {log.brand ? <MetaTag icon="pricetag-outline" text={log.brand} /> : null}
-                        {entryCount > 0 ? <MetaTag icon="nutrition-outline" text={`${entryCount} nutrients`} /> : null}
+                        {entryCount > 0 ? <MetaTag icon="nutrition-outline" text={`${entryCount}개 성분`} /> : null}
                       </View>
                     </View>
                     <TouchableOpacity
