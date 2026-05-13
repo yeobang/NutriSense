@@ -53,7 +53,8 @@
             "backgroundColor": "#0A1E45"
           }
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

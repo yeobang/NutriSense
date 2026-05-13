@@ -562,3 +562,79 @@ export function exportAccount(session: Session | null) {
 export async function deleteAccount(session: Session | null): Promise<void> {
   await backendFetch<null>('/v1/account', session, { method: 'DELETE' });
 }
+
+// ─── Notification preferences + devices (B019) ──────────────────────────────
+
+export interface NotificationPreferences {
+  daily_intake_reminder: boolean;
+  weekly_insights: boolean;
+  caution_alert: boolean;
+  sync_status: boolean;
+  streak: boolean;
+  /** ISO time string HH:MM:SS or null. */
+  quiet_hours_start: string | null;
+  /** ISO time string HH:MM:SS or null. */
+  quiet_hours_end: string | null;
+  quiet_hours_timezone: string;
+}
+
+export type NotificationPreferencesPatch = Partial<NotificationPreferences> & {
+  /** Force quiet window to NULL/NULL regardless of the start/end fields. */
+  clear_quiet_hours?: boolean;
+};
+
+export interface NotificationDevice {
+  id: string;
+  expo_push_token: string;
+  platform: 'ios' | 'android' | 'web';
+  device_label: string | null;
+  created_at: string;
+  last_seen_at: string;
+}
+
+export function getNotificationPreferences(session: Session | null) {
+  return backendFetch<NotificationPreferences>('/v1/notifications/preferences', session, {
+    method: 'GET',
+  });
+}
+
+export function updateNotificationPreferences(
+  session: Session | null,
+  patch: NotificationPreferencesPatch,
+) {
+  return backendFetch<NotificationPreferences>('/v1/notifications/preferences', session, {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export function listNotificationDevices(session: Session | null) {
+  return backendFetch<{ devices: NotificationDevice[] }>(
+    '/v1/notifications/devices',
+    session,
+    { method: 'GET' },
+  );
+}
+
+export function registerNotificationDevice(
+  session: Session | null,
+  body: { expo_push_token: string; platform: 'ios' | 'android' | 'web'; device_label?: string | null },
+) {
+  return backendFetch<NotificationDevice>('/v1/notifications/devices', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function unregisterNotificationDevice(
+  session: Session | null,
+  expoPushToken: string,
+): Promise<void> {
+  await backendFetch<null>(
+    `/v1/notifications/devices/${encodeURIComponent(expoPushToken)}`,
+    session,
+    { method: 'DELETE' },
+  );
+}

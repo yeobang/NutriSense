@@ -81,6 +81,8 @@ REQUIRED_TABLES: list[tuple[str, str]] = [
     ("user_consents", "id"),                                 # 20260512000100
     ("profile_audit_log", "id"),                             # 20260512000100
     ("retention_policy", "table_name"),                      # 20260512000200
+    ("notification_preferences", "user_id"),                 # 20260513000100
+    ("notification_devices", "id"),                          # 20260513000100
 ]
 
 # (table, column, migration_id_for_message) — checks for columns added by

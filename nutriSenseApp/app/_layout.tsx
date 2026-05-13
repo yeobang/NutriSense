@@ -1,10 +1,35 @@
+import { useEffect, useRef } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ScanContextProvider } from '@/contexts/ScanContext';
+import { registerPushDevice } from '@/lib/push-notifications';
+
+/**
+ * Best-effort push token registration once a session is available (B019).
+ *
+ * Lives inside AuthProvider so it can read the session, but renders nothing.
+ * Per-session ref guards against double registration when the auth context
+ * re-renders for an unrelated reason (token refresh).
+ */
+function PushBootstrap() {
+  const { session } = useAuth();
+  const registeredFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    const sessionKey = session.access_token;
+    if (registeredFor.current === sessionKey) return;
+    registeredFor.current = sessionKey;
+    // Fire-and-forget; failures are swallowed inside registerPushDevice.
+    void registerPushDevice(session);
+  }, [session]);
+
+  return null;
+}
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -20,6 +45,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider>
+        <PushBootstrap />
         <LanguageProvider>
           <ScanContextProvider>
             <Stack screenOptions={{ headerShown: false }}>

@@ -85,10 +85,37 @@ jest.mock('@/lib/supabase', () => ({
 jest.mock('@/lib/backend-api', () => ({
   exportAccount: jest.fn(),
   deleteAccount: jest.fn(),
+  // B019 — settings now reads + writes notification preferences. Stub both
+  // so no real fetch happens during render. The B019-specific test suite
+  // exercises the persist-on-toggle behavior in detail.
+  getNotificationPreferences: jest.fn(() =>
+    Promise.resolve({
+      daily_intake_reminder: true,
+      weekly_insights: true,
+      caution_alert: false,
+      sync_status: false,
+      streak: false,
+      quiet_hours_start: null,
+      quiet_hours_end: null,
+      quiet_hours_timezone: 'Asia/Seoul',
+    }),
+  ),
+  updateNotificationPreferences: jest.fn(() =>
+    Promise.resolve({
+      daily_intake_reminder: true,
+      weekly_insights: true,
+      caution_alert: false,
+      sync_status: false,
+      streak: false,
+      quiet_hours_start: null,
+      quiet_hours_end: null,
+      quiet_hours_timezone: 'Asia/Seoul',
+    }),
+  ),
 }));
 
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import SettingsScreen from '../app/(tabs)/settings';
 import { router } from 'expo-router';
 
@@ -163,6 +190,11 @@ describe('SettingsScreen — B015 data export + account deletion', () => {
     const shareSpy = jest.spyOn(Share, 'share').mockResolvedValueOnce({ action: 'sharedAction' });
 
     const { getByText } = render(<SettingsScreen />);
+    // B019: settings.tsx loads notification preferences in useEffect on
+    // mount. Flush that promise before pressing other buttons so the
+    // press's own act() flush isn't blocked waiting for it.
+    const { getNotificationPreferences } = jest.requireMock('@/lib/backend-api');
+    await waitFor(() => expect(getNotificationPreferences).toHaveBeenCalled());
     await act(async () => {
       fireEvent.press(getByText('데이터 내보내기'));
     });
@@ -182,6 +214,8 @@ describe('SettingsScreen — B015 data export + account deletion', () => {
     (exportAccount as jest.Mock).mockRejectedValueOnce(new Error('network down'));
 
     const { getByText } = render(<SettingsScreen />);
+    const { getNotificationPreferences } = jest.requireMock('@/lib/backend-api');
+    await waitFor(() => expect(getNotificationPreferences).toHaveBeenCalled());
     await act(async () => {
       fireEvent.press(getByText('데이터 내보내기'));
     });
@@ -204,6 +238,8 @@ describe('SettingsScreen — B015 data export + account deletion', () => {
     (deleteAccount as jest.Mock).mockResolvedValueOnce(undefined);
 
     const { getByText } = render(<SettingsScreen />);
+    const { getNotificationPreferences } = jest.requireMock('@/lib/backend-api');
+    await waitFor(() => expect(getNotificationPreferences).toHaveBeenCalled());
     fireEvent.press(getByText('계정 삭제'));
 
     const buttons = mockAlertSpy.mock.calls[0][2] as Array<{ text: string; onPress?: () => Promise<void> | void }>;

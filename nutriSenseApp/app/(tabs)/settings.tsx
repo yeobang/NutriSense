@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -18,20 +18,67 @@ import { Card } from '@/components/shared/Card';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { deleteAccount, exportAccount } from '@/lib/backend-api';
+import {
+  deleteAccount,
+  exportAccount,
+  getNotificationPreferences,
+  updateNotificationPreferences,
+  type NotificationPreferences,
+} from '@/lib/backend-api';
 import type { Language } from '@/constants/translations';
 
 export default function SettingsScreen() {
   const { t, language, setLanguage } = useLanguage();
   const { session } = useAuth();
 
-  const [notifications, setNotifications] = useState<Record<string, boolean>>({
-    reminder: true,
-    insights: true,
-    alerts: false,
+  // Notification prefs are loaded from /v1/notifications/preferences on mount.
+  // Initial values match the migration's column DEFAULTs so the UI doesn't
+  // flicker between "everything off" and the loaded state. Once loaded,
+  // toggles optimistically update + PUT in the background.
+  const [prefs, setPrefs] = useState<NotificationPreferences>({
+    daily_intake_reminder: true,
+    weekly_insights: true,
+    caution_alert: false,
+    sync_status: false,
+    streak: false,
+    quiet_hours_start: null,
+    quiet_hours_end: null,
+    quiet_hours_timezone: 'Asia/Seoul',
   });
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Depend on access_token rather than the session object itself — the
+  // useAuth() hook returns a new object reference on every render, which
+  // would otherwise re-fire the effect on every state change.
+  const sessionToken = session?.access_token ?? null;
+  useEffect(() => {
+    if (!session || !sessionToken) return;
+    let active = true;
+    getNotificationPreferences(session)
+      .then((p) => {
+        if (active) setPrefs(p);
+      })
+      .catch(() => {
+        // Non-fatal — UI shows defaults; user can still toggle to retry.
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionToken]);
+
+  const togglePref = (key: keyof NotificationPreferences) => (value: boolean) => {
+    if (typeof prefs[key] !== 'boolean') return;
+    // Optimistic update + persist.
+    setPrefs((prev) => ({ ...prev, [key]: value }));
+    if (!session) return;
+    updateNotificationPreferences(session, { [key]: value }).catch((err) => {
+      // Revert on failure so the UI reflects what the server actually has.
+      setPrefs((prev) => ({ ...prev, [key]: !value }));
+      Alert.alert('알림 설정 저장 실패', err?.message ?? '잠시 후 다시 시도해 주세요.');
+    });
+  };
 
   // PIPA / GDPR portable export. The payload can be MBs; we hand it to the
   // OS Share sheet (Files / Mail / AirDrop) instead of attempting a
@@ -99,10 +146,17 @@ export default function SettingsScreen() {
     );
   };
 
-  const NOTIFICATION_SETTINGS = [
-    { id: 'reminder', label: t.settings.dailyReminders, desc: t.settings.dailyRemindersDesc },
-    { id: 'insights', label: t.settings.weeklyInsights, desc: t.settings.weeklyInsightsDesc },
-    { id: 'alerts', label: t.settings.deficiencyAlerts, desc: t.settings.deficiencyAlertsDesc },
+  // Map UI labels to the backend's notification_preferences columns. The
+  // controlled vocabulary is enforced by the backend schema; adding a new
+  // toggle here means adding a new column server-side first.
+  const NOTIFICATION_SETTINGS: ReadonlyArray<{
+    id: keyof NotificationPreferences;
+    label: string;
+    desc: string;
+  }> = [
+    { id: 'daily_intake_reminder', label: t.settings.dailyReminders, desc: t.settings.dailyRemindersDesc },
+    { id: 'weekly_insights',       label: t.settings.weeklyInsights, desc: t.settings.weeklyInsightsDesc },
+    { id: 'caution_alert',         label: t.settings.deficiencyAlerts, desc: t.settings.deficiencyAlertsDesc },
   ];
 
   return (
@@ -184,11 +238,12 @@ export default function SettingsScreen() {
                 <Text style={styles.notifDesc}>{n.desc}</Text>
               </View>
               <Switch
-                value={notifications[n.id]}
-                onValueChange={val => setNotifications(prev => ({ ...prev, [n.id]: val }))}
+                value={Boolean(prefs[n.id])}
+                onValueChange={togglePref(n.id)}
                 trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-                thumbColor={notifications[n.id] ? Colors.primary : '#fff'}
+                thumbColor={prefs[n.id] ? Colors.primary : '#fff'}
                 ios_backgroundColor={Colors.border}
+                testID={`notif-toggle-${n.id}`}
               />
             </View>
           ))}
