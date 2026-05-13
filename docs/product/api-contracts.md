@@ -191,6 +191,12 @@ Authorization: Bearer <jwt>
   "ocr_session_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "name": "브랜드X 멀티비타민",
   "frequency": "daily",
+  "brand": "Brand X",
+  "sku": "BX-MULTI-001",
+  "batch_number": "LOT-2026-05",
+  "time_of_day": "08:30",
+  "with_food": true,
+  "every_other_day": false,
   "notes": "식사와 함께",
   "source": "ocr",
   "nutrient_entries": [
@@ -212,6 +218,12 @@ Authorization: Bearer <jwt>
 | `ocr_session_id` | string (UUID) \| null | No | If provided, session transitions to `reviewed` |
 | `name` | string | Yes | User-confirmed product name |
 | `frequency` | string | No | `daily \| twice_daily \| weekly \| as_needed` |
+| `brand` | string | No | User-entered brand/manufacturer label |
+| `sku` | string | No | Optional product SKU or store identifier |
+| `batch_number` | string | No | Optional product lot/batch number |
+| `time_of_day` | string | No | Intended intake time, `HH:MM` or `HH:MM:SS` |
+| `with_food` | boolean | No | Intended intake instruction |
+| `every_other_day` | boolean | No | True when intended schedule is every other day |
 | `notes` | string | No | Free text |
 | `source` | enum | Yes | `ocr \| manual` |
 | `nutrient_entries` | array | Yes | At least one entry required |

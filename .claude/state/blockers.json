@@ -4,7 +4,7 @@
       "id": "B004",
       "phase": 2,
       "severity": "blocking",
-      "description": "Production backend deployment target still external (which host gets the credit-card), but the engineering side is no longer the blocker. Container image + 2 host-specific configs landed 2026-05-13: backend-api/Dockerfile (multi-stage, non-root, honors $PORT — same image runs on Fly/Render/Cloud Run/Railway), backend-api/fly.toml (Tokyo, auto-stop), backend-api/render.yaml (Singapore Blueprint). docs/product/backend-deployment.md has the cost/region/latency comparison matrix, env-var contract, per-host how-to, and pre-flight checklist for cutting EXPO_PUBLIC_BACKEND_API_URL over from the Cloudflare quick tunnel. Decision still owned outside engineering.",
+      "description": "Production backend deployment target still external (which host gets the credit-card), but the engineering side is no longer the blocker. Container image + 2 host-specific configs landed 2026-05-13: backend-api/Dockerfile (multi-stage, non-root, honors $PORT ??same image runs on Fly/Render/Cloud Run/Railway), backend-api/fly.toml (Tokyo, auto-stop), backend-api/render.yaml (Singapore Blueprint). docs/product/backend-deployment.md has the cost/region/latency comparison matrix, env-var contract, per-host how-to, and pre-flight checklist for cutting EXPO_PUBLIC_BACKEND_API_URL over from the Cloudflare quick tunnel. Decision still owned outside engineering.",
       "owner": "portfolio-ops",
       "logged_at": "2026-04-11",
       "source": "docs/product/backend-deployment.md, backend-api/Dockerfile",
@@ -41,24 +41,14 @@
       "updated_at": "2026-05-04"
     },
     {
-      "id": "B020",
-      "phase": 3,
-      "severity": "non_blocking_for_mvp",
-      "description": "Health history view/edit + supplement adherence depth. (a) No UI to view own recovery_summaries history, recent_state_logs history, or wearable trend over 90 days — data accumulates but is invisible. (b) No way to edit past entries (backfill 'didn't sleep well last night' a day later). (c) supplement_logs.active is intent, not the actual intake record — no daily check-in / adherence table. (d) frequency is a string ('daily', 'twice_daily', ...) — no time_of_day, with_food, every_other_day. (e) Brand/SKU/batch_number not tracked beyond name. (f) Original OCR label image not retained on supplement_logs.",
-      "owner": "mobile-ui",
-      "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#3-health-history-retention, docs/product/maturity-backlog.md#4-supplement-stack-tracking-depth",
-      "updated_at": "2026-05-11"
-    },
-    {
       "id": "B021",
       "phase": 3,
       "severity": "non_blocking_for_mvp",
-      "description": "Multi-source wearable merge logic + sync visibility gaps. (a) CHECK currently allows apple_health / apple_health_export_xml / garmin but no deduplication when Apple Watch + Garmin produce the same day — needs source priority or aggregation rule. (b) No 'wearable connection lost' / 'last sync failed >24h' alerts. (c) No in-app flow to import a fresh Apple Health export.xml (CLI-only today via scripts/seed-wearable-from-export.py). (d) No 'no-wear day' surfacing — gaps in data are silent.",
+      "description": "B021 partially reduced 2026-05-13. Closed code-owned pieces: backend recovery analyzer now dedupes multiple wearable_daily_metrics rows for the same metric_date by signal completeness, then source priority (apple_health > garmin > apple_health_export_xml), so Apple Watch/Garmin/export overlap no longer overwrites input arbitrarily. Mobile Health history now surfaces wearable_connections sync status, last_error, stale >24h state, and recent no-wear days from missing wearable_daily_metrics rows. Verification: backend .venv pytest tests/test_recovery_service.py 19 passed; mobile npx tsc --noEmit clean. Remaining open: in-app Apple Health export.xml import flow is still CLI-only and needs a separate file-picker + large XML parse/upload design.",
       "owner": "wearable-data",
       "logged_at": "2026-05-11",
       "source": "docs/product/maturity-backlog.md#5-wearable-data",
-      "updated_at": "2026-05-11"
+      "updated_at": "2026-05-13"
     },
     {
       "id": "B022",
@@ -74,7 +64,7 @@
       "id": "B023",
       "phase": 4,
       "severity": "non_blocking_for_mvp",
-      "description": "Deferred commercial / multi-user surfaces (confirmed deferred 2026-05-11 portfolio-log direction-sharpening entry). (a) Pharmacist matching / consultation_reports PDF export — table exists, no route or UI. (b) Family / shared accounts — 1 account = 1 person fixed. (c) Subscription tier + paywall + receipt validation infrastructure — zero today. (d) Admin / support tooling (account lookup, abuse handling, restore) — none. These are NOT first-open scope but should ship before year 1 of operations.",
+      "description": "Deferred commercial / multi-user surfaces (confirmed deferred 2026-05-11 portfolio-log direction-sharpening entry). (a) Pharmacist matching / consultation_reports PDF export ??table exists, no route or UI. (b) Family / shared accounts ??1 account = 1 person fixed. (c) Subscription tier + paywall + receipt validation infrastructure ??zero today. (d) Admin / support tooling (account lookup, abuse handling, restore) ??none. These are NOT first-open scope but should ship before year 1 of operations.",
       "owner": "portfolio-ops",
       "logged_at": "2026-05-11",
       "source": "docs/product/maturity-backlog.md#10-professional--family-connection, #8-subscription--monetization-scaffold, #11-audit--ops",
@@ -125,12 +115,12 @@
     },
     {
       "id": "B015",
-      "description": "Account deletion + data export end-to-end. GET /v1/account/export streams a portable JSON snapshot of every user-owned table (defensive per-table try/except). DELETE /v1/account calls supabase.auth.admin.delete_user; existing CASCADE chain (user-owned tables → profiles → auth.users) clears downstream rows. Mobile settings.tsx wires both flows: export → React Native Share API; delete → destructive Alert → DELETE → signOut → /onboarding. Backend pytest 380/380, mobile jest 35/337, tsc clean. Open follow-up: re-auth modal before delete (relies on existing JWT for MVP).",
+      "description": "Account deletion + data export end-to-end. GET /v1/account/export streams a portable JSON snapshot of every user-owned table (defensive per-table try/except). DELETE /v1/account calls supabase.auth.admin.delete_user; existing CASCADE chain (user-owned tables ??profiles ??auth.users) clears downstream rows. Mobile settings.tsx wires both flows: export ??React Native Share API; delete ??destructive Alert ??DELETE ??signOut ??/onboarding. Backend pytest 380/380, mobile jest 35/337, tsc clean. Open follow-up: re-auth modal before delete (relies on existing JWT for MVP).",
       "resolved_at": "2026-05-12"
     },
     {
       "id": "B016",
-      "description": "PIPA / GDPR consent + profile audit infrastructure. Migration 20260512000100 added: (1) public.user_consents — append-only event log per (user, scope, version, action), 6-scope vocabulary, withdrawal as a NEW row, ip/user_agent captured server-side; (2) public.profile_audit_log — append-only JSONB diff per tracked field per UPDATE, log_profile_audit trigger covers 14 columns. RLS: user reads own, service_role writes, no UPDATE/DELETE policies. New /v1/account routes: POST /consents, GET /consents, GET /audit/profile. Backend pytest 389/389. Open follow-ups: mobile consent capture during signup; settings UI for viewing consent history + audit log.",
+      "description": "PIPA / GDPR consent + profile audit infrastructure. Migration 20260512000100 added: (1) public.user_consents ??append-only event log per (user, scope, version, action), 6-scope vocabulary, withdrawal as a NEW row, ip/user_agent captured server-side; (2) public.profile_audit_log ??append-only JSONB diff per tracked field per UPDATE, log_profile_audit trigger covers 14 columns. RLS: user reads own, service_role writes, no UPDATE/DELETE policies. New /v1/account routes: POST /consents, GET /consents, GET /audit/profile. Backend pytest 389/389. Open follow-ups: mobile consent capture during signup; settings UI for viewing consent history + audit log.",
       "resolved_at": "2026-05-12"
     },
     {
@@ -145,12 +135,12 @@
     },
     {
       "id": "B002",
-      "description": "Reproducible Supabase state verification now lives at scripts/verify-supabase-state.py — stdlib-only Python (urllib + json), reads SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, runs read-only PostgREST probes for 23 expected tables, 22 columns added by later migrations, and 4 seed-data floor counts (ingredient_aliases >= 1000, supplements_catalog >= 100, evidence_cards >= 8, retention_policy >= 4). Verified live 2026-05-13 against the linked production project: 49 / 49 checks passed. docs/product/supabase-verification.md documents when to run, expected output, failure remediation, and the manual SQL snippet for RLS verification (PostgREST can't introspect policies cleanly). Catalog inside the script must be kept in sync with new migrations.",
+      "description": "Reproducible Supabase state verification now lives at scripts/verify-supabase-state.py ??stdlib-only Python (urllib + json), reads SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, runs read-only PostgREST probes for 23 expected tables, 22 columns added by later migrations, and 4 seed-data floor counts (ingredient_aliases >= 1000, supplements_catalog >= 100, evidence_cards >= 8, retention_policy >= 4). Verified live 2026-05-13 against the linked production project: 49 / 49 checks passed. docs/product/supabase-verification.md documents when to run, expected output, failure remediation, and the manual SQL snippet for RLS verification (PostgREST can't introspect policies cleanly). Catalog inside the script must be kept in sync with new migrations.",
       "resolved_at": "2026-05-13"
     },
     {
       "id": "B008",
-      "description": "RecentStatePromptCard wired into the home tab. Component + tests already existed but home-tab rewrites had dropped the import; without it the recovery engine's subjective_state_alignment stayed at neutral for everyone and the 'wearable shows strain but you reported feeling fine' divergence never fired. Now: home tab reads useRecentStateToday + an AsyncStorage 'don't ask again today' flag (lib/recent-state-dismiss.ts — local-day YYYY-MM-DD key, self-expires at midnight without cleanup). Card renders a small dismiss X when onDismiss is wired. Capture-screen Skip also writes the dismiss flag so the home prompt doesn't reappear on next focus. 9 new dismiss-helper tests + 2 new dismiss-button tests on the prompt card. Mobile tsc clean, jest 342/347 (5 pre-existing skips).",
+      "description": "RecentStatePromptCard wired into the home tab. Component + tests already existed but home-tab rewrites had dropped the import; without it the recovery engine's subjective_state_alignment stayed at neutral for everyone and the 'wearable shows strain but you reported feeling fine' divergence never fired. Now: home tab reads useRecentStateToday + an AsyncStorage 'don't ask again today' flag (lib/recent-state-dismiss.ts ??local-day YYYY-MM-DD key, self-expires at midnight without cleanup). Card renders a small dismiss X when onDismiss is wired. Capture-screen Skip also writes the dismiss flag so the home prompt doesn't reappear on next focus. 9 new dismiss-helper tests + 2 new dismiss-button tests on the prompt card. Mobile tsc clean, jest 342/347 (5 pre-existing skips).",
       "resolved_at": "2026-05-13"
     },
     {
@@ -165,7 +155,7 @@
     },
     {
       "id": "B013",
-      "description": "Evidence Library seeded 2026-05-05 with 8 first-open cards (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to review_status=reviewed via a placeholder reviewer row so AI Condition Assistant can retrieve them; 4 stay draft. Live e2e verified: AI explain cites 3 reviewed cards. The 30-card draft expansion landed in migration 20260510000200 (queue now 34 draft rows). Promoting the remaining drafts through review is gated on B014 (real reviewer pool) and tracked there — not a separate blocker.",
+      "description": "Evidence Library seeded 2026-05-05 with 8 first-open cards (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to review_status=reviewed via a placeholder reviewer row so AI Condition Assistant can retrieve them; 4 stay draft. Live e2e verified: AI explain cites 3 reviewed cards. The 30-card draft expansion landed in migration 20260510000200 (queue now 34 draft rows). Promoting the remaining drafts through review is gated on B014 (real reviewer pool) and tracked there ??not a separate blocker.",
       "resolved_at": "2026-05-05"
     },
     {
@@ -175,7 +165,12 @@
     },
     {
       "id": "B019",
-      "description": "Push notification scaffolding closed 2026-05-13. Migration 20260513000100 applied to live DB (verified by scripts/verify-supabase-state.py — 25 tables / 51 checks pass): public.notification_preferences (one row per user, lazy-created, per-topic boolean columns + quiet hours window with TZ + CHECK enforcing the window is set/unset atomically) and public.notification_devices (per (user, expo_push_token) with platform + device_label + last_seen_at, idempotent upsert). RLS: user reads/writes own; no public surface. Retention policy entries seeded — devices age out after 90 days, prefs kept forever. Backend: 4 routes registered on /v1/notifications (GET/PUT preferences, GET/POST devices, DELETE devices/{token} with URL-decode) + service module with send_to_user() that fans out via Expo's push API and returns ticket counts. 11 new pytest cases (route contracts, partial PUT, dismiss-quiet-hours sentinel, URL-decoded token DELETE, send happy-path + Expo error tickets + network error). Mobile: expo-notifications installed, lib/push-notifications.ts (defensive — never throws), settings.tsx now reads/persists prefs via the new endpoints (optimistic update, revert on failure), _layout.tsx PushBootstrap registers token once per session via a ref guard. 13 new jest tests. Backend pytest 400/400, mobile jest 355/360 (5 pre-existing skips), tsc clean. Open follow-up: scheduler that calls send_to_user() on cron (separate work — pg_cron, GH Actions, or external worker) + APNs/FCM key registration in EAS for production push delivery.",
+      "description": "Push notification scaffolding closed 2026-05-13. Migration 20260513000100 applied to live DB (verified by scripts/verify-supabase-state.py ??25 tables / 51 checks pass): public.notification_preferences (one row per user, lazy-created, per-topic boolean columns + quiet hours window with TZ + CHECK enforcing the window is set/unset atomically) and public.notification_devices (per (user, expo_push_token) with platform + device_label + last_seen_at, idempotent upsert). RLS: user reads/writes own; no public surface. Retention policy entries seeded ??devices age out after 90 days, prefs kept forever. Backend: 4 routes registered on /v1/notifications (GET/PUT preferences, GET/POST devices, DELETE devices/{token} with URL-decode) + service module with send_to_user() that fans out via Expo's push API and returns ticket counts. 11 new pytest cases (route contracts, partial PUT, dismiss-quiet-hours sentinel, URL-decoded token DELETE, send happy-path + Expo error tickets + network error). Mobile: expo-notifications installed, lib/push-notifications.ts (defensive ??never throws), settings.tsx now reads/persists prefs via the new endpoints (optimistic update, revert on failure), _layout.tsx PushBootstrap registers token once per session via a ref guard. 13 new jest tests. Backend pytest 400/400, mobile jest 355/360 (5 pre-existing skips), tsc clean. Open follow-up: scheduler that calls send_to_user() on cron (separate work ??pg_cron, GH Actions, or external worker) + APNs/FCM key registration in EAS for production push delivery.",
+      "resolved_at": "2026-05-13"
+    },
+    {
+      "id": "B020",
+      "description": "Health history and supplement adherence depth closed 2026-05-13. Supabase migrations add supplement metadata fields (brand, sku, batch_number, time_of_day, with_food, every_other_day, label_image_path), a user-owned supplement_adherence_logs daily intake ledger with RLS, and recent_state_logs owner update policy for past-entry edits. Backend POST /v1/supplements/log schema/service/RPC now accepts and hashes metadata and copies OCR label image path from ocr_sessions. Mobile adds Health history screen for 90-day recovery_summaries, recent_state_logs, and wearable_daily_metrics visibility; past recent-state rows can be reopened for editing; Supplements tab shows today taken count and per-supplement taken toggles backed by supplement_adherence_logs. Verified backend .venv pytest tests/test_supplement_service.py + tests/test_routes_account.py: 31 passed; mobile npx tsc --noEmit clean; live supabase db push applied both B020 migrations; scripts/verify-supabase-state.py passed 55/55 checks.",
       "resolved_at": "2026-05-13"
     }
   ]

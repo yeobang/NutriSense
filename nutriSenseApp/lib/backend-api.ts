@@ -69,6 +69,12 @@ export interface SupplementLogRequest {
   ocr_session_id?: string | null;
   name: string;
   frequency?: 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null;
+  brand?: string | null;
+  sku?: string | null;
+  batch_number?: string | null;
+  time_of_day?: string | null;
+  with_food?: boolean | null;
+  every_other_day?: boolean;
   notes?: string | null;
   source: 'ocr' | 'manual';
   nutrient_entries: NutrientEntryInput[];

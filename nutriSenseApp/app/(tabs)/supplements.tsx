@@ -14,6 +14,7 @@ import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/
 import { Card } from '@/components/shared/Card';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs } from '@/hooks/useSupplementLogs';
+import { useSupplementAdherenceToday } from '@/hooks/useSupplementAdherenceToday';
 import { SkeletonCard } from '@/components/shared/SkeletonLoader';
 
 const SUPPLEMENT_COLORS = [
@@ -36,6 +37,12 @@ function getSupplementColor(name: string) {
 export default function SupplementsScreen() {
   const { t } = useLanguage();
   const { logs, isLoading } = useSupplementLogs();
+  const {
+    bySupplementId,
+    takenCount,
+    toggleTaken,
+    isLoading: adherenceLoading,
+  } = useSupplementAdherenceToday();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState(t.supplements.all);
 
@@ -55,7 +62,7 @@ export default function SupplementsScreen() {
           <View>
             <Text style={styles.headerTitle}>{t.supplements.title}</Text>
             <Text style={styles.headerSub}>
-              {isLoading ? '…' : `${logs.length}`} {t.supplements.takenToday}
+              {isLoading || adherenceLoading ? '…' : `${takenCount}/${logs.length}`} {t.supplements.takenToday}
             </Text>
           </View>
           <TouchableOpacity
@@ -70,7 +77,7 @@ export default function SupplementsScreen() {
           <View style={styles.progressBar}>
             <View style={[styles.progressFill, { width: isLoading ? '0%' : '100%' }]} />
           </View>
-          <Text style={styles.progressText}>{isLoading ? '…' : `${logs.length}`}</Text>
+          <Text style={styles.progressText}>{isLoading || adherenceLoading ? '…' : `${takenCount}`}</Text>
         </View>
       </LinearGradient>
 
@@ -130,6 +137,7 @@ export default function SupplementsScreen() {
                 : null;
               const entryCount = log.nutrient_entries.length;
               const { color, iconColor } = getSupplementColor(log.name);
+              const taken = Boolean(bySupplementId[log.id]?.taken);
 
               return (
                 <TouchableOpacity
@@ -150,9 +158,29 @@ export default function SupplementsScreen() {
                       <View style={styles.suppMeta}>
                         {dose ? <MetaTag icon="flask-outline" text={dose} /> : null}
                         {log.frequency ? <MetaTag icon="repeat-outline" text={log.frequency} /> : null}
+                        {log.time_of_day ? <MetaTag icon="time-outline" text={log.time_of_day.slice(0, 5)} /> : null}
+                        {log.with_food != null ? (
+                          <MetaTag icon="restaurant-outline" text={log.with_food ? 'with food' : 'food optional'} />
+                        ) : null}
+                        {log.brand ? <MetaTag icon="pricetag-outline" text={log.brand} /> : null}
                         {entryCount > 0 ? <MetaTag icon="nutrition-outline" text={`${entryCount} nutrients`} /> : null}
                       </View>
                     </View>
+                    <TouchableOpacity
+                      style={[styles.checkBtn, taken && styles.checkBtnTaken]}
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        void toggleTaken(log.id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${log.name} taken today`}
+                    >
+                      <Ionicons
+                        name={taken ? 'checkmark' : 'ellipse-outline'}
+                        size={18}
+                        color={taken ? '#fff' : Colors.textTertiary}
+                      />
+                    </TouchableOpacity>
                     <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
                   </Card>
                 </TouchableOpacity>
@@ -318,6 +346,17 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   metaText: { fontSize: 10, color: Colors.textTertiary },
+  checkBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.background,
+  },
+  checkBtnTaken: {
+    backgroundColor: Colors.primary,
+  },
   emptyState: {
     alignItems: 'center',
     paddingVertical: Spacing.xxl,

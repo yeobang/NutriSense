@@ -20,7 +20,32 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ---
 
-## Last Completed Work (2026-05-02)
+## Last Completed Work (2026-05-13)
+
+**2026-05-13 B021 wearable source merge + sync visibility partial**
+
+- Backend recovery analyzer now dedupes same-day `wearable_daily_metrics` rows deterministically: more complete signal row wins, then source priority `apple_health > garmin > apple_health_export_xml`.
+- Mobile Health history now reads `wearable_connections` and surfaces sync status, `last_error`, stale >24h state, and recent no-wear days when `wearable_daily_metrics` has no row for a recent date.
+- Verification: backend `.venv` pytest `tests/test_recovery_service.py` = 19 passed; mobile `npx tsc --noEmit` clean.
+- B021 remains open only for the in-app Apple Health `export.xml` import flow; that needs a separate file-picker + large XML parse/upload design.
+
+**2026-05-13 B020 health history + supplement adherence depth**
+
+- Supabase B020 migrations added supplement metadata fields (`brand`, `sku`, `batch_number`, `time_of_day`, `with_food`, `every_other_day`, `label_image_path`), a user-owned `supplement_adherence_logs` daily intake ledger with RLS, and an owner update policy for `recent_state_logs`.
+- Backend `POST /v1/supplements/log` schema/service/RPC now accepts and hashes the new metadata and copies the original OCR label image path from `ocr_sessions` when a scanned product is saved.
+- Mobile added `health-history` for 90-day recovery, recent-state, and wearable trend visibility; past recent-state rows can be reopened for editing; Supplements tab now shows today taken count and per-supplement taken toggles backed by `supplement_adherence_logs`.
+- Verification: backend `.venv` pytest `tests/test_supplement_service.py tests/test_routes_account.py` = 31 passed; mobile `npx tsc --noEmit` clean; live `supabase db push --linked --include-all` applied both B020 migrations; `scripts/verify-supabase-state.py` passed 55/55 checks.
+- B020 moved to resolved. Open blockers now 7: B004, B005, B010, B014, B021, B022, B023.
+
+**2026-05-13 Push notification scheduler (B019 follow-up)**
+
+- `backend-api/app/services/notification_scheduler.py` — `Candidate`/`TopicResult` dataclasses, `_is_in_quiet_hours()` (wrap-midnight, unknown-TZ-→-UTC fallback, empty-window handling), three triggers + `run_scheduler()` that bulk-loads prefs, applies topic-enabled + quiet-hours gates, calls `send_to_user()`, returns aggregated JSON summary `{scanned, eligible, sent, failed, skipped_disabled, skipped_quiet}` per topic. Never raises on per-user failure.
+- Triggers shipped: `daily_intake_reminder` (every opted-in user), `sync_status` (wearable_connections.last_synced_at older than 24h, grace period for brand-new connections), `caution_alert` (3-day strained recovery_summaries streak ending today, no calendar gaps).
+- `backend-api/scripts/run_notification_scheduler.py` CLI: `--topics`, `--dry-run`, `--as-of` flags. Verified live: dry-run against linked Supabase returns 0 candidates as expected (no users yet).
+- `requirements.txt` now pins `tzdata==2025.2` so quiet-hours TZ resolution is deterministic on Windows + slim Docker.
+- 26 new pytest cases. Backend pytest 426/426, 21 skipped (was 400/400).
+- `docs/product/notification-scheduler.md` documents trigger rules, output JSON, quiet-hours semantics, the three cron-mechanism options (GH Actions sample), gotchas (no idempotency ledger yet, double-run = double-push, etc.).
+- Open follow-ups: per-send audit ledger; receipt polling; `weekly_insights` + `streak` triggers; internal HTTP route for pg_cron+http; APNs/FCM key registration for production push delivery.
 
 **2026-05-06 Portfolio Curator harness**
 
@@ -114,11 +139,11 @@ Update this file with `.claude/state/project-state.json` after every task so the
 ## Next Work
 
 1. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
-2. Complete T5.1/T5.2 outside the repo: choose hosting and issue Gemini paid-tier key.
-3. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/`.
-4. Configure mobile Detox or an equivalent Expo E2E harness for T3.4.
-5. Finish the remaining 47 KR/JP/CN alias translations after Gemini quota reset, then reload/verify catalog lookup.
-6. Decide production backend hosting (B004) and implement recent-state capture screen (B008).
+2. Decide production backend hosting (B004) and cut `EXPO_PUBLIC_BACKEND_API_URL` over from the quick tunnel.
+3. Secure reviewer pool / compensation decision for B014 so B005 rules and evidence cards can be formally reviewed.
+4. Complete B010: install native HealthKit dependencies, produce an EAS iOS dev build, and replace the HealthKit permission stub with the real native call.
+5. Finish B021's remaining import scope: design an in-app Apple Health `export.xml` flow with file picker, large XML parse/upload strategy, and user feedback for long-running imports.
+6. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/` and configure mobile Detox or equivalent Expo E2E harness for T3.4.
 
 ---
 
@@ -128,8 +153,10 @@ See `.claude/state/blockers.json` for canonical blocker tracking.
 
 | ID | Severity | Summary |
 |----|----------|---------|
-| B002 | blocking | Remote/local Supabase migration + seed verification remains to be formally completed. |
 | B004 | blocking | Production backend deployment target still undecided. |
 | B005 | blocking | Per-source rules exist, but medical review is still required before stable promotion. |
-| B006 | non-blocking | Catalog alias coverage improved substantially; 47 translation rows remain from the latest batch and ongoing curation continues. |
-| B008 | blocking | Dedicated recent-state capture screen still missing in mobile flow. |
+| B010 | blocking | Apple HealthKit native integration still needs dev-client/native package/EAS iOS build and real HealthKit call. |
+| B014 | blocking | Pharmacist / expert reviewer pool not yet identified. |
+| B021 | non_blocking_for_mvp | In-app Apple Health `export.xml` import flow remains CLI-only; source dedupe and sync/no-wear visibility shipped 2026-05-13. |
+| B022 | non_blocking_for_mvp | Goals are cosmetic and do not yet drive analyzer/evidence/AI focus. |
+| B023 | non_blocking_for_mvp | Deferred commercial / multi-user / subscription / ops surfaces. |

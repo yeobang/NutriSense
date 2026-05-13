@@ -83,6 +83,7 @@ REQUIRED_TABLES: list[tuple[str, str]] = [
     ("retention_policy", "table_name"),                      # 20260512000200
     ("notification_preferences", "user_id"),                 # 20260513000100
     ("notification_devices", "id"),                          # 20260513000100
+    ("supplement_adherence_logs", "id"),                      # 20260513000200
 ]
 
 # (table, column, migration_id_for_message) — checks for columns added by
@@ -101,6 +102,9 @@ REQUIRED_COLUMNS: list[tuple[str, str, str]] = [
     ("profiles", "training_intensity_preference",    "20260511000100"),
     ("supplement_logs", "active",                    "20260413000400"),
     ("supplement_logs", "price_per_serving",         "20260413000400"),
+    ("supplement_logs", "brand",                     "20260513000200"),
+    ("supplement_logs", "time_of_day",               "20260513000200"),
+    ("supplement_logs", "label_image_path",          "20260513000200"),
     ("recovery_summaries", "suggested_evidence_topics", "20260510000100"),
     ("wearable_daily_metrics", "deep_sleep_hours",   "20260509000100"),
     ("wearable_daily_metrics", "rem_sleep_hours",    "20260509000100"),
@@ -120,7 +124,7 @@ SEED_FLOORS: list[tuple[str, int, str]] = [
     ("ingredient_aliases", 1000, "alias coverage (KR/EN/JP/CN)"),
     ("supplements_catalog", 100, "canonical catalog rows"),
     ("evidence_cards",        8, "first-open evidence cards"),
-    ("retention_policy",      4, "retention rules (ocr_sessions / ai_explanations / etc)"),
+    ("retention_policy",      5, "retention rules (ocr_sessions / ai_explanations / adherence / etc)"),
 ]
 
 

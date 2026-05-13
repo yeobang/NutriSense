@@ -7,6 +7,7 @@ Coverage:
   4. _build_engine_input: derives missing_signals from snapshot state
   5. upsert_wearable_rollups: payload shape, count returned, exception path
   6. _load_metric_history: today vs history split by metric_date
+  7. source dedupe: same-day rows pick completeness, then source priority
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.schemas.recovery import WearableDailyRollup, WorkoutsSummary
 from app.services.recovery_service import (
     _baseline_snapshot,
     _build_engine_input,
+    _dedupe_metric_rows,
     _load_metric_history,
     _outlier_filtered,
     _percentile,
@@ -203,6 +205,43 @@ class TestUpsertWearableRollups:
 
 
 class TestLoadMetricHistory:
+    def test_dedupe_prefers_more_complete_row_then_source_priority(self):
+        rows = [
+            {
+                "metric_date": "2026-05-05",
+                "source": "apple_health_export_xml",
+                "sleep_hours": 7.0,
+                "resting_hr_bpm": None,
+                "hrv_sdnn_ms": None,
+            },
+            {
+                "metric_date": "2026-05-05",
+                "source": "garmin",
+                "sleep_hours": 6.8,
+                "resting_hr_bpm": 57,
+                "hrv_sdnn_ms": 48,
+            },
+            {
+                "metric_date": "2026-05-04",
+                "source": "garmin",
+                "sleep_hours": 6.5,
+                "resting_hr_bpm": 59,
+                "hrv_sdnn_ms": 46,
+            },
+            {
+                "metric_date": "2026-05-04",
+                "source": "apple_health",
+                "sleep_hours": 6.6,
+                "resting_hr_bpm": 60,
+                "hrv_sdnn_ms": 47,
+            },
+        ]
+
+        deduped = {row["metric_date"]: row for row in _dedupe_metric_rows(rows)}
+
+        assert deduped["2026-05-05"]["source"] == "garmin"
+        assert deduped["2026-05-04"]["source"] == "apple_health"
+
     def test_splits_today_vs_history_by_date(self):
         today = date(2026, 5, 5)
         rows = [

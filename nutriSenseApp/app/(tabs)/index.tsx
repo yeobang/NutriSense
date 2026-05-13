@@ -283,6 +283,18 @@ export default function DashboardScreen() {
           />
         </FadeIn>
 
+        <FadeIn index={6}>
+          <PressableScale onPress={() => router.push('/health-history')}>
+            <View style={styles.historyLink}>
+              <View style={styles.historyIcon}>
+                <Ionicons name="time-outline" size={18} color={Colors.primary} />
+              </View>
+              <Text style={styles.historyText}>Health history</Text>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+            </View>
+          </PressableScale>
+        </FadeIn>
+
         {/* Recent-state daily prompt (B008). Shown only when the user hasn't
             logged subjective state today AND hasn't dismissed today's prompt.
             Without this signal, the recovery engine's subjective_state_alignment
@@ -518,6 +530,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     marginTop: Spacing.lg,
   },
+
+  historyLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+  },
+  historyIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primaryMuted,
+  },
+  historyText: { ...Type.body16, color: Colors.textPrimary, flex: 1, fontWeight: '700' },
 
   sectionHeaderRow: {
     flexDirection: 'row',

@@ -60,6 +60,24 @@
 - **Why it matters**: 기능 개발 결과만 남기면 나중에 포트폴리오에서 중요한 판단 근거가 사라진다. 이 하네스는 여러 AI 에이전트가 같은 기준으로 개발 맥락을 남기게 하여, 제품 방향과 기술 선택의 연속성을 보존한다.
 - **Portfolio angle**: "AI 에이전트 여러 개를 단순 병렬로 쓰는 것이 아니라, 공유 문서/상태/역할/포트폴리오 로그로 운영 가능한 개발 시스템을 설계했다"는 사례로 확장할 수 있다.
 
+### 2026-05-13 - Wearable source dedupe and sync visibility
+
+- **Context**: B021 showed two operational gaps: duplicate wearable sources for the same day could feed recovery analysis unpredictably, and users could not see stale sync or no-wear gaps even though the tables already stored the signals.
+- **Decision**: Make backend source selection deterministic by choosing same-day rows by signal completeness, then source priority (`apple_health > garmin > apple_health_export_xml`). Extend the Health history screen with sync status and no-wear day visibility.
+- **Implementation evidence**: `backend-api/app/services/recovery_service.py`, `backend-api/tests/test_recovery_service.py`, `nutriSenseApp/hooks/useHealthHistory.ts`, `nutriSenseApp/app/health-history.tsx`
+- **Verification**: backend recovery service tests 19 passed; mobile TypeScript clean.
+- **Why it matters**: Recovery reads should not depend on database row ordering when multiple devices report the same day. Users also need to see when missing data is a device/sync gap rather than a body-state signal.
+- **Portfolio angle**: Shows a pragmatic reliability improvement: source conflict resolution and transparency for missing wearable data without waiting for the native HealthKit milestone.
+
+### 2026-05-13 - Health history and supplement adherence ledger
+
+- **Context**: B020 tracked a product maturity gap where recovery, wearable, and subjective-state history accumulated but was not visible, while supplement stack `active` state was being used as a proxy for actual daily intake.
+- **Decision**: Add a separate `supplement_adherence_logs` ledger, richer supplement metadata on `supplement_logs`, OCR label image retention, and a mobile `health-history` surface instead of overloading existing stack rows.
+- **Implementation evidence**: `supabase/migrations/20260513000200_b020_history_adherence.sql`, `supabase/migrations/20260513000300_b020_supplement_log_rpc_metadata.sql`, `nutriSenseApp/app/health-history.tsx`, `nutriSenseApp/hooks/useSupplementAdherenceToday.ts`, `nutriSenseApp/hooks/useHealthHistory.ts`, `backend-api/app/services/supplement_service.py`
+- **Verification**: backend targeted pytest 31 passed, mobile TypeScript clean, live Supabase verification 55/55 checks passed.
+- **Why it matters**: Longitudinal recovery value and adherence features need an audit-friendly daily record. This also unlocks future reminder/streak logic without confusing "this is in my stack" with "I took this today."
+- **Portfolio angle**: Shows the transition from MVP data capture to operational product memory: history visibility, editability, and a normalized event ledger that supports later habit mechanics.
+
 ### 2026-05-05 - Recovery + Evidence + Mobile test precision pass
 
 - **Context**: 2026-05-04 pivot 이후 recovery stream, Evidence Library, AI Condition Assistant, HealthKit/mobile scaffold가 한 번에 확장되면서 테스트 부채가 커졌다.
@@ -139,4 +157,3 @@
 - **Implementation evidence**: `docs/product/`, `AGENTS.md`, `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `.codex/skills/`, `backend-api/`, `supabase/`
 - **Why it matters**: 기능 구현 전 제품/에이전트 운영 체계를 먼저 만든 것이 이후 multi-tool harness와 portfolio log의 기반이 됐다.
 - **Portfolio angle**: 단순 앱 개발이 아니라, 제품 개발과 AI agent 협업을 위한 project operating system을 먼저 구축한 사례.
-

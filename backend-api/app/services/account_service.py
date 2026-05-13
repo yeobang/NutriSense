@@ -10,6 +10,7 @@ call so the route layer stays thin.
 Tables collected for export — every user-owned row visible to the user:
   - profiles                (1 row)
   - supplement_logs         (many)
+  - supplement_adherence_logs (many)
   - nutrient_entries        (many, joined via supplement_log_id)
   - wearable_daily_metrics  (many — multi-year wearable history)
   - recovery_summaries      (many)
@@ -44,6 +45,7 @@ logger = logging.getLogger(__name__)
 _EXPORT_TABLES: list[tuple[str, str]] = [
     ("profiles", "id"),
     ("supplement_logs", "user_id"),
+    ("supplement_adherence_logs", "user_id"),
     ("wearable_connections", "user_id"),
     ("wearable_daily_metrics", "user_id"),
     ("recovery_summaries", "user_id"),

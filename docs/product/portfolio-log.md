@@ -26,6 +26,41 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — B021 wearable source merge and sync visibility partial
+
+- **Decision**: Ship the code-owned B021 fixes first: deterministic same-day wearable source merge in the recovery analyzer, plus mobile visibility for stale sync, connection errors, and no-wear days.
+- **Rationale**: The recovery analyzer previously iterated all `wearable_daily_metrics` rows and whichever duplicate source appeared last could overwrite the day. That made Apple Watch / Garmin / export XML overlap non-deterministic. Separately, sync and no-wear gaps were already stored but invisible to the user.
+- **Verification**: backend `.venv` pytest `tests/test_recovery_service.py` = 19 passed; mobile `npx tsc --noEmit` clean.
+- **Remaining**: in-app Apple Health `export.xml` import is still CLI-only; it needs a separate file-picker + large XML parse/upload design.
+- **Owner**: codex
+- **Links**: `backend-api/app/services/recovery_service.py`, `backend-api/tests/test_recovery_service.py`, `nutriSenseApp/hooks/useHealthHistory.ts`, `nutriSenseApp/app/health-history.tsx`, `.claude/state/blockers.json`
+
+### 2026-05-13 — B020 health history and supplement adherence
+
+- **Decision**: Close B020 by adding the missing longitudinal product surface and data model: 90-day health history visibility, editable recent-state history, actual daily supplement intake records, richer supplement schedule/product metadata, and OCR label image retention on saved supplements.
+- **Rationale**: `supplement_logs.active` only represents stack intent; it cannot support adherence, streaks, or future reminder logic. Recovery and wearable rows also had value accumulating in Supabase without a user-facing history surface. B020 needed a small persistent ledger plus UI access instead of overloading existing tables.
+- **Verification**: backend `.venv` pytest `tests/test_supplement_service.py tests/test_routes_account.py` = 31 passed; mobile `npx tsc --noEmit` clean; live `supabase db push --linked --include-all` applied both B020 migrations; `scripts/verify-supabase-state.py` passed 55/55 checks.
+- **Owner**: codex
+- **Links**: `supabase/migrations/20260513000200_b020_history_adherence.sql`, `supabase/migrations/20260513000300_b020_supplement_log_rpc_metadata.sql`, `nutriSenseApp/app/health-history.tsx`, `nutriSenseApp/hooks/useSupplementAdherenceToday.ts`, `nutriSenseApp/hooks/useHealthHistory.ts`, `backend-api/app/schemas/supplement.py`, `backend-api/app/services/supplement_service.py`, `.claude/state/blockers.json`
+
+### 2026-05-13 — Push notification scheduler (B019 follow-up)
+
+- **Decision**: Build the recurring scheduler that calls `send_to_user()` — the piece B019 left as an open follow-up. Ship a portable Python module + CLI entry point so the operator can plug it into any cron mechanism (GitHub Actions, Fly machine cron, or pg_cron+http) without a hosting decision blocking the work. Three triggers wired now; the remaining two (`weekly_insights`, `streak`) need either a weekly cadence or an adherence ledger that doesn't exist yet — leaving the keys out of `TRIGGERS` is deliberate.
+- **What landed**:
+  - `backend-api/app/services/notification_scheduler.py` — `Candidate` + `TopicResult` dataclasses, `_is_in_quiet_hours()` (handles wrap-midnight, unknown-TZ-→-UTC fallback, empty window), three trigger scans, and `run_scheduler()` which bulk-loads prefs (one query, not N+1), applies topic-enabled + quiet-hours gates, calls `send_to_user()`, and returns an aggregated JSON summary `{topic: {scanned, eligible, sent, failed, skipped_disabled, skipped_quiet}}`. Never raises on per-user failure — the counters are the audit surface.
+  - Triggers:
+    - `daily_intake_reminder` — every user with the topic enabled gets one reminder per run.
+    - `sync_status` — `wearable_connections.last_synced_at` older than 24h; `NULL` last sync only counts as stale once the connection itself is >24h old (grace period for fresh connections).
+    - `caution_alert` — last 3 `recovery_summaries` (today + day-1 + day-2) all `recovery_status='strained'`. Today's row must exist (no stale fire) and any gap or non-strained day aborts.
+  - `backend-api/scripts/run_notification_scheduler.py` — CLI entry point with `--topics`, `--dry-run`, `--as-of` flags. Exit 0 even on per-user send failures (counters carry the truth); exit 2 only on hard config errors. Verified live against the linked Supabase: dry-run prints `{daily_intake_reminder, sync_status, caution_alert: {scanned: 0}}` as expected for the current empty-prefs state.
+  - `requirements.txt` — added `tzdata==2025.2` so quiet-hours TZ resolution is deterministic on Windows + slim Docker images (Python stdlib `zoneinfo` reads OS tzdata which isn't always present).
+  - 26 new pytest cases in `tests/test_notification_scheduler.py`: quiet-hours filter (simple, wrap-midnight, empty, unknown-TZ), each trigger's scan, `run_scheduler` end-to-end (topic-disabled skip, quiet-hours skip, eligible-→-sent, failed aggregation, unknown-topic raises, default-runs-all). Backend pytest 426/426 (was 400), 21 skipped (pre-existing).
+  - `docs/product/notification-scheduler.md` — operator-facing spec: trigger rules, output JSON, quiet-hours semantics, the three cron-mechanism options (GH Actions sample provided), gotchas (double-run = double-push today, no idempotency ledger yet, Korean copy lives next to triggers for one-pass safety-copy-review).
+- **Rationale**: Closing the explicit B019 follow-up keeps push notifications from being a "shipped but inert" feature. Portable module + CLI means we don't block on the same hosting decision (B004) that's holding production backend deployment — any place that can run `python scripts/run_notification_scheduler.py` (GH Actions free tier counts) is a viable cron host on day one.
+- **Open follow-ups** (intentional non-goals): per-send audit ledger; receipt polling (Expo ticket ≠ APNs/FCM delivery confirmation); `weekly_insights` + `streak` triggers; internal HTTP route for pg_cron+http integration; APNs/FCM key registration in EAS for production push delivery (separate from this backend work).
+- **Owner**: claude / mobile-ui collaboration (mobile side unchanged in this pass — backend + ops only).
+- **Links**: `backend-api/app/services/notification_scheduler.py`, `backend-api/scripts/run_notification_scheduler.py`, `backend-api/tests/test_notification_scheduler.py`, `docs/product/notification-scheduler.md`.
+
 ### 2026-05-13 — B019 push notification scaffolding (DB + backend + mobile, end-to-end)
 
 - **Decision**: Close B019 (settings.tsx had three local-state-only toggles; no DB, no backend, no token registration) with a full vertical: live migration + backend routes + mobile integration + tests. The recurring scheduler that actually FIRES notifications is a separate piece of work — out of scope for this commit and noted as a follow-up.

@@ -46,6 +46,12 @@ def _make_request(
     name: str = "Brand X Multivitamin",
     source: str = "ocr",
     frequency: str | None = "daily",
+    brand: str | None = None,
+    sku: str | None = None,
+    batch_number: str | None = None,
+    time_of_day: str | None = None,
+    with_food: bool | None = None,
+    every_other_day: bool = False,
     notes: str | None = None,
     entries: list[dict] | None = None,
 ) -> SupplementLogRequest:
@@ -75,6 +81,12 @@ def _make_request(
         name=name,
         source=source,
         frequency=frequency,
+        brand=brand,
+        sku=sku,
+        batch_number=batch_number,
+        time_of_day=time_of_day,
+        with_food=with_food,
+        every_other_day=every_other_day,
         notes=notes,
         nutrient_entries=[NutrientEntryInput(**e) for e in entries],
     )
@@ -147,6 +159,11 @@ class TestComputeRequestHash:
     def test_different_payload_different_hash(self):
         req_a = _make_request(name="Brand X")
         req_b = _make_request(name="Brand Y")
+        assert compute_request_hash(req_a) != compute_request_hash(req_b)
+
+    def test_metadata_changes_hash(self):
+        req_a = _make_request(brand="Brand A", time_of_day="08:00", with_food=True)
+        req_b = _make_request(brand="Brand B", time_of_day="08:00", with_food=True)
         assert compute_request_hash(req_a) != compute_request_hash(req_b)
 
     def test_returns_sha256_hex(self):
@@ -228,6 +245,32 @@ class TestCreateSupplementLogHappyPath:
         # Hash must be 64-char hex
         assert len(params["p_request_hash"]) == 64
         assert isinstance(params["p_nutrient_entries"], list)
+
+    async def test_rpc_called_with_metadata_params(self):
+        """B020 metadata is passed through to the RPC."""
+        supabase = _make_supabase_mock(rpc_return=_GOOD_RPC_DATA)
+        req = _make_request(
+            brand="Brand X",
+            sku="SKU-001",
+            batch_number="LOT-42",
+            time_of_day="08:30",
+            with_food=True,
+            every_other_day=True,
+        )
+
+        await create_supplement_log(
+            user_id="user-uuid-001",
+            request=req,
+            supabase=supabase,
+        )
+
+        _, params = supabase.rpc.call_args[0]
+        assert params["p_brand"] == "Brand X"
+        assert params["p_sku"] == "SKU-001"
+        assert params["p_batch_number"] == "LOT-42"
+        assert params["p_time_of_day"] == "08:30"
+        assert params["p_with_food"] is True
+        assert params["p_every_other_day"] is True
 
     async def test_ocr_session_status_populated(self):
         """When ocr_session_id is provided, ocr_session_status reflects RPC response."""

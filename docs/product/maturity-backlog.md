@@ -1,4 +1,4 @@
-# Maturity backlog — 3년 운영 가정 회원/건강 데이터 갭
+﻿# Maturity backlog — 3년 운영 가정 회원/건강 데이터 갭
 
 > Created 2026-05-11 from a full audit of the member-management / health-data / wearable-persistence / supplement-tracking surface. The blocker entries `B015` ~ `B023` in `.claude/state/blockers.json` are the high-signal "do this" list; this file is the **detailed dimensional view** that each blocker points back to.
 
@@ -6,6 +6,11 @@ Each dimension below has two sections:
 
 - **현재**: what exists today, with file paths.
 - **갭**: what's missing for a 3-year-old mature product, with linked blocker id where appropriate.
+
+## Status updates
+
+- 2026-05-13: `B020` closed. Added health history visibility, editable recent-state history, `supplement_adherence_logs`, supplement schedule/product metadata, and OCR label image retention.
+- 2026-05-13: `B021` partially reduced. Backend recovery reads now dedupe same-day wearable source rows by signal completeness, then source priority. Health history surfaces stale sync, connection error, and recent no-wear days. Remaining B021 scope: in-app Apple Health `export.xml` import flow.
 
 ---
 

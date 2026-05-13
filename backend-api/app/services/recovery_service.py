@@ -67,6 +67,70 @@ BASELINE_WINDOW_DAYS = 28
 TRAINING_LOAD_WINDOW_DAYS = 7
 
 
+_SOURCE_PRIORITY = {
+    # Native app sync is freshest and user-local-day aware.
+    "apple_health": 0,
+    # Garmin is a real device source, but may overlap Apple Watch days.
+    "garmin": 1,
+    # Export XML is useful for backfill, but should not override live sync.
+    "apple_health_export_xml": 2,
+}
+
+_ROLLUP_SIGNAL_KEYS = (
+    "sleep_hours",
+    "deep_sleep_hours",
+    "rem_sleep_hours",
+    "core_sleep_hours",
+    "resting_hr_bpm",
+    "hr_p10_bpm",
+    "hr_p50_bpm",
+    "hr_p90_bpm",
+    "hrv_sdnn_ms",
+    "respiration_rate",
+    "training_load_7d",
+)
+
+
+def _row_signal_count(row: dict) -> int:
+    """Number of non-null signal columns in a wearable_daily_metrics row."""
+    return sum(1 for key in _ROLLUP_SIGNAL_KEYS if row.get(key) is not None)
+
+
+def _source_priority(source: str | None) -> int:
+    return _SOURCE_PRIORITY.get(source or "", 99)
+
+
+def _dedupe_metric_rows(rows: list[dict]) -> list[dict]:
+    """
+    Collapse multiple source rows for the same metric_date into one row.
+
+    Selection rule:
+      1. prefer the row with more populated signal columns
+      2. tie-break by source priority: apple_health > garmin > export_xml
+      3. preserve first-seen order for fully identical rows
+
+    This keeps a Garmin row from overwriting Apple Watch data arbitrarily
+    while still allowing Garmin to fill a day when it has more complete data.
+    """
+    chosen: dict[str, dict] = {}
+    for row in rows:
+        metric_date = row.get("metric_date")
+        if not metric_date:
+            continue
+        current = chosen.get(metric_date)
+        if current is None:
+            chosen[metric_date] = row
+            continue
+        row_key = (_row_signal_count(row), -_source_priority(row.get("source")))
+        current_key = (
+            _row_signal_count(current),
+            -_source_priority(current.get("source")),
+        )
+        if row_key > current_key:
+            chosen[metric_date] = row
+    return list(chosen.values())
+
+
 # ---------------------------------------------------------------------------
 # Wearable rollup ingest
 # ---------------------------------------------------------------------------
@@ -233,7 +297,7 @@ def _load_metric_history(
     window_start = as_of - timedelta(days=BASELINE_WINDOW_DAYS)
     rows = (
         supabase.table("wearable_daily_metrics")
-        .select("metric_date, sleep_hours, deep_sleep_hours, rem_sleep_hours, "
+        .select("source, metric_date, sleep_hours, deep_sleep_hours, rem_sleep_hours, "
                 "core_sleep_hours, resting_hr_bpm, hr_p10_bpm, hr_p50_bpm, "
                 "hr_p90_bpm, hrv_sdnn_ms, respiration_rate, training_load_7d")
         .eq("user_id", user_id)
@@ -262,7 +326,7 @@ def _load_metric_history(
     history_values: dict[str, list[Optional[float]]] = {k: [] for k in today_values}
     recent_values: dict[str, list[Optional[float]]] = {k: [] for k in today_values}
 
-    for r in rows:
+    for r in _dedupe_metric_rows(rows):
         is_today = r["metric_date"] == today_iso
         in_recent = (
             not is_today

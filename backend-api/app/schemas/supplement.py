@@ -62,6 +62,34 @@ class SupplementLogRequest(BaseModel):
         None,
         description="Intake frequency",
     )
+    brand: str | None = Field(
+        None,
+        max_length=120,
+        description="Optional user-entered brand/manufacturer label",
+    )
+    sku: str | None = Field(
+        None,
+        max_length=120,
+        description="Optional product SKU or store identifier",
+    )
+    batch_number: str | None = Field(
+        None,
+        max_length=120,
+        description="Optional product lot/batch number",
+    )
+    time_of_day: str | None = Field(
+        None,
+        pattern=r"^\d{2}:\d{2}(:\d{2})?$",
+        description="Optional intended intake time, HH:MM or HH:MM:SS",
+    )
+    with_food: bool | None = Field(
+        None,
+        description="Optional intended intake instruction",
+    )
+    every_other_day: bool = Field(
+        False,
+        description="True when intended schedule is every other day",
+    )
     notes: str | None = Field(None, description="Free-text user notes")
     source: Literal["ocr", "manual"] = Field(
         description="Entry origin: 'ocr' for label-scan flow, 'manual' for typed entry"

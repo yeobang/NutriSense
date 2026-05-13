@@ -111,6 +111,13 @@ export interface Database {
           quantity: number | null;
           unit: 'mg' | 'mcg' | 'IU' | 'g' | null;
           frequency: 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null;
+          brand: string | null;
+          sku: string | null;
+          batch_number: string | null;
+          time_of_day: string | null;
+          with_food: boolean | null;
+          every_other_day: boolean;
+          label_image_path: string | null;
           notes: string | null;
           source: 'ocr' | 'manual';
           created_at: string;
@@ -125,6 +132,13 @@ export interface Database {
           quantity?: number | null;
           unit?: 'mg' | 'mcg' | 'IU' | 'g' | null;
           frequency?: 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null;
+          brand?: string | null;
+          sku?: string | null;
+          batch_number?: string | null;
+          time_of_day?: string | null;
+          with_food?: boolean | null;
+          every_other_day?: boolean;
+          label_image_path?: string | null;
           notes?: string | null;
           source?: 'ocr' | 'manual';
           created_at?: string;
@@ -136,7 +150,48 @@ export interface Database {
           quantity?: number | null;
           unit?: 'mg' | 'mcg' | 'IU' | 'g' | null;
           frequency?: 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null;
+          brand?: string | null;
+          sku?: string | null;
+          batch_number?: string | null;
+          time_of_day?: string | null;
+          with_food?: boolean | null;
+          every_other_day?: boolean;
+          label_image_path?: string | null;
           notes?: string | null;
+          updated_at?: string;
+        };
+      };
+
+      supplement_adherence_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          supplement_log_id: string;
+          log_date: string;
+          taken: boolean;
+          taken_at: string | null;
+          skipped_reason: string | null;
+          note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          supplement_log_id: string;
+          log_date?: string;
+          taken?: boolean;
+          taken_at?: string | null;
+          skipped_reason?: string | null;
+          note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          taken?: boolean;
+          taken_at?: string | null;
+          skipped_reason?: string | null;
+          note?: string | null;
           updated_at?: string;
         };
       };
@@ -204,6 +259,104 @@ export interface Database {
           unit?: 'mg' | 'mcg' | 'IU' | 'g' | null;
           // source_text and match_confidence are immutable — never update
         };
+      };
+
+      recent_state_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          fatigue: boolean;
+          poor_sleep: boolean;
+          stress: boolean;
+          stomach_discomfort: boolean;
+          soreness: boolean;
+          low_appetite: boolean;
+          custom_note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          fatigue?: boolean;
+          poor_sleep?: boolean;
+          stress?: boolean;
+          stomach_discomfort?: boolean;
+          soreness?: boolean;
+          low_appetite?: boolean;
+          custom_note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          fatigue?: boolean;
+          poor_sleep?: boolean;
+          stress?: boolean;
+          stomach_discomfort?: boolean;
+          soreness?: boolean;
+          low_appetite?: boolean;
+          custom_note?: string | null;
+        };
+      };
+
+      wearable_daily_metrics: {
+        Row: {
+          id: string;
+          user_id: string;
+          source: string;
+          metric_date: string;
+          sleep_hours: number | null;
+          deep_sleep_hours: number | null;
+          rem_sleep_hours: number | null;
+          core_sleep_hours: number | null;
+          resting_hr_bpm: number | null;
+          hr_p10_bpm: number | null;
+          hr_p50_bpm: number | null;
+          hr_p90_bpm: number | null;
+          hrv_sdnn_ms: number | null;
+          respiration_rate: number | null;
+          workouts_summary: Json;
+          training_load_7d: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+      };
+
+      wearable_connections: {
+        Row: {
+          id: string;
+          user_id: string;
+          source: string;
+          scope_status: Json;
+          last_synced_at: string | null;
+          last_attempted_at: string | null;
+          last_error: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+      };
+
+      recovery_summaries: {
+        Row: {
+          id: string;
+          user_id: string;
+          as_of: string;
+          recovery_status: 'strained' | 'balanced' | 'fresh' | 'insufficient_data';
+          uncertainty_level: 'low' | 'medium' | 'high';
+          caution_signals: Json;
+          suggested_focus_areas: string[];
+          subjective_state_alignment: string;
+          missing_data_warnings: string[];
+          suggested_evidence_topics: string[];
+          input_snapshot: Json;
+          rules_version: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
       };
 
       analysis_runs: {

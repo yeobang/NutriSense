@@ -8,7 +8,7 @@
  * Triggers: home tab daily prompt, or before any AI Condition Assistant call
  * that hasn't already received recent state for today.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -52,7 +52,7 @@ export default function RecentStateCaptureScreen() {
   // Detect whether today already has a row — if yes the save handler
   // updates that row instead of inserting a duplicate.
   const { todayRowId } = useRecentStateToday();
-  const params = useLocalSearchParams<{ next?: string }>();
+  const params = useLocalSearchParams<{ next?: string; recentStateId?: string }>();
   const [selected, setSelected] = useState<Record<StateKey, boolean>>({
     fatigue: false,
     poor_sleep: false,
@@ -64,6 +64,31 @@ export default function RecentStateCaptureScreen() {
   const [saving, setSaving] = useState(false);
 
   const isKo = language === 'ko';
+  const editRowId = params.recentStateId as string | undefined;
+
+  useEffect(() => {
+    if (!user || !editRowId) return;
+    let active = true;
+    (supabase.from('recent_state_logs') as any)
+      .select('fatigue, poor_sleep, stress, soreness, low_appetite, custom_note')
+      .eq('user_id', user.id)
+      .eq('id', editRowId)
+      .maybeSingle()
+      .then(({ data, error }: { data: any; error: any }) => {
+        if (!active || error || !data) return;
+        setSelected({
+          fatigue: Boolean(data.fatigue),
+          poor_sleep: Boolean(data.poor_sleep),
+          stress: Boolean(data.stress),
+          soreness: Boolean(data.soreness),
+          low_appetite: Boolean(data.low_appetite),
+        });
+        setNote(data.custom_note ?? '');
+      });
+    return () => {
+      active = false;
+    };
+  }, [editRowId, user]);
 
   const toggle = (k: StateKey) => setSelected((s) => ({ ...s, [k]: !s[k] }));
 
@@ -87,7 +112,13 @@ export default function RecentStateCaptureScreen() {
       // this branch, opening the screen twice on the same day would create
       // two rows and the engine would average / pick the wrong one.
       let dbError: any = null;
-      if (todayRowId) {
+      if (editRowId) {
+        const { error: updateError } = await (supabase.from('recent_state_logs') as any)
+          .update(payload)
+          .eq('id', editRowId)
+          .eq('user_id', user.id);
+        dbError = updateError;
+      } else if (todayRowId) {
         const { error: updateError } = await (supabase.from('recent_state_logs') as any)
           .update(payload)
           .eq('id', todayRowId);
@@ -103,16 +134,18 @@ export default function RecentStateCaptureScreen() {
       // without waiting for the nightly cron. Best-effort: failures are
       // logged but don't block the user from leaving the screen — the
       // backend's nightly run will pick the row up regardless.
-      try {
-        await triggerRecoveryAnalyze(session, {
-          fatigue: selected.fatigue,
-          poor_sleep: selected.poor_sleep,
-          stress: selected.stress,
-          soreness: selected.soreness,
-          low_appetite: selected.low_appetite,
-        });
-      } catch (analyzeError) {
-        console.warn('[recent-state] analyze trigger failed (non-blocking):', analyzeError);
+      if (!editRowId) {
+        try {
+          await triggerRecoveryAnalyze(session, {
+            fatigue: selected.fatigue,
+            poor_sleep: selected.poor_sleep,
+            stress: selected.stress,
+            soreness: selected.soreness,
+            low_appetite: selected.low_appetite,
+          });
+        } catch (analyzeError) {
+          console.warn('[recent-state] analyze trigger failed (non-blocking):', analyzeError);
+        }
       }
       // Route back. Default: home tab.
       const nextRoute = (params.next as string) || '/(tabs)';
