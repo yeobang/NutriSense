@@ -51,6 +51,8 @@ export default function SupplementsScreen() {
   const filtered = logs.filter(s =>
     s.name.toLowerCase().includes(search.toLowerCase())
   );
+  const remainingCount = Math.max(logs.length - takenCount, 0);
+  const multiIngredientCount = logs.filter((log) => log.nutrient_entries.length > 1).length;
 
   const CATEGORIES = [t.supplements.all, t.supplements.vitamins, t.supplements.minerals, t.supplements.fattyAcids, t.supplements.digestive];
 
@@ -80,6 +82,27 @@ export default function SupplementsScreen() {
           <Text style={styles.progressText}>{isLoading || adherenceLoading ? '…' : `${takenCount}`}</Text>
         </View>
       </LinearGradient>
+
+      <View style={styles.summaryRow}>
+        <StackStat
+          icon="checkbox-outline"
+          label="오늘 복용"
+          value={isLoading || adherenceLoading ? '...' : `${takenCount}/${logs.length}`}
+          tone="primary"
+        />
+        <StackStat
+          icon="time-outline"
+          label="남은 항목"
+          value={isLoading || adherenceLoading ? '...' : `${remainingCount}`}
+          tone="warning"
+        />
+        <StackStat
+          icon="layers-outline"
+          label="복합 제품"
+          value={isLoading ? '...' : `${multiIngredientCount}`}
+          tone="muted"
+        />
+      </View>
 
       {/* Search */}
       <View style={styles.searchContainer}>
@@ -129,7 +152,19 @@ export default function SupplementsScreen() {
           </>
         ) : (
           <>
-            <Text style={styles.listCount}>{filtered.length} {t.supplements.count}</Text>
+            <View style={styles.listHeaderRow}>
+              <View>
+                <Text style={styles.listTitle}>내 보충제 스택</Text>
+                <Text style={styles.listCount}>{filtered.length} {t.supplements.count}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.analysisBtn}
+                onPress={() => router.push('/(tabs)/analysis')}
+              >
+                <Ionicons name="analytics-outline" size={14} color={Colors.primary} />
+                <Text style={styles.analysisBtnText}>분석</Text>
+              </TouchableOpacity>
+            </View>
             {filtered.map(log => {
               const firstEntry = log.nutrient_entries[0];
               const dose = firstEntry
@@ -222,6 +257,30 @@ function MetaTag({ icon, text }: { icon: any; text: string }) {
   );
 }
 
+function StackStat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  tone: 'primary' | 'warning' | 'muted';
+}) {
+  const color =
+    tone === 'primary' ? Colors.primary :
+    tone === 'warning' ? Colors.warning :
+    Colors.textSecondary;
+  return (
+    <View style={styles.stackStat}>
+      <Ionicons name={icon} size={17} color={color} />
+      <Text style={styles.stackStatValue}>{value}</Text>
+      <Text style={styles.stackStatLabel}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: {
@@ -263,6 +322,23 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
   },
   progressText: { fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.8)' },
+  summaryRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    backgroundColor: Colors.surface,
+  },
+  stackStat: {
+    flex: 1,
+    padding: Spacing.sm,
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: BorderRadius.md,
+    gap: 3,
+  },
+  stackStatValue: { ...Typography.headingSmall, color: Colors.textPrimary },
+  stackStatLabel: { ...Typography.caption, color: Colors.textTertiary },
   searchContainer: {
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
@@ -312,7 +388,24 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     paddingBottom: 100,
   },
-  listCount: { ...Typography.bodySmall, color: Colors.textTertiary, marginBottom: Spacing.sm },
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  listTitle: { ...Typography.headingSmall, color: Colors.textPrimary },
+  listCount: { ...Typography.bodySmall, color: Colors.textTertiary, marginTop: 2 },
+  analysisBtn: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.primaryMuted,
+  },
+  analysisBtnText: { ...Typography.labelMedium, color: Colors.primary },
   suppCard: {
     flexDirection: 'row',
     alignItems: 'center',
