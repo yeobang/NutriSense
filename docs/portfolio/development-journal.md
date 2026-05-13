@@ -4,6 +4,15 @@
 
 ## Entries
 
+### 2026-05-13 - UI/UX clarification pass: hidden product progress made visible
+
+- **Context**: Backend, Supabase, recovery history, and supplement adherence work had advanced, but the visible mobile app still felt mostly unchanged. The user feedback was that it was hard to tell what had improved or what was being built.
+- **Decision**: Treat the next pass as product communication, not just styling. Home now explains the daily recovery read in concrete chunks; Health history exposes accumulated recovery/sync/no-wear data; Supplements summarizes stack/adherence state; empty/loading/error states share one visual pattern; Korean health copy is readable and conservative.
+- **Implementation evidence**: commits `e262dd9`, `3e27ff0`, `74d0980`, `fd67bdf`, `f063829`; files `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/app/health-history.tsx`, `nutriSenseApp/app/(tabs)/supplements.tsx`, `nutriSenseApp/app/recent-state-capture.tsx`, `nutriSenseApp/components/shared/StateBlock.tsx`.
+- **Verification**: `nutriSenseApp` `npx tsc --noEmit` clean; `git diff --check` clean for touched UI files.
+- **Why it matters**: A health-adjacent product cannot rely on hidden infrastructure progress. The user needs to see what the app knows, what it does not know, and what action is safe to take next.
+- **Portfolio angle**: Shows a pragmatic UX rescue pass: turning backend capability into visible user trust signals while preserving safety-copy constraints.
+
 ### 2026-05-11 - 라이브 시드: 실제 Apple Health 7년치(2,621일) 데이터를 원격 Supabase로 적재
 
 - **Context**: 별도 PC에서 머지된 `seed-wearable-from-export.py` 워크플로(`docs/prompts/seed-wearable-from-export.md`)를 이 PC에서 그대로 실행. 모바일 회복 카드가 demo 폴백이 아니라 실제 사용자의 7년치 Apple Health 데이터로 분석되도록 만드는 게 목표.

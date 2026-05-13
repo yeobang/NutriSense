@@ -22,6 +22,15 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Last Completed Work (2026-05-13)
 
+**2026-05-13 UI/UX clarification pass**
+
+- Completed the requested 5-step UI/UX pass with one commit per step after the B020/B021 baseline commit.
+- Home now has an explicit "today's check" card that answers body state, possible explanation, supplement stack status, next check, and safe reference-only framing.
+- Health history now has top-level summary stats, timeline-style recovery/recent-state rows, Korean labels, and common loading/error states.
+- Supplements now has stack summary stats, adherence count, analysis entry, Korean metadata labels, and a reusable empty/error state surface.
+- Recent-state capture and visible Korean product copy were repaired so health copy is readable and avoids diagnosis/treatment framing.
+- Verification: mobile `npx tsc --noEmit` clean; `git diff --check` clean for touched UI files.
+
 **2026-05-13 B021 wearable source merge + sync visibility partial**
 
 - Backend recovery analyzer now dedupes same-day `wearable_daily_metrics` rows deterministically: more complete signal row wins, then source priority `apple_health > garmin > apple_health_export_xml`.
@@ -138,12 +147,13 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
-2. Decide production backend hosting (B004) and cut `EXPO_PUBLIC_BACKEND_API_URL` over from the quick tunnel.
-3. Secure reviewer pool / compensation decision for B014 so B005 rules and evidence cards can be formally reviewed.
-4. Complete B010: install native HealthKit dependencies, produce an EAS iOS dev build, and replace the HealthKit permission stub with the real native call.
-5. Finish B021's remaining import scope: design an in-app Apple Health `export.xml` flow with file picker, large XML parse/upload strategy, and user feedback for long-running imports.
-6. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/` and configure mobile Detox or equivalent Expo E2E harness for T3.4.
+1. Run a device/simulator visual QA pass on Home, Health history, Supplements, and Recent-state capture to catch spacing or text wrapping issues after the UI/UX clarification pass.
+2. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
+3. Decide production backend hosting (B004) and cut `EXPO_PUBLIC_BACKEND_API_URL` over from the quick tunnel.
+4. Secure reviewer pool / compensation decision for B014 so B005 rules and evidence cards can be formally reviewed.
+5. Complete B010: install native HealthKit dependencies, produce an EAS iOS dev build, and replace the HealthKit permission stub with the real native call.
+6. Finish B021's remaining import scope: design an in-app Apple Health `export.xml` flow with file picker, large XML parse/upload strategy, and user feedback for long-running imports.
+7. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/` and configure mobile Detox or equivalent Expo E2E harness for T3.4.
 
 ---
 

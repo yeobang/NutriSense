@@ -13,6 +13,6 @@
   "last_completed_step": {
     "date": "2026-05-13",
     "owner": "codex",
-    "summary": "B021 partial pass shipped: backend recovery analyzer now deterministically dedupes same-day wearable_daily_metrics rows by signal completeness, then source priority (apple_health > garmin > apple_health_export_xml), avoiding arbitrary Apple Watch/Garmin/export overwrite in baseline inputs. Mobile Health history now reads wearable_connections and surfaces sync status, last_error, stale >24h state, plus recent no-wear days from missing wearable_daily_metrics rows. Verification: backend .venv pytest tests/test_recovery_service.py 19 passed; mobile npx tsc --noEmit clean. B021 remains open only for the in-app Apple Health export.xml import flow, which needs a separate file-picker + large XML parse/upload design; open blockers remain B004, B005, B010, B014, B021, B022, B023."
+    "summary": "UI/UX clarification pass shipped in five step commits: home now answers the daily recovery read more explicitly, Health history has summary/timeline/state surfaces, Supplements has a stack overview with adherence and analysis entry, shared StateBlock standardizes empty/loading/error states, and broken Korean health/supplement copy was repaired with conservative reference-only wording. Verification: nutriSenseApp npx tsc --noEmit clean and git diff --check clean for touched files. Open blockers unchanged: B004, B005, B010, B014, B021, B022, B023."
   }
 }

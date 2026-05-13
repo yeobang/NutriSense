@@ -26,6 +26,14 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — UI/UX clarification pass for recovery and stack surfaces
+
+- **Decision**: Ship a five-step mobile UI/UX clarification pass: explicit daily recovery summary on Home, clearer Health history timeline, stack overview on Supplements, reusable empty/loading/error states, and repaired Korean product copy.
+- **Rationale**: The product had meaningful backend and data-model progress, but the visible app did not make that progress obvious to the user. The pass turns hidden recovery/history/adherence work into scannable surfaces without adding new medical claims.
+- **Verification**: `nutriSenseApp` `npx tsc --noEmit` clean; `git diff --check` clean for touched UI files.
+- **Owner**: codex
+- **Links**: `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/app/health-history.tsx`, `nutriSenseApp/app/(tabs)/supplements.tsx`, `nutriSenseApp/app/recent-state-capture.tsx`, `nutriSenseApp/components/shared/StateBlock.tsx`
+
 ### 2026-05-13 — B021 wearable source merge and sync visibility partial
 
 - **Decision**: Ship the code-owned B021 fixes first: deterministic same-day wearable source merge in the recovery analyzer, plus mobile visibility for stale sync, connection errors, and no-wear days.
