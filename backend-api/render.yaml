@@ -1,0 +1,36 @@
+# Render Blueprint for the NutriSense FastAPI backend (B004 candidate).
+# `render.yaml` lets one click stand up the service from this repo.
+
+services:
+  - type: web
+    name: nutrisense-backend
+    runtime: docker
+    region: singapore  # Render's closest region to KR; switch to seoul if/when added.
+    plan: starter      # 512 MB RAM / 0.5 CPU — bump to standard for production load.
+    rootDir: backend-api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true   # deploy every push to main
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: PORT
+        value: 8000
+      # Secrets — set in Render dashboard, NOT here. Listed so the contract
+      # is visible in the Blueprint and a fresh project knows what to set.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS_JSON
+        sync: false
+      - key: OCR_HIGH_CONFIDENCE_THRESHOLD
+        value: "0.85"
+      - key: OCR_LOW_CONFIDENCE_THRESHOLD
+        value: "0.70"
+      - key: ANALYSIS_RULES_VERSION
+        value: "1.0.0"

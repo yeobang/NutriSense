@@ -1,0 +1,54 @@
+# Fly.io Machine config for the NutriSense FastAPI backend (B004 candidate).
+# Run from this directory: `fly launch --no-deploy` to register the app, then
+# `fly deploy` after secrets are set. App name and primary region must be
+# adjusted for the actual project.
+
+app           = "nutrisense-backend"
+primary_region = "nrt"  # Tokyo — closest to KR users; switch to icn when Fly opens Seoul.
+kill_signal    = "SIGINT"
+kill_timeout   = "30s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  LOG_LEVEL = "INFO"
+  PORT = "8000"
+
+# All secrets are set via `fly secrets set` — never committed.
+# Required: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY,
+#           GOOGLE_APPLICATION_CREDENTIALS_JSON (the file's contents, NOT a path)
+#           OCR_HIGH_CONFIDENCE_THRESHOLD, OCR_LOW_CONFIDENCE_THRESHOLD,
+#           ANALYSIS_RULES_VERSION
+# Setup script writes the JSON contents to /tmp/gcp.json on boot — see
+# `docs/product/backend-deployment.md` for the snippet.
+
+[http_service]
+  internal_port       = 8000
+  force_https         = true
+  auto_stop_machines  = "stop"  # scale to zero when idle (cheaper)
+  auto_start_machines = true
+  min_machines_running = 0
+  processes           = ["app"]
+
+  [http_service.concurrency]
+    type       = "requests"
+    soft_limit = 25
+    hard_limit = 50
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval     = "30s"
+    method       = "GET"
+    timeout      = "5s"
+    path         = "/health"
+
+[[vm]]
+  size        = "shared-cpu-1x"
+  memory      = "512mb"
+  cpu_kind    = "shared"
+  cpus        = 1
+
+[deploy]
+  release_command = ""  # add `python -m alembic upgrade head` if/when alembic is wired
