@@ -26,6 +26,26 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — Triple blocker pass: B006 closed, B005 + B004 made executable
+
+- **Decision**: Push through the three blockers that had been "external" but were actually mostly waiting on a single piece of engineering work to make the external part trivial.
+- **B006 — closed**:
+  - `scripts/translate-missing-aliases.py` (stdlib-only Python). Pulls canonicals from Supabase, finds ones missing any of `ko/ja/zh`, asks Gemini 2.5 Flash for all three languages in one batched call (responseMimeType: application/json + temperature 0.2 for stable output), then inserts via PostgREST with `Prefer: resolution=ignore-duplicates` so re-runs are safe.
+  - Live run today: 48 canonicals translated, 144 alias rows inserted (48 × 3). `ingredient_aliases` count went 1128 → 1272. Gap analysis after insert: **0** canonicals still missing any language.
+  - `scripts/verify-supabase-state.py` re-ran cleanly afterward (49/49 still passes).
+- **B005 — reviewer-ready packet (real sign-off still external)**:
+  - `scripts/build-rules-review-packet.py` reads the four `1.0.0-{kdca,nih,cns,mhlw}.json` files and emits `docs/product/rules-review-packet.md` (656 lines): 20 nutrients × 4 sources, per-life-stage Reference Intake + Upper Limit side by side, interaction summary, then a marking sheet (☐ per (nutrient, source)) + sign-off block + `_meta` JSON template for capturing the reviewer + bumping `rules_version` to `1.0.1` / `status: stable`.
+  - Promotion to `stable` is now a sign-and-bump flow. Real sign-off is still gated on B014 (reviewer pool) — the packet is what makes the review actually possible.
+- **B004 — host-portable container + two Blueprints**:
+  - `backend-api/Dockerfile` — multi-stage, Python 3.11-slim, non-root user, honors `$PORT` so the same image runs on Fly.io / Render / Cloud Run / Railway. `.dockerignore` keeps `venv/`, `.env*`, the GCP service-account JSON, tests, and caches out.
+  - `backend-api/fly.toml` — Tokyo region, `auto_stop_machines = "stop"`, healthcheck on `/health`, shared-cpu-1x / 512 MB.
+  - `backend-api/render.yaml` — Singapore region, `starter` plan Blueprint, env-var contract listed (`sync: false` for the 4 secrets).
+  - `docs/product/backend-deployment.md` — cost / region / latency comparison matrix (Fly vs Render vs Cloud Run), per-host deploy commands, env-var contract table, pre-flight checklist for cutting `EXPO_PUBLIC_BACKEND_API_URL` over from the Cloudflare quick tunnel.
+  - Backend imports verified locally from the venv (`from app.main import app` → 24 routes loaded). Hosting decision itself still owned outside engineering.
+- **Why these three together**: same shape — each looked "blocked on someone else" but most of the surface area was actually engineering scaffolding that lets the external part be a one-step decision. Now: B006 done, B005 reduced to "find a pharmacist", B004 reduced to "pick a host + set 4 secrets".
+- **Owner**: Claude (this PC).
+- **Links**: commits `eeb37b1` (B006), `1998b0e` (B005), `f067e9f` (B004). Files: `scripts/translate-missing-aliases.py`, `scripts/build-rules-review-packet.py`, `docs/product/rules-review-packet.md`, `backend-api/{Dockerfile,.dockerignore,fly.toml,render.yaml}`, `docs/product/backend-deployment.md`.
+
 ### 2026-05-13 — State hygiene: B011 / B012 / B013 moved to resolved_blockers
 
 - **Decision**: Reconcile the remaining drift in `.claude/state/blockers.json` — B011 (wearable/recovery/evidence schema migrations applied 2026-05-05), B012 (recovery analysis engine implemented 2026-05-04 with 23 unit tests + 3 routes registered + home-tab wired), and B013 (Evidence Library seeded 2026-05-05 with 8 first-open cards) had all carried RESOLVED-style description text for over a week but were still in `open_blockers`.

@@ -4,31 +4,21 @@
       "id": "B004",
       "phase": 2,
       "severity": "blocking",
-      "description": "Production backend deployment target is not decided. Local mobile testing currently uses Cloudflare quick tunnel via backend-api/start.bat; production target must be selected and documented before release.",
+      "description": "Production backend deployment target still external (which host gets the credit-card), but the engineering side is no longer the blocker. Container image + 2 host-specific configs landed 2026-05-13: backend-api/Dockerfile (multi-stage, non-root, honors $PORT — same image runs on Fly/Render/Cloud Run/Railway), backend-api/fly.toml (Tokyo, auto-stop), backend-api/render.yaml (Singapore Blueprint). docs/product/backend-deployment.md has the cost/region/latency comparison matrix, env-var contract, per-host how-to, and pre-flight checklist for cutting EXPO_PUBLIC_BACKEND_API_URL over from the Cloudflare quick tunnel. Decision still owned outside engineering.",
       "owner": "portfolio-ops",
       "logged_at": "2026-04-11",
-      "source": "docs/product/engineering-harness.md",
-      "updated_at": "2026-05-02"
+      "source": "docs/product/backend-deployment.md, backend-api/Dockerfile",
+      "updated_at": "2026-05-13"
     },
     {
       "id": "B005",
       "phase": 2,
       "severity": "blocking",
-      "description": "Per-source reference files now exist for KDCA, NIH, CNS, and MHLW, selected by profiles.reference_source with kdca default. All remain status=provisional_bootstrap and require medical/safety review before stable promotion.",
+      "description": "Per-source reference files for KDCA / NIH / CNS / MHLW remain status=provisional_bootstrap until a credentialed reviewer signs off. Reviewer-ready packet generated 2026-05-13: docs/product/rules-review-packet.md (656 lines, 20 nutrients x 4 sources, per-life-stage RI + UL side by side, marking sheet + sign-off block) + scripts/build-rules-review-packet.py to keep it in sync when rule files change. Promotion to stable is now a sign-and-bump flow gated only on B014 (reviewer pool).",
       "owner": "analysis-engine",
       "logged_at": "2026-04-11",
-      "source": "docs/product/engine-rules.md",
-      "updated_at": "2026-05-02"
-    },
-    {
-      "id": "B006",
-      "phase": 2,
-      "severity": "non_blocking_for_mvp",
-      "description": "Catalog alias coverage is substantially improved: ~158 canonicals and 1100+ aliases after DSLD enrichment and KR/JP/CN translation batch. Remaining work: translate the 47 canonicals left after Gemini daily quota was reached, then continue ongoing curation from real OCR corrections.",
-      "owner": "normalization-agent",
-      "logged_at": "2026-04-15",
-      "source": "docs/product/domain-model.md",
-      "updated_at": "2026-05-02"
+      "source": "docs/product/rules-review-packet.md, scripts/build-rules-review-packet.py",
+      "updated_at": "2026-05-13"
     },
     {
       "id": "B010",
@@ -187,6 +177,11 @@
       "id": "B013",
       "description": "Evidence Library seeded 2026-05-05 with 8 first-open cards (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to review_status=reviewed via a placeholder reviewer row so AI Condition Assistant can retrieve them; 4 stay draft. Live e2e verified: AI explain cites 3 reviewed cards. The 30-card draft expansion landed in migration 20260510000200 (queue now 34 draft rows). Promoting the remaining drafts through review is gated on B014 (real reviewer pool) and tracked there — not a separate blocker.",
       "resolved_at": "2026-05-05"
+    },
+    {
+      "id": "B006",
+      "description": "Catalog alias coverage closed 2026-05-13. The 48 canonicals that had been waiting since the Gemini free-tier quota exhausted were translated in one batched call (Gemini 2.5 Flash, single request, structured-JSON response) and inserted via PostgREST with Prefer: resolution=ignore-duplicates so re-runs are safe. ingredient_aliases count went 1128 -> 1272 (+144 = 48 x 3 langs). Live gap analysis after insert confirms 0 canonicals still missing any of ko/ja/zh. scripts/translate-missing-aliases.py is in repo so the same workflow can re-run when new canonicals land. Ongoing curation from real OCR corrections continues as a normal operational task, not a blocker.",
+      "resolved_at": "2026-05-13"
     }
   ]
 }
