@@ -53,6 +53,24 @@ export default function HealthHistoryScreen() {
         {error ? <Text style={styles.error}>{error.message}</Text> : null}
         {isLoading ? <Text style={styles.muted}>Loading...</Text> : null}
 
+        <View style={styles.overviewRow}>
+          <OverviewStat
+            label="Recovery"
+            value={recovery[0]?.recovery_status ?? '--'}
+            sub={recovery[0] ? formatDate(recovery[0].as_of) : 'No read'}
+          />
+          <OverviewStat
+            label="Sync"
+            value={connections.some((row) => isStaleSync(row.last_synced_at, row.created_at)) ? 'Check' : 'OK'}
+            sub={`${connections.length} source${connections.length === 1 ? '' : 's'}`}
+          />
+          <OverviewStat
+            label="No-wear"
+            value={`${noWearDays.length}`}
+            sub="last 14 days"
+          />
+        </View>
+
         <Section title="Sync status" count={connections.length}>
           {connections.map((row) => {
             const stale = isStaleSync(row.last_synced_at, row.created_at);
@@ -89,7 +107,10 @@ export default function HealthHistoryScreen() {
 
         <Section title="Recovery reads" count={recovery.length}>
           {recovery.slice(0, 30).map((row) => (
-            <View key={row.id} style={styles.row}>
+            <View key={row.id} style={styles.timelineRow}>
+              <View style={styles.timelineRail}>
+                <View style={styles.timelineDot} />
+              </View>
               <View style={styles.rowMain}>
                 <Text style={styles.rowTitle}>{formatDate(row.as_of)}</Text>
                 <Text style={styles.rowSub}>
@@ -113,7 +134,7 @@ export default function HealthHistoryScreen() {
             return (
               <TouchableOpacity
                 key={row.id}
-                style={styles.row}
+                style={styles.timelineRow}
                 onPress={() => router.push({
                   pathname: '/recent-state-capture',
                   params: { recentStateId: row.id, next: '/health-history' },
@@ -121,6 +142,9 @@ export default function HealthHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Edit recent state for ${formatDate(row.created_at)}`}
               >
+                <View style={styles.timelineRail}>
+                  <View style={styles.timelineDotMuted} />
+                </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>{formatDate(row.created_at)}</Text>
                   <Text style={styles.rowSub}>{flags.length ? flags.join(', ') : 'no flags'}</Text>
@@ -144,6 +168,24 @@ export default function HealthHistoryScreen() {
           ))}
         </Section>
       </ScrollView>
+    </View>
+  );
+}
+
+function OverviewStat({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+}) {
+  return (
+    <View style={styles.overviewStat}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.overviewValue} numberOfLines={1}>{value}</Text>
+      <Text style={styles.rowSub} numberOfLines={1}>{sub}</Text>
     </View>
   );
 }
@@ -217,6 +259,18 @@ const styles = StyleSheet.create({
   },
   title: { ...Type.title20, color: Colors.textPrimary },
   scroll: { padding: Spacing.lg, paddingBottom: 120, gap: Spacing.lg },
+  overviewRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  overviewStat: {
+    flex: 1,
+    padding: Spacing.md,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+    gap: 3,
+  },
+  overviewValue: { ...Type.title20, color: Colors.textPrimary },
   section: { gap: Spacing.sm },
   sectionHeader: {
     flexDirection: 'row',
@@ -237,6 +291,31 @@ const styles = StyleSheet.create({
     borderColor: Colors.warning,
   },
   rowMain: { flex: 1 },
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+  },
+  timelineRail: {
+    width: 18,
+    alignItems: 'center',
+    paddingTop: 3,
+  },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Colors.primary,
+  },
+  timelineDotMuted: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Colors.textTertiary,
+  },
   rowTitle: { ...Type.body16, color: Colors.textPrimary, fontWeight: '700' },
   rowSub: { ...Type.caption11, color: Colors.textTertiary, marginTop: 2 },
   countText: { ...Type.label12, color: Colors.textTertiary },
