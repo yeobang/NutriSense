@@ -26,6 +26,15 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — State hygiene: B011 / B012 / B013 moved to resolved_blockers
+
+- **Decision**: Reconcile the remaining drift in `.claude/state/blockers.json` — B011 (wearable/recovery/evidence schema migrations applied 2026-05-05), B012 (recovery analysis engine implemented 2026-05-04 with 23 unit tests + 3 routes registered + home-tab wired), and B013 (Evidence Library seeded 2026-05-05 with 8 first-open cards) had all carried RESOLVED-style description text for over a week but were still in `open_blockers`.
+- **Why this matters**: same drift pattern that the B015–B018 cleanup earlier today closed. Open-blocker count was overstating remaining work by triple-counting things that are merged on `main` and verified live (re-confirmed for the schema layer by today's B002 verification script: 49/49 PostgREST probes passed).
+- **B013 follow-up handling**: the "promote 4 draft cards through real pharmacist review" item is genuinely open, but it's blocked on B014 (real reviewer pool) — not on anything Claude or Codex can do unilaterally. Track it under B014 instead of carrying B013 open. The 30-card draft expansion already landed via migration `20260510000200_evidence_cards_draft_seed` (queue now 34 draft rows).
+- **Open blockers after this pass (10)**: B004 (backend hosting), B005 (per-source rules medical review), B006 (47 KR/JP/CN aliases — Gemini quota), B010 (HealthKit native dev build), B014 (reviewer pool), B019 (push notifications), B020 (history view + adherence depth), B021 (multi-source wearable merge), B022 (goals + habit mechanics), B023 (deferred commercial surfaces). All are either external-blocked or non-MVP.
+- **Owner**: Claude (this PC).
+- **Links**: commit landing alongside this entry.
+
 ### 2026-05-13 — B002 Supabase state verification + B008 recent-state daily prompt wired
 
 - **Decision**: Close two long-standing blockers in one pass — (a) ship a reproducible "is the live DB caught up?" script for B002, (b) wire the existing `RecentStatePromptCard` component into the home tab for B008.

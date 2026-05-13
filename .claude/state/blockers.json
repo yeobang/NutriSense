@@ -41,36 +41,6 @@
       "updated_at": "2026-05-05"
     },
     {
-      "id": "B011",
-      "phase": 2,
-      "severity": "non_blocking_for_mvp",
-      "description": "Wearable / recovery / evidence schema migrations APPLIED 2026-05-05 via 'supabase db push --linked --include-all'. All 8 new tables verified live (wearable_connections, wearable_daily_metrics, recovery_summaries, evidence_cards, reviewers, expert_review_queue, expert_review_audit, ai_assistant_sessions). Live e2e probe confirmed: 28-day rollup POST -> analyze -> today fetch round-trip works with deterministic strained-state output.",
-      "owner": "supabase-data",
-      "logged_at": "2026-05-04",
-      "source": "supabase/migrations/20260504000100_wearable_recovery_schema.sql, supabase/migrations/20260504000200_evidence_review_schema.sql, supabase/migrations/20260504000300_ai_assistant_sessions.sql",
-      "updated_at": "2026-05-05"
-    },
-    {
-      "id": "B012",
-      "phase": 2,
-      "severity": "non_blocking_for_mvp",
-      "description": "Recovery Analysis engine module IMPLEMENTED 2026-05-04. backend-api/app/recovery/engine.py at rules_version 'recovery-1.0.0' with 23 passing unit tests covering determinism, insufficient-data path, all per-signal thresholds, subjective alignment, and focus-area derivation. Service + 3 routes (POST /v1/wearable/rollups, POST /v1/recovery/analyze, GET /v1/recovery/today) registered. Live e2e blocked only on B011 migrations being applied to live Supabase.",
-      "owner": "analysis-engine",
-      "logged_at": "2026-05-04",
-      "source": "docs/product/wearable-recovery-spec.md, .claude/agents/recovery-analysis-agent.md",
-      "updated_at": "2026-05-04"
-    },
-    {
-      "id": "B013",
-      "phase": 2,
-      "severity": "non_blocking_for_mvp",
-      "description": "Evidence Library SEEDED 2026-05-05 with 8 first-open cards (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to review_status=reviewed via a placeholder reviewer row so AI Condition Assistant can retrieve them; 4 stay draft. Live e2e verified: AI explain cites 3 reviewed cards. Pending: replace placeholder reviewer with real reviewer (B014) and push remaining 4 cards through review.",
-      "owner": "evidence-agent",
-      "logged_at": "2026-05-04",
-      "source": "docs/product/evidence-library.md, docs/product/pharmacist-review.md",
-      "updated_at": "2026-05-05"
-    },
-    {
       "id": "B014",
       "phase": 2,
       "severity": "blocking",
@@ -202,6 +172,21 @@
       "id": "B008",
       "description": "RecentStatePromptCard wired into the home tab. Component + tests already existed but home-tab rewrites had dropped the import; without it the recovery engine's subjective_state_alignment stayed at neutral for everyone and the 'wearable shows strain but you reported feeling fine' divergence never fired. Now: home tab reads useRecentStateToday + an AsyncStorage 'don't ask again today' flag (lib/recent-state-dismiss.ts — local-day YYYY-MM-DD key, self-expires at midnight without cleanup). Card renders a small dismiss X when onDismiss is wired. Capture-screen Skip also writes the dismiss flag so the home prompt doesn't reappear on next focus. 9 new dismiss-helper tests + 2 new dismiss-button tests on the prompt card. Mobile tsc clean, jest 342/347 (5 pre-existing skips).",
       "resolved_at": "2026-05-13"
+    },
+    {
+      "id": "B011",
+      "description": "Wearable / recovery / evidence schema migrations applied 2026-05-05 via 'supabase db push --linked --include-all'. All 8 new tables verified live: wearable_connections, wearable_daily_metrics, recovery_summaries, evidence_cards, reviewers, expert_review_queue, expert_review_audit, ai_assistant_sessions. Live e2e probe confirmed: 28-day rollup POST -> analyze -> today fetch round-trip works with deterministic strained-state output. Re-confirmed 2026-05-13 by scripts/verify-supabase-state.py (all tables reachable, all later columns present).",
+      "resolved_at": "2026-05-05"
+    },
+    {
+      "id": "B012",
+      "description": "Recovery Analysis engine module implemented 2026-05-04 at backend-api/app/recovery/engine.py (rules_version 'recovery-1.0.0') with 23 passing unit tests covering determinism, insufficient-data path, per-signal thresholds, subjective alignment, and focus-area derivation. Service + 3 routes registered: POST /v1/wearable/rollups, POST /v1/recovery/analyze, GET /v1/recovery/today. Live e2e wired through home tab (commit 549ef3b 'bind home tab to live recovery analyzer output' + 057de8c 'real signal numbers on SignalCard' + ba4d5f9 '/today returns the latest meaningful summary').",
+      "resolved_at": "2026-05-05"
+    },
+    {
+      "id": "B013",
+      "description": "Evidence Library seeded 2026-05-05 with 8 first-open cards (low_hrv, elevated_resting_hr, insufficient_sleep, training_load_increase, caffeine_and_sleep, hydration_and_electrolytes, magnesium_and_sleep, iron_and_endurance). 4 promoted to review_status=reviewed via a placeholder reviewer row so AI Condition Assistant can retrieve them; 4 stay draft. Live e2e verified: AI explain cites 3 reviewed cards. The 30-card draft expansion landed in migration 20260510000200 (queue now 34 draft rows). Promoting the remaining drafts through review is gated on B014 (real reviewer pool) and tracked there — not a separate blocker.",
+      "resolved_at": "2026-05-05"
     }
   ]
 }
