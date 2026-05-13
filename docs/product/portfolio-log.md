@@ -26,6 +26,28 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-13 — B019 push notification scaffolding (DB + backend + mobile, end-to-end)
+
+- **Decision**: Close B019 (settings.tsx had three local-state-only toggles; no DB, no backend, no token registration) with a full vertical: live migration + backend routes + mobile integration + tests. The recurring scheduler that actually FIRES notifications is a separate piece of work — out of scope for this commit and noted as a follow-up.
+- **Schema (live, 2026-05-13)**: migration `20260513000100_notification_preferences.sql` applied via `supabase db push --linked`. Two new tables:
+  - `public.notification_preferences` — one row per user, per-topic boolean columns (`daily_intake_reminder` / `weekly_insights` / `caution_alert` / `sync_status` / `streak`), quiet-hours window (start + end TIME + IANA TZ, CHECK that the window is set or unset atomically — half-set is a bug). Lazy-created: GET returns defaults when no row exists. RLS: user reads/writes own.
+  - `public.notification_devices` — per (user, expo_push_token), `UNIQUE(user_id, expo_push_token)` so re-registration just bumps `last_seen_at`. Multi-device per user. Platform CHECK constrains `('ios','android','web')`.
+  - Retention seed: devices age out after 90 days (stale tokens cost FCM/APNs invalid-token errors); preferences kept forever (cascade-deleted only via account delete).
+- **Backend** (`backend-api/app/api/routes/notifications.py` + `services/notifications_service.py` + `schemas/notifications.py`):
+  - 4 routes: `GET /v1/notifications/preferences`, `PUT /v1/notifications/preferences` (partial update + `clear_quiet_hours` sentinel), `GET /v1/notifications/devices`, `POST /v1/notifications/devices` (idempotent upsert), `DELETE /v1/notifications/devices/{token}` (URL-decode for Expo's `[`/`]` chars).
+  - `send_to_user()` service function fans out to all devices via Expo's push API (`https://exp.host/--/api/v2/push/send`), aggregates tickets, returns `{sent, failed, failures}`. Never raises — the future scheduler should treat individual token failures as info. No `/v1` route exposes this; it's the seam the scheduler will call.
+  - 11 new pytest cases. Backend pytest 400/400.
+- **Mobile**:
+  - `expo-notifications` installed (works in Expo Go for iOS push via Expo's push service; production needs APNs/FCM keys).
+  - `lib/push-notifications.ts` — `ensurePushToken()` requests permission + reads token, `registerPushDevice(session)` posts it to the backend. Defensive: every public function returns rather than throws so a notification-stack misconfiguration never blocks app boot.
+  - `app/_layout.tsx` — new `<PushBootstrap />` component inside `AuthProvider` registers the token once per session via a `useRef` guard.
+  - `app/(tabs)/settings.tsx` — three toggles now bound to backend prefs. Reads on mount (depends on `session?.access_token` to avoid useEffect re-fire on the auth context's per-render new object), optimistic update on toggle, reverts + alerts on PUT failure.
+  - 13 new jest tests across `__tests__/push-notifications.test.ts` + `__tests__/notifications-settings.test.tsx`. Mobile jest 355/360 (5 pre-existing skips), tsc clean.
+- **Verification**: `scripts/verify-supabase-state.py` updated to include the two new tables and re-run live: 25 tables / 51 checks pass.
+- **Open follow-ups (NOT this commit)**: (a) the recurring scheduler that calls `send_to_user()` on cron — pg_cron / GH Actions / external worker; same shape as B018 retention scheduling, operator decision. (b) Production push delivery needs APNs key (iOS) + FCM key (Android) registered in EAS — Expo Go works for dev / TestFlight but production builds need real keys.
+- **Owner**: Claude (this PC).
+- **Links**: commit landing alongside this entry. Files: `supabase/migrations/20260513000100_notification_preferences.sql`, `backend-api/app/{api/routes,services,schemas}/notifications*.py`, `backend-api/app/main.py` (router include), `nutriSenseApp/lib/push-notifications.ts`, `nutriSenseApp/lib/backend-api.ts` (5 new exports), `nutriSenseApp/app/_layout.tsx` (PushBootstrap), `nutriSenseApp/app/(tabs)/settings.tsx`.
+
 ### 2026-05-13 — Triple blocker pass: B006 closed, B005 + B004 made executable
 
 - **Decision**: Push through the three blockers that had been "external" but were actually mostly waiting on a single piece of engineering work to make the external part trivial.

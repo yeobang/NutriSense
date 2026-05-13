@@ -41,16 +41,6 @@
       "updated_at": "2026-05-04"
     },
     {
-      "id": "B019",
-      "phase": 3,
-      "severity": "non_blocking_for_mvp",
-      "description": "Push notification backend is non-existent. settings.tsx has 3 toggle UIs (dailyReminders, weeklyInsights, deficiencyAlerts) wired only to local React state — no notification_preferences table, no FCM/APNs integration, no reminder scheduler. Retention features (daily supplement reminders, caution alerts when HRV is low for 3 days, sync-failed alerts) all require this. Implementation: expo-notifications + FCM/APNs + notification_preferences table + scheduled jobs hitting /v1/notifications/send.",
-      "owner": "backend",
-      "logged_at": "2026-05-11",
-      "source": "docs/product/maturity-backlog.md#6-notifications--engagement",
-      "updated_at": "2026-05-11"
-    },
-    {
       "id": "B020",
       "phase": 3,
       "severity": "non_blocking_for_mvp",
@@ -181,6 +171,11 @@
     {
       "id": "B006",
       "description": "Catalog alias coverage closed 2026-05-13. The 48 canonicals that had been waiting since the Gemini free-tier quota exhausted were translated in one batched call (Gemini 2.5 Flash, single request, structured-JSON response) and inserted via PostgREST with Prefer: resolution=ignore-duplicates so re-runs are safe. ingredient_aliases count went 1128 -> 1272 (+144 = 48 x 3 langs). Live gap analysis after insert confirms 0 canonicals still missing any of ko/ja/zh. scripts/translate-missing-aliases.py is in repo so the same workflow can re-run when new canonicals land. Ongoing curation from real OCR corrections continues as a normal operational task, not a blocker.",
+      "resolved_at": "2026-05-13"
+    },
+    {
+      "id": "B019",
+      "description": "Push notification scaffolding closed 2026-05-13. Migration 20260513000100 applied to live DB (verified by scripts/verify-supabase-state.py — 25 tables / 51 checks pass): public.notification_preferences (one row per user, lazy-created, per-topic boolean columns + quiet hours window with TZ + CHECK enforcing the window is set/unset atomically) and public.notification_devices (per (user, expo_push_token) with platform + device_label + last_seen_at, idempotent upsert). RLS: user reads/writes own; no public surface. Retention policy entries seeded — devices age out after 90 days, prefs kept forever. Backend: 4 routes registered on /v1/notifications (GET/PUT preferences, GET/POST devices, DELETE devices/{token} with URL-decode) + service module with send_to_user() that fans out via Expo's push API and returns ticket counts. 11 new pytest cases (route contracts, partial PUT, dismiss-quiet-hours sentinel, URL-decoded token DELETE, send happy-path + Expo error tickets + network error). Mobile: expo-notifications installed, lib/push-notifications.ts (defensive — never throws), settings.tsx now reads/persists prefs via the new endpoints (optimistic update, revert on failure), _layout.tsx PushBootstrap registers token once per session via a ref guard. 13 new jest tests. Backend pytest 400/400, mobile jest 355/360 (5 pre-existing skips), tsc clean. Open follow-up: scheduler that calls send_to_user() on cron (separate work — pg_cron, GH Actions, or external worker) + APNs/FCM key registration in EAS for production push delivery.",
       "resolved_at": "2026-05-13"
     }
   ]
