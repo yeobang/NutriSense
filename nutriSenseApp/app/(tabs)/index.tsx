@@ -250,6 +250,16 @@ export default function DashboardScreen() {
           }
         />
 
+        <FadeIn index={4}>
+          <DailyReadSummary
+            status={recovery?.recovery_status}
+            reason={primaryReason}
+            stackCount={logs.length}
+            hasRecentState={recentStateLoggedToday}
+            loading={recoveryLoading}
+          />
+        </FadeIn>
+
         {/* Core signals — sleep / HRV / RHR with delta vs baseline. Each
             card is tappable for a definition Alert (what the signal is,
             what unit, what "평소" means). */}
@@ -457,6 +467,91 @@ function SupplementRow({ log }: { log: SupplementLogWithEntries }) {
   );
 }
 
+function DailyReadSummary({
+  status,
+  reason,
+  stackCount,
+  hasRecentState,
+  loading,
+}: {
+  status: RecoveryStatus | null | undefined;
+  reason: string | null;
+  stackCount: number;
+  hasRecentState: boolean;
+  loading: boolean;
+}) {
+  const statusText = formatStatusLabel(status);
+  const reasonText = reason ?? '아직 두드러진 주의 신호는 없습니다.';
+  return (
+    <View style={styles.dailyCard}>
+      <View style={styles.dailyHeader}>
+        <Text style={styles.dailyEyebrow}>오늘의 체크</Text>
+        <Text style={styles.dailyStatus}>{loading ? '확인 중' : statusText}</Text>
+      </View>
+      <View style={styles.dailyGrid}>
+        <DailyItem
+          icon="pulse-outline"
+          label="몸 상태"
+          value={loading ? '신호를 확인하고 있어요' : statusText}
+        />
+        <DailyItem
+          icon="help-circle-outline"
+          label="가능한 설명"
+          value={reasonText}
+        />
+        <DailyItem
+          icon="medical-outline"
+          label="보충제 스택"
+          value={stackCount > 0 ? `${stackCount}개 기록됨` : '아직 기록 없음'}
+        />
+        <DailyItem
+          icon="checkbox-outline"
+          label="다음 확인"
+          value={hasRecentState ? '주관 상태 기록 완료' : '오늘 컨디션 기록하기'}
+        />
+      </View>
+      <Text style={styles.dailyDisclaimer}>
+        이 내용은 참고용입니다. 진단이나 치료 판단이 아니라 오늘 상태를 점검하는 용도로만 사용하세요.
+      </Text>
+    </View>
+  );
+}
+
+function DailyItem({
+  icon,
+  label,
+  value,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.dailyItem}>
+      <Ionicons name={icon} size={16} color={Colors.primary} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.dailyItemLabel}>{label}</Text>
+        <Text style={styles.dailyItemValue} numberOfLines={2}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+function formatStatusLabel(status: RecoveryStatus | null | undefined): string {
+  switch (status) {
+    case 'fresh':
+      return '가벼움';
+    case 'balanced':
+      return '균형';
+    case 'strained':
+      return '부담';
+    case 'insufficient_data':
+      return '데이터 부족';
+    default:
+      return '아직 없음';
+  }
+}
+
 /**
  * Tapping a caution pill opens a detail Alert with the engine's reasoning
  * in plain Korean. Title = the short one-liner; body = explainCautionSignalKo
@@ -530,6 +625,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     marginTop: Spacing.lg,
   },
+
+  dailyCard: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.innerCard,
+    gap: Spacing.md,
+  },
+  dailyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+  },
+  dailyEyebrow: { ...Type.label12, color: Colors.textTertiary, fontWeight: '700' },
+  dailyStatus: { ...Type.title20, color: Colors.textPrimary },
+  dailyGrid: { gap: Spacing.sm },
+  dailyItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  dailyItemLabel: { ...Type.caption11, color: Colors.textTertiary },
+  dailyItemValue: { ...Type.body14, color: Colors.textPrimary, marginTop: 2 },
+  dailyDisclaimer: { ...Type.caption11, color: Colors.textTertiary },
 
   historyLink: {
     flexDirection: 'row',
