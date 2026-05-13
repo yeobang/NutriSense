@@ -9,7 +9,8 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Colors, Spacing, Radius, Type } from '@/constants/theme';
+import { StateBlock } from '@/components/shared/StateBlock';
+import { Colors, Radius, Spacing, Type } from '@/constants/theme';
 import { useHealthHistory } from '@/hooks/useHealthHistory';
 
 function formatDate(iso: string): string {
@@ -34,6 +35,10 @@ export default function HealthHistoryScreen() {
     error,
   } = useHealthHistory(90);
 
+  const needsSyncCheck = connections.some((row) =>
+    isStaleSync(row.last_synced_at, row.created_at),
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -41,37 +46,49 @@ export default function HealthHistoryScreen() {
           style={styles.iconBtn}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel="뒤로"
         >
           <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Health history</Text>
+        <Text style={styles.title}>건강 히스토리</Text>
         <View style={styles.iconBtn} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {error ? <Text style={styles.error}>{error.message}</Text> : null}
-        {isLoading ? <Text style={styles.muted}>Loading...</Text> : null}
+        {error ? (
+          <StateBlock
+            icon="alert-circle-outline"
+            title="기록을 불러오지 못했어요"
+            body={error.message}
+          />
+        ) : null}
+        {isLoading ? (
+          <StateBlock
+            icon="hourglass-outline"
+            title="히스토리를 불러오는 중"
+            body="최근 회복, 컨디션, 웨어러블 기록을 확인하고 있어요."
+          />
+        ) : null}
 
         <View style={styles.overviewRow}>
           <OverviewStat
-            label="Recovery"
-            value={recovery[0]?.recovery_status ?? '--'}
-            sub={recovery[0] ? formatDate(recovery[0].as_of) : 'No read'}
+            label="회복"
+            value={formatStatusLabel(recovery[0]?.recovery_status)}
+            sub={recovery[0] ? formatDate(recovery[0].as_of) : '기록 없음'}
           />
           <OverviewStat
-            label="Sync"
-            value={connections.some((row) => isStaleSync(row.last_synced_at, row.created_at)) ? 'Check' : 'OK'}
-            sub={`${connections.length} source${connections.length === 1 ? '' : 's'}`}
+            label="동기화"
+            value={needsSyncCheck ? '확인' : '정상'}
+            sub={`${connections.length}개 연결`}
           />
           <OverviewStat
-            label="No-wear"
+            label="미착용"
             value={`${noWearDays.length}`}
-            sub="last 14 days"
+            sub="최근 14일"
           />
         </View>
 
-        <Section title="Sync status" count={connections.length}>
+        <Section title="동기화 상태" count={connections.length}>
           {connections.map((row) => {
             const stale = isStaleSync(row.last_synced_at, row.created_at);
             return (
@@ -79,7 +96,7 @@ export default function HealthHistoryScreen() {
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>{formatSource(row.source)}</Text>
                   <Text style={styles.rowSub}>
-                    Last sync {row.last_synced_at ? formatDate(row.last_synced_at) : 'never'}
+                    마지막 동기화 {row.last_synced_at ? formatDate(row.last_synced_at) : '없음'}
                   </Text>
                   {row.last_error ? <Text style={styles.error}>{row.last_error}</Text> : null}
                 </View>
@@ -93,19 +110,19 @@ export default function HealthHistoryScreen() {
           })}
         </Section>
 
-        <Section title="No-wear days" count={noWearDays.length}>
+        <Section title="미착용일" count={noWearDays.length}>
           {noWearDays.slice(0, 7).map((date) => (
             <View key={date} style={styles.row}>
               <View style={styles.rowMain}>
                 <Text style={styles.rowTitle}>{date}</Text>
-                <Text style={styles.rowSub}>No wearable rollup found</Text>
+                <Text style={styles.rowSub}>웨어러블 기록 없음</Text>
               </View>
               <Ionicons name="remove-circle-outline" size={18} color={Colors.textTertiary} />
             </View>
           ))}
         </Section>
 
-        <Section title="Recovery reads" count={recovery.length}>
+        <Section title="회복 기록" count={recovery.length}>
           {recovery.slice(0, 30).map((row) => (
             <View key={row.id} style={styles.timelineRow}>
               <View style={styles.timelineRail}>
@@ -114,7 +131,7 @@ export default function HealthHistoryScreen() {
               <View style={styles.rowMain}>
                 <Text style={styles.rowTitle}>{formatDate(row.as_of)}</Text>
                 <Text style={styles.rowSub}>
-                  {row.recovery_status} · uncertainty {row.uncertainty_level}
+                  {formatStatusLabel(row.recovery_status)} · 불확실성 {row.uncertainty_level}
                 </Text>
               </View>
               <Text style={styles.countText}>{row.caution_signals?.length ?? 0}</Text>
@@ -122,14 +139,14 @@ export default function HealthHistoryScreen() {
           ))}
         </Section>
 
-        <Section title="Recent state" count={recentState.length}>
+        <Section title="컨디션 기록" count={recentState.length}>
           {recentState.slice(0, 30).map((row) => {
             const flags = [
-              row.fatigue && 'fatigue',
-              row.poor_sleep && 'poor sleep',
-              row.stress && 'stress',
-              row.soreness && 'soreness',
-              row.low_appetite && 'low appetite',
+              row.fatigue && '피로감',
+              row.poor_sleep && '수면 부족',
+              row.stress && '스트레스',
+              row.soreness && '근육 뻐근함',
+              row.low_appetite && '식욕 저하',
             ].filter(Boolean);
             return (
               <TouchableOpacity
@@ -140,14 +157,14 @@ export default function HealthHistoryScreen() {
                   params: { recentStateId: row.id, next: '/health-history' },
                 })}
                 accessibilityRole="button"
-                accessibilityLabel={`Edit recent state for ${formatDate(row.created_at)}`}
+                accessibilityLabel={`${formatDate(row.created_at)} 컨디션 기록 수정`}
               >
                 <View style={styles.timelineRail}>
                   <View style={styles.timelineDotMuted} />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>{formatDate(row.created_at)}</Text>
-                  <Text style={styles.rowSub}>{flags.length ? flags.join(', ') : 'no flags'}</Text>
+                  <Text style={styles.rowSub}>{flags.length ? flags.join(', ') : '선택 항목 없음'}</Text>
                 </View>
                 <Ionicons name="create-outline" size={18} color={Colors.textTertiary} />
               </TouchableOpacity>
@@ -155,12 +172,12 @@ export default function HealthHistoryScreen() {
           })}
         </Section>
 
-        <Section title="Wearable trend" count={wearable.length}>
+        <Section title="웨어러블 추세" count={wearable.length}>
           {wearable.slice(0, 30).map((row) => (
             <View key={row.id} style={styles.metricRow}>
               <Text style={styles.rowTitle}>{formatDate(row.metric_date)}</Text>
               <View style={styles.metricGrid}>
-                <Metric label="Sleep" value={formatHours(row.sleep_hours)} />
+                <Metric label="수면" value={formatHours(row.sleep_hours)} />
                 <Metric label="HRV" value={row.hrv_sdnn_ms == null ? '--' : `${Math.round(row.hrv_sdnn_ms)}ms`} />
                 <Metric label="RHR" value={row.resting_hr_bpm == null ? '--' : `${Math.round(row.resting_hr_bpm)}bpm`} />
               </View>
@@ -203,6 +220,21 @@ function formatSource(source: string): string {
   }
 }
 
+function formatStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case 'fresh':
+      return '가벼움';
+    case 'balanced':
+      return '균형';
+    case 'strained':
+      return '부담';
+    case 'insufficient_data':
+      return '데이터 부족';
+    default:
+      return '--';
+  }
+}
+
 function isStaleSync(lastSyncedAt: string | null, createdAt: string): boolean {
   const now = Date.now();
   const staleMs = 24 * 60 * 60 * 1000;
@@ -225,7 +257,7 @@ function Section({
         <Text style={styles.sectionTitle}>{title}</Text>
         <Text style={styles.countText}>{count}</Text>
       </View>
-      {count === 0 ? <Text style={styles.muted}>No records yet</Text> : children}
+      {count === 0 ? <Text style={styles.muted}>아직 기록이 없습니다</Text> : children}
     </View>
   );
 }

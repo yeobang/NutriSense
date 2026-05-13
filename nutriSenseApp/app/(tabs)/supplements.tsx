@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Card } from '@/components/shared/Card';
+import { StateBlock } from '@/components/shared/StateBlock';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSupplementLogs } from '@/hooks/useSupplementLogs';
 import { useSupplementAdherenceToday } from '@/hooks/useSupplementAdherenceToday';
@@ -36,7 +37,7 @@ function getSupplementColor(name: string) {
 
 export default function SupplementsScreen() {
   const { t } = useLanguage();
-  const { logs, isLoading } = useSupplementLogs();
+  const { logs, isLoading, error } = useSupplementLogs();
   const {
     bySupplementId,
     takenCount,
@@ -144,7 +145,13 @@ export default function SupplementsScreen() {
 
       {/* Supplement list */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContent}>
-        {isLoading ? (
+        {error ? (
+          <StateBlock
+            icon="alert-circle-outline"
+            title="보충제 기록을 불러오지 못했어요"
+            body={error.message}
+          />
+        ) : isLoading ? (
           <>
             <SkeletonCard />
             <SkeletonCard />
@@ -195,7 +202,7 @@ export default function SupplementsScreen() {
                         {log.frequency ? <MetaTag icon="repeat-outline" text={log.frequency} /> : null}
                         {log.time_of_day ? <MetaTag icon="time-outline" text={log.time_of_day.slice(0, 5)} /> : null}
                         {log.with_food != null ? (
-                          <MetaTag icon="restaurant-outline" text={log.with_food ? 'with food' : 'food optional'} />
+                          <MetaTag icon="restaurant-outline" text={log.with_food ? '식사와 함께' : '식사 무관'} />
                         ) : null}
                         {log.brand ? <MetaTag icon="pricetag-outline" text={log.brand} /> : null}
                         {entryCount > 0 ? <MetaTag icon="nutrition-outline" text={`${entryCount} nutrients`} /> : null}
@@ -208,7 +215,7 @@ export default function SupplementsScreen() {
                         void toggleTaken(log.id);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={`${log.name} taken today`}
+                      accessibilityLabel={`${log.name} 오늘 복용 표시`}
                     >
                       <Ionicons
                         name={taken ? 'checkmark' : 'ellipse-outline'}
@@ -224,11 +231,13 @@ export default function SupplementsScreen() {
 
             {/* Empty state */}
             {filtered.length === 0 && (
-              <View style={styles.emptyState}>
-                <Ionicons name="medical-outline" size={56} color={Colors.textTertiary} />
-                <Text style={styles.emptyTitle}>{t.supplements.noSupplementsTitle}</Text>
-                <Text style={styles.emptyText}>{t.supplements.noSupplementsText}</Text>
-              </View>
+              <StateBlock
+                icon="medical-outline"
+                title={t.supplements.noSupplementsTitle}
+                body={t.supplements.noSupplementsText}
+                actionLabel="보충제 추가"
+                onAction={() => router.push('/add-supplement')}
+              />
             )}
           </>
         )}
