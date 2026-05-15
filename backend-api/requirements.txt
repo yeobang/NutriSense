@@ -10,6 +10,10 @@ python-dotenv==1.2.2
 rapidfuzz==3.10.1
 httpx>=0.28.1,<1.0.0
 python-jose[cryptography]==3.5.0
+# Bundled IANA timezone database. Python stdlib `zoneinfo` reads OS tzdata
+# on Linux/macOS but Windows + slim Docker images often don't ship it. Pin
+# explicitly so the scheduler's quiet-hours resolver is deterministic.
+tzdata==2025.2
 
 # Dev / test
 pytest==9.0.3
