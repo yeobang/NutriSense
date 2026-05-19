@@ -52,18 +52,18 @@ export interface StatusDisplay {
 
 const STATUS_DISPLAY: Record<RecoveryStatus, StatusDisplay> = {
   fresh: {
-    headline: '오늘 컨디션은 좋아요',
-    detail: '평소 수치 안에 있어 보여요. 오늘도 무리 없이 진행하세요.',
+    headline: '고강도 훈련 가능해요',
+    detail: '심박 여유가 충분하고 회복 신호가 정상이에요. 인터벌·템포런에 적합한 컨디션입니다.',
     toneToken: 'success',
   },
   balanced: {
-    headline: '오늘은 약간 부담돼요',
-    detail: '평소보다 살짝 벗어난 신호가 있어요. 무리하지 않는 선에서 진행하세요.',
+    headline: '가볍게 운동하세요',
+    detail: '회복 신호 일부가 평소와 달라요. 저강도 조깅이나 스트레칭이 적절해 보입니다.',
     toneToken: 'warning',
   },
   strained: {
-    headline: '오늘은 회복이 부족해 보여요',
-    detail: '여러 신호가 평소와 달라요. 강도를 줄이고 회복에 집중해 보세요.',
+    headline: '회복을 우선하세요',
+    detail: '심박 여유가 좁아졌어요. 쉬거나 가벼운 활동으로 회복을 먼저 채우는 게 좋겠어요.',
     toneToken: 'error',
   },
   insufficient_data: {
@@ -82,6 +82,7 @@ export function statusDisplay(status: RecoveryStatus): StatusDisplay {
 // ---------------------------------------------------------------------------
 
 const CAUTION_LABEL: Record<string, string> = {
+  // 기존 회복 신호
   RHR_ELEVATED: '안정시 심박이 평소보다 높아요',
   RHR_HIGHLY_ELEVATED: '안정시 심박이 평소보다 많이 높아요',
   HRV_DECREASED: 'HRV가 평소보다 낮아요',
@@ -98,6 +99,23 @@ const CAUTION_LABEL: Record<string, string> = {
   LOW_DEEP_SLEEP: '깊은 수면이 평소보다 부족해요',
   LOW_DEEP_SLEEP_SEVERE: '깊은 수면 부족이 큽니다',
   LOW_REM_SLEEP: 'REM 수면이 평소보다 부족해요',
+  // P1 — 심박 여유 및 피트니스 신호
+  CARDIAC_RESERVE_NARROW: '심박 여유가 좁아졌어요 (안정시 심박↑ · 역치 간격 축소)',
+  CARDIAC_RESERVE_WIDENING: '심박 여유가 넓어지고 있어요 (적응 중)',
+  PA_HR_IMPROVING: '러닝 효율이 향상되고 있어요 (같은 심박, 더 빠른 페이스)',
+  PA_HR_STALLED: '러닝 효율이 정체 중이에요',
+  PA_HR_DEGRADING: '러닝 효율이 떨어지고 있어요',
+  HRR_IMPROVING: '운동 후 심박 회복이 빨라지고 있어요',
+  HRR_STALLED: '운동 후 심박 회복이 정체 중이에요',
+  HRR_DECREASED: '운동 후 심박 회복이 느려졌어요',
+  VO2MAX_IMPROVING: '유산소 능력이 향상되고 있어요',
+  VO2MAX_PLATEAU: '유산소 능력이 정체 중이에요',
+  TRAINING_BLOCK_EFFECTIVE: '이번 훈련 블록이 효과적이에요',
+  LT_HR_IMPROVING: '역치 심박이 상승 중이에요 (지구력 향상)',
+  LT_HR_STALLED: '역치 심박이 정체 중이에요',
+  CARDIAC_DRIFT_REDUCED: '장거리 후반 심박 증가가 줄어들고 있어요',
+  CARDIAC_DRIFT_HIGH: '장거리 후반 심박 증가가 커요',
+  OVERTRAINING_RISK: '여러 신호가 과훈련 가능성을 보이고 있어요',
 };
 
 /**
@@ -404,11 +422,11 @@ export function getRecoveryStatusDisplay(
 ): RecoveryStatusDisplay {
   switch (status) {
     case 'fresh':
-      return { label: '프레시', sub: '오늘은 회복이 잘 됐어요', accent: 'positive' };
+      return { label: '고강도 가능', sub: '심박 여유 충분 · 회복 신호 정상', accent: 'positive' };
     case 'balanced':
-      return { label: '균형', sub: '평소와 비슷한 컨디션입니다', accent: 'neutral' };
+      return { label: '가볍게', sub: '저강도 운동이 적절해 보입니다', accent: 'neutral' };
     case 'strained':
-      return { label: '부담', sub: '회복이 부족해 보입니다', accent: 'caution' };
+      return { label: '회복 우선', sub: '심박 여유 좁아짐 · 휴식 권장', accent: 'caution' };
     case 'insufficient_data':
       return { label: '데이터 부족', sub: '며칠 더 동기화하면 보입니다', accent: 'muted' };
     case null:
@@ -477,27 +495,31 @@ export interface RecoveryStatusHelp {
 
 const STATUS_HELP: Record<string, RecoveryStatusHelp> = {
   fresh: {
-    title: '프레시 — 회복 잘 됐어요',
+    title: '고강도 가능 — 오늘 훈련 판단',
     body:
-      '수면, 심박변이도, 안정시 심박수 등 회복 신호가 본인 평소 범위 안쪽 또는 더 좋은 쪽에 있어요. 오늘은 무리 없이 진행하셔도 좋을 컨디션으로 보입니다.\n\n참고용입니다.',
+      '안정시 심박(수면 심박)이 낮고, 역치 심박과의 간격(심박 여유)이 충분해요. ' +
+      'HRV와 수면 신호도 본인 평소 범위 안에 있어요. ' +
+      '인터벌·템포런 같은 고강도 훈련에 적합한 컨디션으로 보입니다.\n\n참고용입니다.',
   },
   balanced: {
-    title: '균형 — 평소와 비슷해요',
+    title: '가볍게 — 오늘 훈련 판단',
     body:
-      '회복 신호가 본인 평소 범위 안에 있어요. 특이 신호는 없고, 일상 유지하기 좋은 날입니다.\n\n참고용입니다.',
+      '회복 신호 일부가 평소와 살짝 달라요. 심박 여유가 약간 줄었거나 HRV가 소폭 낮은 수준이에요. ' +
+      '저강도 조깅(Z1–Z2)이나 스트레칭 정도가 적절해 보입니다. ' +
+      '무리하면 내일 회복이 더 길어질 수 있어요.\n\n참고용입니다.',
   },
   strained: {
-    title: '부담 — 회복이 부족해 보여요',
+    title: '회복 우선 — 오늘 훈련 판단',
     body:
-      '여러 회복 신호(심박변이도 / 안정시 심박 / 수면 등 중 하나 이상)가 본인 평소 범위를 벗어났어요. ' +
-      '능동적 운동가에게 부담 신호가 며칠 보이는 건 흔하지만, 누적된 트레이닝 부하 / 수면 부족 / 수분 부족 / 가벼운 컨디션 변화 등이 흔한 요인이에요. ' +
-      '아래 회복 신호를 눌러서 어떤 게 평소와 다른지 확인해보세요.\n\n참고용입니다.',
+      '안정시 심박이 올라가거나 HRV가 낮아져 심박 여유(안정시 심박 ↔ 역치 심박 간격)가 좁아졌어요. ' +
+      '여러 신호가 동시에 평소 범위를 벗어날수록 과훈련·컨디션 저하 가능성이 높아집니다. ' +
+      '오늘은 강도 높은 훈련보다 충분한 수면·수분·가벼운 활동이 내일 훈련에 더 도움이 돼요.\n\n참고용입니다.',
   },
   insufficient_data: {
     title: '데이터 부족',
     body:
       '오늘 또는 비교에 필요한 최근 며칠치 수면 / 심박변이도 / 안정시 심박 데이터 중 일부가 비어 있어요. ' +
-      '며칠 더 watch를 착용하시면 본인 기준선이 모이면서 정확한 회복 판단이 가능해집니다.\n\n참고용입니다.',
+      '며칠 더 watch를 착용하시면 본인 기준선이 모이면서 정확한 훈련 판단이 가능해집니다.\n\n참고용입니다.',
   },
 };
 

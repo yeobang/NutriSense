@@ -20,7 +20,22 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ---
 
-## Last Completed Work (2026-05-13)
+## Last Completed Work (2026-05-19)
+
+**2026-05-19 Runner persona formalization + harness engineering update**
+
+- Created `docs/product/runner-persona.md`: full persona spec grounded in real feedback from a daily Apple Watch/Garmin user. Documents the 5 unmet needs (Pa:Hr trend, HRR trend, VO2max block attribution, cardiac drift, LT HR), what current apps miss, the supplement ↔ fitness connection angle, and implementation priority table.
+- Updated `docs/product/wearable-recovery-spec.md`: added P1 Advanced Fitness Metrics section with Pa:Hr, HRR, VO2max trend, cardiac drift, LT HR signal contracts, computation logic, and new caution codes (`PA_HR_IMPROVING`, `HRR_DECREASED`, `OVERTRAINING_RISK`, etc.).
+- Updated `docs/product/evidence-library.md`: added exercise physiology evidence stream with its own topic taxonomy (8 new topic groups), sports scientist review gate (separate from pharmacist), paper source targets, and pattern → card mapping for P1 signals.
+- Updated `.claude/agents/evidence-agent.md`: two-stream model documented (supplement/pharmacist + exercise physiology/sports scientist). Clarifies that Stream 2 does not require pharmacist review.
+- Updated `docs/product/product-vision.md`: added Premium Differentiation section with gap table, moat analysis, and P1 feature list.
+- `reference/` directory: 5 chart images renamed from `Image*.png` to descriptive names based on content.
+
+---
+
+## Last Completed Work (2026-05-13 — previous)
+
+**2026-05-13 UI/UX clarification pass (previous)
 
 **2026-05-13 UI/UX clarification pass**
 

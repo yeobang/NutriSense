@@ -168,6 +168,42 @@ Multilingual ingredient normalization is still a competitive moat — it underwr
 - A health super-app
 - A medical device
 
+## Premium differentiation — advanced runner persona
+
+> Added 2026-05-19. This is the most strategically important differentiation layer. See `docs/product/runner-persona.md` for the full persona spec.
+
+Apple Watch, Garmin Connect, and Strava all collect the underlying data. None of them surface it as actionable fitness insight. None connect it to a personalized supplement stack. This is the gap.
+
+**What premium users (serious runners) currently lack:**
+
+| Gap | What they have | What they want |
+|---|---|---|
+| VO2max trend | Today's number | Which training block improved it and by how much |
+| Running economy | Per-workout average pace | Pa:Hr (pace:heart rate) weekly trend — same effort, faster pace |
+| Aerobic base | Long run HR data buried in raw workout | Cardiac drift before/after training block — does HR rise less at km 15? |
+| Fitness adaptation | Post-workout HR chart | 1-min HR recovery weekly trend (validated VO2max proxy) |
+| Threshold fitness | Estimated LT on Garmin | LT HR trend week over week — is the threshold actually moving? |
+| Overtraining signal | Rest day recommendation after crash | Early multi-signal warning before the performance drops |
+| Stack relevance | Supplements in a separate app | "Your HRV has been low for 10 days. Your stack has no iron source. Here's what the research says." |
+
+**The moat:**
+- These users already have 2–7 years of Apple Health / Garmin data. NutriSense can analyze history no new app can replicate cold.
+- The connection between wearable-derived fitness metrics (Pa:Hr, HRR, cardiac drift, LT HR) and a personalized supplement stack is unique — no competitor does this.
+- Serious runners spend significantly on supplements but have no tool that contextualizes spend against actual recovery and fitness data.
+- Word-of-mouth in running communities (Strava clubs, Kakao running groups) is dense and fast.
+
+**Why it's defensible:**
+- Requires both a wearable integration layer AND an exercise physiology evidence stream — high implementation cost competitors won't invest in both.
+- Evidence cards require sports scientist review — not something a generic AI app can shortcut.
+- Per-user VO2max, Pa:Hr, and cardiac drift trends accumulate value over time; the longer they use it, the better the analysis.
+
+**Premium features unlocked by this persona (P1):**
+1. Monthly trend view: VO2max, Pa:Hr, HRR, cardiac drift, LT HR
+2. Training block labeling + effectiveness attribution
+3. Multi-signal overtraining early warning
+4. Exercise physiology evidence cards (sports scientist reviewed)
+5. Supplement ↔ fitness metric correlation hints (contextual, non-prescriptive)
+
 ## Data strategy
 
 We do not assume a complete prebuilt product database, and we do not assume a complete supplement-recovery research base, at first-open.

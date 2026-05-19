@@ -108,7 +108,7 @@ export function RecoveryHero({
       <View style={styles.answerBlock}>
         <View style={styles.heroLabelRow}>
           <FadeIn index={1}>
-            <Text style={styles.heroLabel}>오늘 회복</Text>
+            <Text style={styles.heroLabel}>오늘 훈련 판단</Text>
           </FadeIn>
           {demo ? (
             <FadeIn index={1}>

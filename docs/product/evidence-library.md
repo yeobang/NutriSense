@@ -190,9 +190,92 @@ Rules:
 
 `evidence_cards.version` increments on substantive change. Previous versions are preserved as a separate row with the same `id` only if reverting; otherwise content history lives in the audit log. AI assistant requests record the `(card_id, card_version)` pair so historical responses can be replayed against the exact card content used at the time.
 
+## Exercise physiology evidence stream (P1 — runner persona)
+
+> Added 2026-05-19. The supplement/pharmacist stream covers nutrition and safety claims. The exercise physiology stream covers sports science claims: training adaptation, fitness metrics, periodization, and overtraining. These require a different reviewer (exercise physiologist / sports scientist), not a pharmacist.
+
+### Why a separate stream
+
+Pharmacist review gates supplement safety: dosing, interactions, medical caution. Exercise physiology claims gate differently: they describe training adaptation patterns and what wearable metrics mean for a runner. The evidence level standards are comparable, but the reviewer competency is different.
+
+The two streams converge in the AI Condition Assistant, which uses both to ground its response.
+
+### Exercise physiology review gate
+
+| Role | Responsibility |
+|---|---|
+| Exercise physiologist / sports scientist | Review cards in this stream. Not a pharmacist. SME is an accredited sports scientist (ACSM, NSCA, or equivalent) or published exercise physiology researcher. |
+| Pharmacist | Reviews supplement safety and clinical caution cards only. Does not review exercise physiology cards. |
+
+Cards in this stream use `source_type` values: `peer_reviewed_paper` | `meta_analysis` | `clinical_guideline` | `expert_summary` | `regulatory_authority`. The evidence_level scale is the same.
+
+### Exercise physiology topic taxonomy (P1 backlog)
+
+These topics map to the P1 advanced metrics defined in `wearable-recovery-spec.md`. Cards do not prescribe training changes — they contextualize what the metrics mean and what the research says about adaptation patterns.
+
+**VO2max and aerobic capacity**
+- `vo2max_training_block_adaptation` — how different training phases (base, build, intensity, taper) contribute to VO2max changes; block periodization evidence
+- `vo2max_plateau_interpretation` — what a 4+ week plateau means and what the literature suggests contributes
+- `interval_training_vo2max` — high-intensity interval training and VO2max gains; evidence for Z4/Z5 dose
+
+**Running economy (Pa:Hr)**
+- `pa_hr_running_economy_marker` — Pa:Hr as a proxy for running economy; literature on aerobic efficiency change over training
+- `running_economy_training_adaptation` — what improves running economy: plyometrics, strength training, Z2 volume
+
+**Heart rate recovery**
+- `hr_recovery_fitness_marker` — HRR (1-min post-exercise) as a VO2max proxy and training response marker; normative ranges and improvement rates
+- `hr_recovery_overtraining_signal` — stalled or worsening HRR as an early overtraining signal; multi-week pattern evidence
+
+**Cardiac drift and aerobic base**
+- `cardiac_drift_aerobic_efficiency` — what cardiac drift (HR rise at sustained pace) means; how base training reduces drift
+- `cardiac_drift_long_run_context` — interpretation of drift in endurance athletes; what delta is concerning vs expected
+
+**Lactate threshold**
+- `lactate_threshold_hr_training` — LT HR as an endurance capacity marker; how training shifts the threshold; correlation to race pace
+- `lactate_threshold_estimation_methods` — how to estimate LT without lab testing; validity of field methods
+
+**Overtraining and recovery**
+- `overtraining_syndrome_multi_signal` — multi-metric overtraining detection; early warning patterns (HRV + RHR + HRR + Pa:Hr combined); evidence for early intervention
+- `training_periodization_recovery_blocks` — evidence for taper/recovery block effectiveness; how long to restore baseline signals
+- `consecutive_hard_days_limit` — accumulated fatigue over 2+ hard days; research on diminishing returns and recovery priority
+
+**Active-user calibration (intersection with existing stream)**
+- `normal_training_load_hrv_dip` — HRV dip after a hard training day is expected, not pathological; calibration for active users (overlaps with `normal_training_load_calibration` in the supplement stream)
+- `active_user_rhr_baseline` — active users' RHR baseline is lower than population; elevated RHR in context of hard training vs illness
+
+### Pattern → exercise physiology card mapping
+
+| Analyzer signal (P1 codes) | Candidate exercise physiology cards |
+|---|---|
+| `OVERTRAINING_RISK` | `overtraining_syndrome_multi_signal`, `consecutive_hard_days_limit`, `training_periodization_recovery_blocks` |
+| `PA_HR_STALLED` or `PA_HR_DEGRADING` | `pa_hr_running_economy_marker`, `running_economy_training_adaptation`, `overtraining_syndrome_multi_signal` |
+| `HRR_DECREASED` | `hr_recovery_overtraining_signal`, `hr_recovery_fitness_marker` |
+| `VO2MAX_PLATEAU` | `vo2max_plateau_interpretation`, `interval_training_vo2max` |
+| `CARDIAC_DRIFT_HIGH` | `cardiac_drift_aerobic_efficiency`, `cardiac_drift_long_run_context` |
+| `LT_HR_STALLED` | `lactate_threshold_hr_training`, `lactate_threshold_estimation_methods` |
+| `TRAINING_BLOCK_EFFECTIVE` | `vo2max_training_block_adaptation` (positive context card) |
+| `HRV_DECREASED` (active user, within training block) | `normal_training_load_hrv_dip`, `active_user_rhr_baseline` |
+
+### Paper sources to target (for card authoring)
+
+These are the primary literature targets for the exercise physiology stream. Cards are authored from these sources after sports scientist review — not auto-ingested.
+
+- ACSM Position Stands (VO2max, training load, overtraining)
+- Plews & Laursen — HRV-guided training series
+- Billat — Lactate threshold and interval training research
+- Seiler — Polarized training and aerobic base evidence
+- Noakes — Central governor / overtraining syndrome
+- Buchheit — HRR as VO2max proxy; autonomic recovery markers
+- Paavolainen — Running economy and neuromuscular training
+- Mujika & Padilla — Tapering and performance
+
+Cards are not authored until a sports scientist reviews the source and approves the claim framing.
+
 ## Open questions
 
 - [ ] How are pharmacist / SME identities stored? `reviewed_by` is a UUID — pointing at what table?
+- [ ] Exercise physiologist identity storage — same `reviewers` table with a `role` column distinguishing pharmacist vs sports scientist?
 - [ ] Multi-language card content: one card with localized fields vs separate cards per language?
 - [ ] Auto-deprecation when a regulator updates a guideline (e.g. KDCA bumps an UL).
 - [ ] Exposing card sources to the user vs hiding them behind a "view evidence" affordance.
+- [ ] Exercise physiology cards: should they ever be surfaced without pharmacist review? (They involve no clinical safety claims — sports scientist review may suffice.)

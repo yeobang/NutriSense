@@ -11,8 +11,8 @@
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-13",
-    "owner": "codex",
-    "summary": "UI/UX clarification pass shipped in five step commits: home now answers the daily recovery read more explicitly, Health history has summary/timeline/state surfaces, Supplements has a stack overview with adherence and analysis entry, shared StateBlock standardizes empty/loading/error states, and broken Korean health/supplement copy was repaired with conservative reference-only wording. Verification: nutriSenseApp npx tsc --noEmit clean and git diff --check clean for touched files. Open blockers unchanged: B004, B005, B010, B014, B021, B022, B023."
+    "date": "2026-05-19",
+    "owner": "claude",
+    "summary": "Runner persona formalized and harness updated. Created docs/product/runner-persona.md with full persona spec grounded in 5 reference charts (Pa:Hr, HRR, VO2max trend, cardiac drift, LT HR). Added P1 advanced metrics section to wearable-recovery-spec.md with signal codes and computation contracts. Added exercise physiology evidence stream (sports scientist review gate) to evidence-library.md. Updated evidence-agent.md with two-stream model. Strengthened product-vision.md with premium differentiation table. Portfolio log and state updated."
   }
 }

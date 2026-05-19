@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-19 — Runner persona formalized; exercise physiology evidence stream added
+- **Decision**: Formalized the "advanced runner / quantified athlete" as NUTRISENSE's primary premium persona. Added P1 advanced fitness metrics (Pa:Hr, HRR, VO2max trend, cardiac drift, LT HR) to `wearable-recovery-spec.md`. Added exercise physiology topic taxonomy and sports scientist review gate to `evidence-library.md`. Updated `product-vision.md` with premium differentiation section. Updated `evidence-agent.md` with two-stream model (supplement/pharmacist + exercise physiology/sports scientist).
+- **Rationale**: Persona feedback came from a daily Apple Watch / Garmin user who described exactly what current wearable apps miss: multi-week fitness metric trends (Pa:Hr, cardiac drift, HRR, LT HR) and no connection between those trends and a personalized supplement stack. This is the clearest moat vs Apple Health, Garmin Connect, and Strava — none connect fitness adaptation signals to supplements. The premium differentiation angle anchors the subscription / revenue thesis.
+- **Owner**: claude
+- **Links**: `docs/product/runner-persona.md` (new), `docs/product/wearable-recovery-spec.md` (P1 section), `docs/product/evidence-library.md` (exercise physiology stream), `docs/product/product-vision.md` (premium differentiation), `.claude/agents/evidence-agent.md` (two-stream model), `reference/` (5 chart files renamed from conversation)
+
 ### 2026-05-13 — UI/UX clarification pass for recovery and stack surfaces
 
 - **Decision**: Ship a five-step mobile UI/UX clarification pass: explicit daily recovery summary on Home, clearer Health history timeline, stack overview on Supplements, reusable empty/loading/error states, and repaired Korean product copy.
