@@ -24,7 +24,8 @@ PregnancyStatus = Literal["not_applicable", "pregnant", "breastfeeding", "prefer
 # sedentary is an explicit choice, not the same as null — the analyzer treats it
 # differently from "no preference declared".
 TrainingType = Literal[
-    "running", "cycling", "lifting", "mixed", "other", "sedentary"
+    "running", "cycling", "lifting", "strength", "swimming",
+    "yoga", "team", "mixed", "other", "sedentary"
 ]
 TrainingIntensityPreference = Literal["light", "moderate", "hard", "competitive"]
 

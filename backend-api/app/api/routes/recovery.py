@@ -21,12 +21,14 @@ from app.schemas.recovery import (
     RecoveryAnalyzeRequest,
     RecoveryAnalyzeResponse,
     RecoveryTodayResponse,
+    WearableConnectionStatus,
     WearableRollupsRequest,
     WearableRollupsResponse,
 )
 from app.services.recovery_service import (
     fetch_evidence_for_summary,
     fetch_today_recovery,
+    fetch_wearable_connection_status,
     find_stack_insights_for_summary,
     run_recovery_analysis,
     upsert_wearable_rollups,
@@ -35,6 +37,28 @@ from app.services.recovery_service import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["recovery"])
+
+
+@router.get(
+    "/wearable/connection-status",
+    response_model=WearableConnectionStatus,
+    status_code=status.HTTP_200_OK,
+    summary="Wearable data presence summary for the authenticated user",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+    },
+)
+async def get_wearable_connection_status(user_id: CurrentUserId) -> WearableConnectionStatus:
+    """Return whether the backend has any wearable rollup rows for this user.
+
+    Mobile uses this to render the HealthKit connection indicator in Settings
+    (connected · last synced N days ago) without fetching the full recovery
+    summary.
+    """
+    status_dict = fetch_wearable_connection_status(
+        user_id=user_id, supabase=get_supabase()
+    )
+    return WearableConnectionStatus(**status_dict)
 
 
 @router.post(

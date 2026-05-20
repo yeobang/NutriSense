@@ -464,6 +464,63 @@ def run_recovery_analysis(
     )
 
 
+def fetch_wearable_connection_status(*, user_id: str, supabase: Client) -> dict:
+    """Return a summary of the user's wearable data presence.
+
+    Used by GET /v1/wearable/connection-status. Makes two cheap queries:
+      1. Latest row (for last_synced_at and connected flag)
+      2. Count + earliest date (aggregate)
+    Both are indexed on (user_id, metric_date).
+    """
+    try:
+        latest_resp = (
+            supabase.table("wearable_daily_metrics")
+            .select("metric_date, created_at")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("fetch_wearable_connection_status latest query failed user=%s: %s", user_id, exc)
+        return {"connected": False, "last_synced_at": None, "rollup_count": 0, "earliest_date": None}
+
+    if not latest_resp.data:
+        return {"connected": False, "last_synced_at": None, "rollup_count": 0, "earliest_date": None}
+
+    last_synced_at = latest_resp.data[0].get("created_at")
+
+    try:
+        count_resp = (
+            supabase.table("wearable_daily_metrics")
+            .select("metric_date", count="exact")
+            .eq("user_id", user_id)
+            .execute()
+        )
+        rollup_count = count_resp.count or 0
+
+        earliest_resp = (
+            supabase.table("wearable_daily_metrics")
+            .select("metric_date")
+            .eq("user_id", user_id)
+            .order("metric_date", desc=False)
+            .limit(1)
+            .execute()
+        )
+        earliest_date = earliest_resp.data[0]["metric_date"] if earliest_resp.data else None
+    except Exception as exc:
+        logger.warning("fetch_wearable_connection_status aggregate query failed user=%s: %s", user_id, exc)
+        rollup_count = 0
+        earliest_date = None
+
+    return {
+        "connected": True,
+        "last_synced_at": last_synced_at,
+        "rollup_count": rollup_count,
+        "earliest_date": earliest_date,
+    }
+
+
 def fetch_evidence_for_summary(
     *,
     summary: RecoverySummary,

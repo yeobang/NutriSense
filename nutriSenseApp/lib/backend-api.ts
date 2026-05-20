@@ -855,3 +855,48 @@ export function getProfileAudit(session: Session | null) {
     { method: 'GET' },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Wearable connection status (GET /v1/wearable/connection-status)
+// ---------------------------------------------------------------------------
+
+export interface WearableConnectionStatus {
+  connected: boolean;
+  last_synced_at: string | null;
+  rollup_count: number;
+  earliest_date: string | null;
+}
+
+export function getWearableConnectionStatus(session: Session | null) {
+  return backendFetch<WearableConnectionStatus>(
+    '/v1/wearable/connection-status',
+    session,
+    { method: 'GET' },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Evidence Library (GET /v1/evidence/cards, GET /v1/evidence/cards/:id)
+// ---------------------------------------------------------------------------
+
+export function getEvidenceCards(
+  session: Session | null,
+  params?: { topics?: string[] },
+) {
+  const qp = new URLSearchParams();
+  if (params?.topics?.length) qp.set('topics', params.topics.join(','));
+  const qs = qp.size > 0 ? `?${qp.toString()}` : '';
+  return backendFetch<{ cards: EvidenceCardRef[]; total: number }>(
+    `/v1/evidence/cards${qs}`,
+    session,
+    { method: 'GET' },
+  );
+}
+
+export function getEvidenceCard(session: Session | null, cardId: string) {
+  return backendFetch<EvidenceCardRef>(
+    `/v1/evidence/cards/${cardId}`,
+    session,
+    { method: 'GET' },
+  );
+}

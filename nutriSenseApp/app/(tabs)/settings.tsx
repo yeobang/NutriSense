@@ -23,12 +23,25 @@ import {
   deleteAccount,
   exportAccount,
   getNotificationPreferences,
+  getWearableConnectionStatus,
   updateNotificationPreferences,
   type NotificationPreferences,
+  type WearableConnectionStatus,
 } from '@/lib/backend-api';
 import type { Language } from '@/constants/translations';
 import { useProfile } from '@/hooks/useProfile';
 import { getInitials } from '@/lib/dashboard-utils';
+
+function formatWearableStatus(status: WearableConnectionStatus | null): string {
+  if (!status) return '권한 설정';
+  if (!status.connected) return '미연결';
+  if (!status.last_synced_at) return '연결됨';
+  const diffMs = Date.now() - new Date(status.last_synced_at).getTime();
+  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (days === 0) return '연결됨 · 오늘 동기화';
+  if (days === 1) return '연결됨 · 1일 전';
+  return `연결됨 · ${days}일 전`;
+}
 
 export default function SettingsScreen() {
   const { t, language, setLanguage } = useLanguage();
@@ -51,6 +64,8 @@ export default function SettingsScreen() {
   });
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [wearableStatus, setWearableStatus] = useState<WearableConnectionStatus | null>(null);
+  const [wearableLoading, setWearableLoading] = useState(false);
   const displayName = profile?.full_name ?? session?.user?.email?.split('@')[0] ?? 'NUTRISENSE';
   const displayEmail = session?.user?.email ?? '';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
@@ -69,6 +84,15 @@ export default function SettingsScreen() {
       })
       .catch(() => {
         // Non-fatal — UI shows defaults; user can still toggle to retry.
+      });
+    setWearableLoading(true);
+    getWearableConnectionStatus(session)
+      .then((s) => {
+        if (active) setWearableStatus(s);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setWearableLoading(false);
       });
     return () => {
       active = false;
@@ -231,7 +255,13 @@ export default function SettingsScreen() {
           <SettingRow icon="person-outline" label={t.settings.personalInfo} onPress={() => router.push('/profile-setup')} />
           <SettingRow icon="fitness-outline" label={t.settings.healthGoals} onPress={() => router.push('/profile-setup')} />
           <SettingRow icon="medkit-outline" label={t.settings.medicalConditions} onPress={() => router.push('/profile-setup')} />
-          <SettingRow icon="watch-outline" label="Apple Health 연동" value="권한 설정" onPress={() => router.push('/healthkit-permission')} isLast />
+          <SettingRow
+            icon="watch-outline"
+            label="Apple Health 연동"
+            value={wearableLoading ? '확인 중...' : formatWearableStatus(wearableStatus)}
+            onPress={() => router.push('/healthkit-permission')}
+            isLast
+          />
         </Section>
 
         {/* Notifications */}

@@ -225,6 +225,37 @@ class RecoveryTodayResponse(BaseModel):
     )
 
 
+# ---------------------------------------------------------------------------
+# GET /v1/wearable/connection-status
+# ---------------------------------------------------------------------------
+
+
+class WearableConnectionStatus(BaseModel):
+    """Summary of the user's wearable data presence in the backend.
+
+    `connected` is True when at least one rollup row exists. Mobile uses this
+    to show the HealthKit sync indicator in Settings without having to parse
+    the full recovery summary.
+    """
+
+    connected: bool = Field(
+        description="True when at least one wearable rollup row exists for this user."
+    )
+    last_synced_at: Optional[str] = Field(
+        None,
+        description="ISO 8601 datetime of the most recently created rollup row. "
+                    "Null when connected is False.",
+    )
+    rollup_count: int = Field(
+        description="Total number of per-day rollup rows stored for this user."
+    )
+    earliest_date: Optional[str] = Field(
+        None,
+        description="ISO date of the oldest metric_date row. "
+                    "Null when connected is False.",
+    )
+
+
 # Convenience: re-export the engine output for callers that want the raw shape.
 __all__ = [
     "WorkoutsSummary",
@@ -236,4 +267,5 @@ __all__ = [
     "RecoverySummary",
     "RecoveryTodayResponse",
     "RecoveryAnalyzerOutput",
+    "WearableConnectionStatus",
 ]
