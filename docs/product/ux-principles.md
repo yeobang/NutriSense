@@ -49,6 +49,31 @@ Every "today's read" surface must answer exactly:
 - No complex dashboards. The wearable + stack + AI explanation flow is the product.
 - Ingredient lists can be long — virtualize them. Never render unbounded lists.
 
+## 4. Sport × level adaptive language
+
+> Added 2026-05-20. NutriSense serves runners, cyclists, swimmers, gym users, and general active people across all experience levels. The core signals are universal; the language adapts. See `docs/product/sport-persona-system.md` for the full matrix.
+
+- **수치보다 의미 우선** — 입문자에게 "HRV 42ms" 대신 "심박 리듬이 약간 불규칙해요". 수치는 탭하면 보여준다.
+- **종목 언어로 번역** — "Pa:Hr 개선" → 달리기 사용자에게는 "같은 심박에서 더 빠르게 달리고 있어요"
+- **레벨에 따른 깊이** — 입문자는 1줄 답변 + 격려. 경쟁 레벨은 수치 + 맥락 + 예측.
+- **진단 금지 원칙 유지** — 종목과 레벨 무관하게 "참고용입니다" 프레임. 의료 언어 불가.
+- **격려와 정직의 균형** — 입문자에게 쉬라는 말도 "오늘 쉬면 내일 더 잘 달릴 수 있어요"로.
+
+온보딩에서 수집하는 것:
+- 주 종목 (복수 선택 가능)
+- 경험 레벨 (가끔 / 꾸준히 / 구조적 훈련 / 대회 준비)
+- 목표 (선택) — 대회 날짜, 체력 목표 등
+
+## 5. Progressive disclosure (시간축 레이어)
+
+> Added 2026-05-20. Today's answer is the entry point. Time-axis context (trajectory, peak timing, goal proximity) surfaces as a second layer — never forced, always accessible.
+
+- **Layer 1 — 오늘**: 홈 화면. 훈련 판단 + 이유 1줄 + 스택 상태. 모든 사용자가 매일 보는 것.
+- **Layer 2 — 궤적**: 홈 궤적 카드. 지금 어디 가고 있는지. 4주 트렌드 방향 + 피크 타이밍 힌트.
+- **Layer 3 — 심층**: 피트니스 트렌드 드릴다운. 종목별 지표 + 목표 대비 현재 위치.
+
+레이어 간 이동은 탭 한 번. 홈은 항상 Layer 1이 기본. 강제 스크롤 없음.
+
 ## 4. OCR is probabilistic — design for recovery, not perfection
 
 - Always surface **Edit**, **Retake photo**, and **Pick from suggestions** on OCR review screens.

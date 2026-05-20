@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — Sport persona system: universal question set + adaptive language
+- **Decision**: NutriSense 타겟을 "마라토너"에서 "운동하는 누구나 (Apple Watch 있으면)"로 확장. 핵심 신호(RHR, HRV, 심박 여유)는 범용이고 종목별 언어만 달라지는 시스템 설계. 앱이 답해야 할 15개 질문을 5개 시간 레이어(오늘 / 이번 주 / 훈련 블록 / 목표 기반 / 안전)로 정리. 온보딩 플로우(종목 선택 + 경험 레벨)와 종목 × 레벨 언어 매핑 매트릭스 문서화.
+- **Rationale**: 30년차 마라토너 아버지의 피드백이 고인물 전용 제품이 아니라 범용 제품의 방향성을 제시했다. 핵심 신호와 핵심 질문은 종목과 무관하게 동일하다는 인사이트가 출발점. 이 방향이 더 넓은 시장과 더 강한 포지셔닝을 만든다.
+- **Owner**: claude
+- **Links**: `docs/product/sport-persona-system.md` (new), `docs/product/product-vision.md` (target users + output model), `docs/product/ux-principles.md` (principles 4-5)
+
 ### 2026-05-19 — Runner persona formalized; exercise physiology evidence stream added
 - **Decision**: Formalized the "advanced runner / quantified athlete" as NUTRISENSE's primary premium persona. Added P1 advanced fitness metrics (Pa:Hr, HRR, VO2max trend, cardiac drift, LT HR) to `wearable-recovery-spec.md`. Added exercise physiology topic taxonomy and sports scientist review gate to `evidence-library.md`. Updated `product-vision.md` with premium differentiation section. Updated `evidence-agent.md` with two-stream model (supplement/pharmacist + exercise physiology/sports scientist).
 - **Rationale**: Persona feedback came from a daily Apple Watch / Garmin user who described exactly what current wearable apps miss: multi-week fitness metric trends (Pa:Hr, cardiac drift, HRR, LT HR) and no connection between those trends and a personalized supplement stack. This is the clearest moat vs Apple Health, Garmin Connect, and Strava — none connect fitness adaptation signals to supplements. The premium differentiation angle anchors the subscription / revenue thesis.

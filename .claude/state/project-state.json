@@ -11,8 +11,8 @@
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-19",
+    "date": "2026-05-20",
     "owner": "claude",
-    "summary": "Runner persona formalized and harness updated. Created docs/product/runner-persona.md with full persona spec grounded in 5 reference charts (Pa:Hr, HRR, VO2max trend, cardiac drift, LT HR). Added P1 advanced metrics section to wearable-recovery-spec.md with signal codes and computation contracts. Added exercise physiology evidence stream (sports scientist review gate) to evidence-library.md. Updated evidence-agent.md with two-stream model. Strengthened product-vision.md with premium differentiation table. Portfolio log and state updated."
+    "summary": "Sport persona system + universal question set documented. Created docs/product/sport-persona-system.md: 6 sport types, 4 experience levels, 15 questions the app answers across 5 time layers, sport × level language matrix, onboarding flow, sport-specific trend metrics, supplement connection by signal pattern. Updated product-vision.md: target users expanded to all active people (not just runners), primary output model rewritten as 15-question framework. Updated ux-principles.md: sport × level adaptive language (principle 4) and progressive disclosure time-axis layers (principle 5). Also: cardiac reserve compound signal added to wearable-recovery-spec, recovery-display.ts hero labels changed to training-decision language (고강도 가능/가볍게/회복 우선), RecoveryHero label changed to 오늘 훈련 판단."
   }
 }
