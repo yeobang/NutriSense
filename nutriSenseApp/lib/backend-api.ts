@@ -659,3 +659,199 @@ export async function unregisterNotificationDevice(
     { method: 'DELETE' },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Supplement catalog (GET /v1/supplements/catalog)
+// ---------------------------------------------------------------------------
+
+export interface CatalogItem {
+  catalog_id: string;
+  name: string;
+  aliases: string[];
+  category: string | null;
+  unit: string;
+  duplicate_group: string | null;
+  timing_key: string | null;
+  tags: string[];
+  reference_url: string | null;
+}
+
+export interface CatalogListResponse {
+  items: CatalogItem[];
+  total: number;
+}
+
+export function getSupplementCatalog(
+  session: Session | null,
+  params?: { q?: string; category?: string },
+) {
+  const qp = new URLSearchParams();
+  if (params?.q) qp.set('q', params.q);
+  if (params?.category) qp.set('category', params.category);
+  const qs = qp.size > 0 ? `?${qp.toString()}` : '';
+  return backendFetch<CatalogListResponse>(`/v1/supplements/catalog${qs}`, session, {
+    method: 'GET',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Backend profile (GET /PUT /v1/profile)
+// Note: the mobile app currently writes profile data directly via Supabase
+// client. These functions provide an alternative path through the backend,
+// which applies server-side validation and writes to the audit log.
+// ---------------------------------------------------------------------------
+
+export type LifeStage = 'child' | 'teen' | 'adult' | 'pregnant' | 'postpartum' | 'senior';
+export type GenderType = 'male' | 'female' | 'other' | 'prefer_not_to_say';
+export type PregnancyStatus =
+  | 'not_applicable'
+  | 'pregnant'
+  | 'breastfeeding'
+  | 'prefer_not_to_say';
+export type TrainingType = 'running' | 'cycling' | 'lifting' | 'mixed' | 'other' | 'sedentary';
+export type TrainingIntensity = 'light' | 'moderate' | 'hard' | 'competitive';
+
+export interface BackendProfileResponse {
+  user_id: string;
+  life_stage: LifeStage;
+  goals: string[];
+  timezone: string;
+  preferred_language: 'en' | 'ko';
+  date_of_birth: string | null;
+  gender: GenderType | null;
+  pregnancy_status: PregnancyStatus;
+  conditions: string[];
+  medications: string[];
+  allergies: string[];
+  height_cm: number | null;
+  weight_kg: number | null;
+  training_type: TrainingType | null;
+  training_frequency_per_week: number | null;
+  training_intensity_preference: TrainingIntensity | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface BackendProfileUpdate {
+  life_stage?: LifeStage | null;
+  goals?: string[] | null;
+  timezone?: string | null;
+  preferred_language?: 'en' | 'ko' | null;
+  date_of_birth?: string | null;
+  gender?: GenderType | null;
+  pregnancy_status?: PregnancyStatus | null;
+  conditions?: string[] | null;
+  medications?: string[] | null;
+  allergies?: string[] | null;
+  height_cm?: number | null;
+  weight_kg?: number | null;
+  training_type?: TrainingType | null;
+  training_frequency_per_week?: number | null;
+  training_intensity_preference?: TrainingIntensity | null;
+}
+
+export function getBackendProfile(session: Session | null) {
+  return backendFetch<BackendProfileResponse>('/v1/profile', session, {
+    method: 'GET',
+  });
+}
+
+export function updateBackendProfile(session: Session | null, body: BackendProfileUpdate) {
+  return backendFetch<BackendProfileResponse>('/v1/profile', session, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Consultation reports (POST/GET /v1/reports/{analysis_run_id})
+// ---------------------------------------------------------------------------
+
+export interface CreateReportResponse {
+  report_id: string;
+  analysis_run_id: string;
+  created_at: string;
+}
+
+export interface ConsultationReportResponse {
+  report_id: string;
+  analysis_run_id: string;
+  life_stage_at_report: string | null;
+  report_snapshot: Record<string, unknown>;
+  share_token: string | null;
+  share_token_expires_at: string | null;
+  created_at: string;
+}
+
+export function createConsultationReport(session: Session | null, analysisRunId: string) {
+  return backendFetch<CreateReportResponse>(`/v1/reports/${analysisRunId}`, session, {
+    method: 'POST',
+  });
+}
+
+export function getConsultationReport(session: Session | null, analysisRunId: string) {
+  return backendFetch<ConsultationReportResponse>(`/v1/reports/${analysisRunId}`, session, {
+    method: 'GET',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Consent recording (POST/GET /v1/account/consents) — GDPR/PIPA B015
+// ---------------------------------------------------------------------------
+
+export type ConsentScope =
+  | 'terms_of_service'
+  | 'privacy_policy'
+  | 'health_data_processing'
+  | 'wearable_sync'
+  | 'ai_explanation'
+  | 'marketing_email';
+
+export interface ConsentRecord {
+  id: string;
+  user_id: string;
+  scope: ConsentScope;
+  version: string;
+  action: 'accepted' | 'withdrawn';
+  recorded_at: string;
+  ip_address: string | null;
+  user_agent: string | null;
+}
+
+export function recordConsent(
+  session: Session | null,
+  body: { scope: ConsentScope; version: string; action?: 'accepted' | 'withdrawn' },
+) {
+  return backendFetch<ConsentRecord>('/v1/account/consents', session, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function listConsents(session: Session | null) {
+  return backendFetch<{ records: ConsentRecord[] }>('/v1/account/consents', session, {
+    method: 'GET',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Profile audit log (GET /v1/account/audit/profile) — GDPR/PIPA B015
+// ---------------------------------------------------------------------------
+
+export interface ProfileAuditRecord {
+  id: string;
+  user_id: string;
+  field: string;
+  old_value: unknown | null;
+  new_value: unknown | null;
+  changed_at: string;
+  source: string;
+}
+
+export function getProfileAudit(session: Session | null) {
+  return backendFetch<{ records: ProfileAuditRecord[] }>(
+    '/v1/account/audit/profile',
+    session,
+    { method: 'GET' },
+  );
+}
