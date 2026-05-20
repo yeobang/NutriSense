@@ -13,6 +13,6 @@
   "last_completed_step": {
     "date": "2026-05-20",
     "owner": "claude",
-    "summary": "1-1/1-2/1-3 completion pass: (1-1) Evidence Library API — GET /v1/evidence/cards + GET /v1/evidence/cards/:id, fixed no-filter bug (direct query instead of retrieve_for_context guard), bootstrap promotion migration promotes moderate+consensus_guideline draft cards. (1-2) GET /v1/wearable/connection-status — new route + service fn + WearableConnectionStatus schema; settings tab shows 연결됨·N일 전 / 미연결. (1-3) training_type mismatch — migration expands profiles CHECK constraint (adds strength/swimming/yoga/team), FastAPI schema updated to match. Home tab now renders evidence_cards from useRecoveryToday as a 근거 horizontal scroll section."
+    "summary": "Full frontend integration pass — all unconnected backend APIs now have corresponding UI. 5 new screens: evidence-detail (full card view), supplement-catalog (debounced search + catalog picker prefill), consultation-report (view/share analysis report), consent-history (GDPR consent records), profile-audit (profile change log). Home tab: stack insights (내 스택 점검) section from data.stack_insights; evidence cards tappable. Analysis tab: consultation report generation button. Settings: consent history + profile audit rows. Add-supplement: catalog search button + fromCatalog params. Login: records 3 consents on signup when session is immediately available."
   }
 }
