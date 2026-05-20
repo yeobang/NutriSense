@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — Premium intelligence layer: 6 longitudinal questions for advanced runners
+- **Decision**: `runner-persona.md`에 "프리미엄 인텔리전스 레이어" 섹션 추가. 30년차 마라토너 관점에서 도출한 6개 질문 — (1) 레이스 데이 예측, (2) 피크 타이밍 예측, (3) 부상 전조 vs 정상 적응 패턴 매칭, (4) 개인 훈련 반응 프로파일링, (5) 나이별 저하 추적, (6) 보충제 ↔ 웨어러블 상관 — 각각 필요 신호 / 계산 방법 / 프리미엄 차별점 / 불확실성 처리 / 구현 의존성 포함. 일반 15개 질문 framework와의 차이점 비교 표 추가.
+- **Rationale**: 이 6개 질문은 구독 유지의 이유다. Apple Watch / Garmin / Strava 모두 원시 데이터는 있지만 누적 개인 데이터 + 종목 해석 + 보충제 연결의 세 가지가 동시에 있어야 답할 수 있다. 경쟁 불가능한 moat.
+- **Owner**: claude
+- **Links**: `docs/product/runner-persona.md` — Premium Intelligence Layer section
+
 ### 2026-05-20 — Sport persona system: universal question set + adaptive language
 - **Decision**: NutriSense 타겟을 "마라토너"에서 "운동하는 누구나 (Apple Watch 있으면)"로 확장. 핵심 신호(RHR, HRV, 심박 여유)는 범용이고 종목별 언어만 달라지는 시스템 설계. 앱이 답해야 할 15개 질문을 5개 시간 레이어(오늘 / 이번 주 / 훈련 블록 / 목표 기반 / 안전)로 정리. 온보딩 플로우(종목 선택 + 경험 레벨)와 종목 × 레벨 언어 매핑 매트릭스 문서화.
 - **Rationale**: 30년차 마라토너 아버지의 피드백이 고인물 전용 제품이 아니라 범용 제품의 방향성을 제시했다. 핵심 신호와 핵심 질문은 종목과 무관하게 동일하다는 인사이트가 출발점. 이 방향이 더 넓은 시장과 더 강한 포지셔닝을 만든다.

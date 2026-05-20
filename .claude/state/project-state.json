@@ -13,6 +13,6 @@
   "last_completed_step": {
     "date": "2026-05-20",
     "owner": "claude",
-    "summary": "Sport persona system + universal question set documented. Created docs/product/sport-persona-system.md: 6 sport types, 4 experience levels, 15 questions the app answers across 5 time layers, sport × level language matrix, onboarding flow, sport-specific trend metrics, supplement connection by signal pattern. Updated product-vision.md: target users expanded to all active people (not just runners), primary output model rewritten as 15-question framework. Updated ux-principles.md: sport × level adaptive language (principle 4) and progressive disclosure time-axis layers (principle 5). Also: cardiac reserve compound signal added to wearable-recovery-spec, recovery-display.ts hero labels changed to training-decision language (고강도 가능/가볍게/회복 우선), RecoveryHero label changed to 오늘 훈련 판단."
+    "summary": "Premium intelligence layer documented in runner-persona.md. Added '프리미엄 인텔리전스 레이어 — 6개 핵심 질문' section: Q1 레이스 데이 예측 (LT HR + Pa:Hr + VO2max → pace projection), Q2 피크 타이밍 예측 (훈련 부하 곡선 + HRV 회복 속도), Q3 부상 전조 vs 정상 적응 패턴 매칭 (개인 HRV 히스토리 비교), Q4 개인 훈련 반응 프로파일링 (템포 vs 인터벌 vs Z2 블록 효과 비교), Q5 나이별 저하 추적 (VO2max / HRR / Pa:Hr 연도별 회귀), Q6 보충제 ↔ 웨어러블 신호 상관 (복용 전후 창 비교). 각 질문별로 필요 신호 / 계산 방법 / 프리미엄 차별점 / 불확실성 처리 / 구현 의존성 정리. 프리미엄 vs 일반 비교 표 추가."
   }
 }
