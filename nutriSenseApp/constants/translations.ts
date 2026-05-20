@@ -49,7 +49,7 @@ const translations = {
 
     // Login
     login: {
-      tagline: 'Smart Supplement Intelligence',
+      tagline: 'Recovery · Stack · Daily Read',
       signIn: 'Sign In',
       createAccount: 'Create Account',
       fullName: 'Full Name',
@@ -359,7 +359,7 @@ const translations = {
 
     // Login
     login: {
-      tagline: '스마트 영양제 인텔리전스',
+      tagline: '오늘의 회복 · 내 스택 · 하나의 리드',
       signIn: '로그인',
       createAccount: '회원가입',
       fullName: '이름',
@@ -665,7 +665,7 @@ const translations = {
       signIn: 'ログイン',
     },
     login: {
-      tagline: 'スマート・サプリ・インテリジェンス',
+      tagline: 'リカバリー · スタック · 毎日のリード',
       signIn: 'ログイン',
       createAccount: 'アカウント作成',
       fullName: '氏名',
@@ -954,7 +954,7 @@ const translations = {
       signIn: '登录',
     },
     login: {
-      tagline: '智能营养品助手',
+      tagline: '恢复 · 组合 · 每日解读',
       signIn: '登录',
       createAccount: '创建账号',
       fullName: '姓名',

@@ -19,6 +19,16 @@ import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/lib/supabase';
 
+function mapAuthError(msg: string): string {
+  if (msg.includes('Invalid login credentials')) return '이메일 또는 비밀번호가 올바르지 않습니다.';
+  if (msg.includes('Email not confirmed')) return '이메일 인증이 필요합니다. 받은 메일함을 확인해주세요.';
+  if (msg.includes('User already registered')) return '이미 등록된 이메일입니다. 로그인을 시도해보세요.';
+  if (msg.includes('Password should be at least')) return '비밀번호는 6자 이상이어야 합니다.';
+  if (msg.includes('Unable to validate email')) return '올바른 이메일 형식을 입력해주세요.';
+  if (msg.includes('signup is disabled')) return '현재 회원가입이 비활성화되어 있습니다.';
+  return msg;
+}
+
 export default function LoginScreen() {
   const { t } = useLanguage();
   const [isLogin, setIsLogin] = useState(true);
@@ -51,7 +61,7 @@ export default function LoginScreen() {
     if (isLogin) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setAuthError(error.message);
+        setAuthError(mapAuthError(error.message));
         setIsAuthLoading(false);
         return;
       }
@@ -60,7 +70,7 @@ export default function LoginScreen() {
     } else {
       const { error } = await supabase.auth.signUp({ email, password });
       if (error) {
-        setAuthError(error.message);
+        setAuthError(mapAuthError(error.message));
         setIsAuthLoading(false);
         return;
       }
@@ -69,6 +79,24 @@ export default function LoginScreen() {
     }
 
     setIsAuthLoading(false);
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      setAuthError('이메일을 먼저 입력해주세요.');
+      return;
+    }
+    setAuthError(null);
+    setIsAuthLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: 'nutrisenseapp://login',
+    });
+    setIsAuthLoading(false);
+    if (error) {
+      setAuthError(mapAuthError(error.message));
+      return;
+    }
+    setAuthError('비밀번호 재설정 이메일을 보냈습니다. 받은 메일함을 확인해주세요.');
   };
 
   return (
@@ -96,6 +124,11 @@ export default function LoginScreen() {
             />
             <Text style={styles.brandName}>NUTRISENSE</Text>
             <Text style={styles.tagline}>{t.login.tagline}</Text>
+            <View style={styles.valuePropRow}>
+              <ValueChip icon="pulse-outline" label="회복 분석" />
+              <ValueChip icon="flask-outline" label="스택 점검" />
+              <ValueChip icon="shield-checkmark-outline" label="에비던스" />
+            </View>
           </Animated.View>
         </LinearGradient>
 
@@ -152,7 +185,7 @@ export default function LoginScreen() {
             />
 
             {isLogin && (
-              <TouchableOpacity style={styles.forgotPassword}>
+              <TouchableOpacity style={styles.forgotPassword} onPress={handleForgotPassword}>
                 <Text style={styles.forgotText}>{t.login.forgotPassword}</Text>
               </TouchableOpacity>
             )}
@@ -171,26 +204,13 @@ export default function LoginScreen() {
               loading={isAuthLoading}
               style={styles.authButton}
             />
-
-            {/* Divider */}
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{t.login.continueWith}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {/* Social buttons */}
-            <View style={styles.socialButtons}>
-              <SocialButton icon="logo-apple" label={t.login.apple} />
-              <SocialButton icon="logo-google" label={t.login.google} />
-            </View>
           </View>
         </Animated.View>
 
         <Text style={styles.terms}>
           {t.login.terms}{' '}
           <Text style={styles.termsLink}>{t.login.termsLink}</Text>
-          {' '}{t.login.and}{' '}
+          {` ${t.login.and} `}
           <Text style={styles.termsLink}>{t.login.privacyLink}</Text>
         </Text>
       </ScrollView>
@@ -198,12 +218,12 @@ export default function LoginScreen() {
   );
 }
 
-function SocialButton({ icon, label }: { icon: any; label: string }) {
+function ValueChip({ icon, label }: { icon: any; label: string }) {
   return (
-    <TouchableOpacity style={styles.socialBtn} activeOpacity={0.8}>
-      <Ionicons name={icon} size={20} color={Colors.textPrimary} />
-      <Text style={styles.socialBtnText}>{label}</Text>
-    </TouchableOpacity>
+    <View style={styles.valueChip}>
+      <Ionicons name={icon} size={11} color="rgba(255,255,255,0.85)" />
+      <Text style={styles.valueChipText}>{label}</Text>
+    </View>
   );
 }
 
@@ -217,7 +237,7 @@ const styles = StyleSheet.create({
   },
   topSection: {
     paddingTop: 70,
-    paddingBottom: 80,
+    paddingBottom: 88,
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
@@ -257,9 +277,31 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   tagline: {
-    fontSize: 13,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.6)',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  valuePropRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  valueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  valueChipText: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.88)',
+    fontWeight: '600',
   },
   formCard: {
     backgroundColor: Colors.surface,
@@ -323,43 +365,7 @@ const styles = StyleSheet.create({
   },
   authButton: {
     marginTop: Spacing.sm,
-    marginBottom: Spacing.lg,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  dividerText: {
-    ...Typography.caption,
-    color: Colors.textTertiary,
-  },
-  socialButtons: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
     marginBottom: Spacing.md,
-  },
-  socialBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  socialBtnText: {
-    ...Typography.labelMedium,
-    color: Colors.textPrimary,
   },
   terms: {
     ...Typography.caption,
@@ -370,6 +376,6 @@ const styles = StyleSheet.create({
   },
   termsLink: {
     color: Colors.primary,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 });

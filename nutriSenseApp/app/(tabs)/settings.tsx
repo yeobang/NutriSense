@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
@@ -26,10 +27,13 @@ import {
   type NotificationPreferences,
 } from '@/lib/backend-api';
 import type { Language } from '@/constants/translations';
+import { useProfile } from '@/hooks/useProfile';
+import { getInitials } from '@/lib/dashboard-utils';
 
 export default function SettingsScreen() {
   const { t, language, setLanguage } = useLanguage();
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
+  const { profile } = useProfile();
 
   // Notification prefs are loaded from /v1/notifications/preferences on mount.
   // Initial values match the migration's column DEFAULTs so the UI doesn't
@@ -47,6 +51,10 @@ export default function SettingsScreen() {
   });
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const displayName = profile?.full_name ?? session?.user?.email?.split('@')[0] ?? 'NUTRISENSE';
+  const displayEmail = session?.user?.email ?? '';
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const initials = getInitials(profile?.full_name ?? null) || displayName.slice(0, 2).toUpperCase();
 
   // Depend on access_token rather than the session object itself — the
   // useAuth() hook returns a new object reference on every render, which
@@ -165,21 +173,20 @@ export default function SettingsScreen() {
         {/* Header */}
         <LinearGradient colors={['#1F3329', '#3F7D58']} style={styles.header}>
           <Text style={styles.headerTitle}>{t.settings.title}</Text>
+          {!!displayEmail && (
+            <Text style={styles.headerSub}>{displayEmail}</Text>
+          )}
         </LinearGradient>
 
         {/* Profile card */}
         <View style={styles.profileSection}>
           <Card style={styles.profileCard} variant="elevated">
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>AJ</Text>
+              <Text style={styles.avatarText}>{initials}</Text>
             </View>
             <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>Alex Johnson</Text>
-              <Text style={styles.profileEmail}>alex@example.com</Text>
-              <View style={styles.profileBadge}>
-                <Ionicons name="shield-checkmark" size={12} color={Colors.success} />
-                <Text style={styles.profileBadgeText}>{t.settings.premiumMember}</Text>
-              </View>
+              <Text style={styles.profileName}>{displayName}</Text>
+              {!!displayEmail && <Text style={styles.profileEmail}>{displayEmail}</Text>}
             </View>
             <TouchableOpacity style={styles.editBtn} onPress={() => router.push('/profile-setup')}>
               <Ionicons name="pencil-outline" size={18} color={Colors.primary} />
@@ -222,8 +229,9 @@ export default function SettingsScreen() {
         {/* Health profile */}
         <Section title={t.settings.healthProfile}>
           <SettingRow icon="person-outline" label={t.settings.personalInfo} onPress={() => router.push('/profile-setup')} />
-          <SettingRow icon="fitness-outline" label={t.settings.healthGoals} onPress={() => {}} />
-          <SettingRow icon="medkit-outline" label={t.settings.medicalConditions} onPress={() => {}} isLast />
+          <SettingRow icon="fitness-outline" label={t.settings.healthGoals} onPress={() => router.push('/profile-setup')} />
+          <SettingRow icon="medkit-outline" label={t.settings.medicalConditions} onPress={() => router.push('/profile-setup')} />
+          <SettingRow icon="watch-outline" label="Apple Health 연동" value="권한 설정" onPress={() => router.push('/healthkit-permission')} isLast />
         </Section>
 
         {/* Notifications */}
@@ -249,12 +257,6 @@ export default function SettingsScreen() {
           ))}
         </Section>
 
-        {/* App preferences */}
-        <Section title={t.settings.appPreferences}>
-          <SettingRow icon="contrast-outline" label={t.settings.appearance} value={t.settings.appearanceValue} onPress={() => {}} />
-          <SettingRow icon="scale-outline" label={t.settings.units} value={t.settings.unitsValue} onPress={() => {}} isLast />
-        </Section>
-
         {/* Data & Privacy */}
         <Section title={t.settings.dataPrivacy}>
           <SettingRow
@@ -276,7 +278,7 @@ export default function SettingsScreen() {
         {/* Support */}
         <Section title={t.settings.support}>
           <SettingRow icon="help-circle-outline" label={t.settings.helpCenter} onPress={() => {}} />
-          <SettingRow icon="chatbubble-outline" label={t.settings.contactSupport} onPress={() => {}} />
+          <SettingRow icon="mail-outline" label={t.settings.contactSupport} onPress={() => {}} />
           <SettingRow icon="star-outline" label={t.settings.rateApp} onPress={() => {}} isLast />
         </Section>
 
@@ -288,7 +290,7 @@ export default function SettingsScreen() {
             resizeMode="contain"
           />
           <Text style={styles.aboutName}>NUTRISENSE</Text>
-          <Text style={styles.aboutVersion}>Version 1.0.0 (build 1)</Text>
+          <Text style={styles.aboutVersion}>{`Version ${appVersion}`}</Text>
           <Text style={styles.aboutCopyright}>© 2026 NutriSense Inc.</Text>
         </View>
 
@@ -296,7 +298,10 @@ export default function SettingsScreen() {
         <View style={styles.signOutSection}>
           <TouchableOpacity
             style={styles.signOutBtn}
-            onPress={() => router.replace('/login')}
+            onPress={async () => {
+              await signOut();
+              router.replace('/login');
+            }}
             activeOpacity={0.8}
           >
             <Ionicons name="log-out-outline" size={20} color={Colors.error} />
@@ -360,6 +365,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   headerTitle: { ...Typography.headingLarge, color: '#fff' },
+  headerSub: { ...Typography.bodySmall, color: 'rgba(255,255,255,0.55)', marginTop: 3 },
   profileSection: {
     paddingHorizontal: Spacing.lg,
     marginTop: -Spacing.sm,
@@ -383,18 +389,6 @@ const styles = StyleSheet.create({
   profileInfo: { flex: 1 },
   profileName: { ...Typography.headingSmall, color: Colors.textPrimary },
   profileEmail: { ...Typography.bodySmall, color: Colors.textSecondary, marginTop: 2 },
-  profileBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-    backgroundColor: Colors.successLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: BorderRadius.full,
-    alignSelf: 'flex-start',
-  },
-  profileBadgeText: { fontSize: 11, fontWeight: '600', color: Colors.success },
   editBtn: {
     width: 36,
     height: 36,
