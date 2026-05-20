@@ -18,10 +18,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 const { width } = Dimensions.get('window');
 
 const SLIDE_ICONS = [
-  { icon: 'scan-outline' as const, iconBg: '#EBF3EE', iconColor: '#3F7D58' },
-  { icon: 'bar-chart-outline' as const, iconBg: '#E5EFE7', iconColor: '#7CA982' },
-  { icon: 'shield-checkmark-outline' as const, iconBg: '#DCFCE7', iconColor: '#22C55E' },
-  { icon: 'heart-outline' as const, iconBg: '#FEE2E2', iconColor: '#EF4444' },
+  { icon: 'pulse-outline' as const, iconBg: '#E0F2FE', iconColor: '#0369A1' },
+  { icon: 'flask-outline' as const, iconBg: '#DCFCE7', iconColor: '#166534' },
+  { icon: 'shield-checkmark-outline' as const, iconBg: '#FEF9C3', iconColor: '#854D0E' },
+  { icon: 'watch-outline' as const, iconBg: '#F3F4F6', iconColor: '#1F2937' },
 ];
 
 export default function OnboardingScreen() {

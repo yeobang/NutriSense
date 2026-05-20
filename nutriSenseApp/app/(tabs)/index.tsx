@@ -540,11 +540,11 @@ function DailyItem({
 function formatStatusLabel(status: RecoveryStatus | null | undefined): string {
   switch (status) {
     case 'fresh':
-      return '가벼움';
+      return '고강도 가능';
     case 'balanced':
       return '균형';
     case 'strained':
-      return '부담';
+      return '회복 우선';
     case 'insufficient_data':
       return '데이터 부족';
     default:

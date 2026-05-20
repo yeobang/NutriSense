@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — Onboarding + profile setup: wearable-first identity and sport type collection
+- **Decision**: Replaced OCR-era onboarding slides (scan/bar-chart/shield/heart) with wearable-first product identity: 오늘의 회복 상태 (pulse icon) → 영양제 스택 분석 (flask) → 에비던스 기반 설명 (shield/amber) → Apple Health 연결 (watch). Updated translations in all 4 languages (KO/EN/JA/ZH). Added sport type chip selector (7 options: running/cycling/strength/swimming/yoga/team/other) to profile-setup lifestyle step, writing `training_type` to Supabase. Added HealthKit connect card to profile-setup health step — triggers `requestHealthKitScopes()` inline so HealthKit authorization is offered during onboarding without a separate screen. Fixed `formatStatusLabel` in home tab — `strained` was showing '부담', now aligns with recovery-display.ts → '회복 우선'.
+- **Rationale**: The previous onboarding led with OCR/label scanning, which is a sub-feature. The product identity is wearable-first recovery analysis. First impression must reflect that. Sport type collection was always planned (`training_type` column exists in migrations) but the profile-setup UI was missing it — required for active-user calibration language.
+- **Owner**: claude
+- **Links**: `nutriSenseApp/app/onboarding.tsx`, `nutriSenseApp/app/profile-setup.tsx`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/constants/translations.ts`
+
 ### 2026-05-20 — Premium intelligence layer: 6 longitudinal questions for advanced runners
 - **Decision**: `runner-persona.md`에 "프리미엄 인텔리전스 레이어" 섹션 추가. 30년차 마라토너 관점에서 도출한 6개 질문 — (1) 레이스 데이 예측, (2) 피크 타이밍 예측, (3) 부상 전조 vs 정상 적응 패턴 매칭, (4) 개인 훈련 반응 프로파일링, (5) 나이별 저하 추적, (6) 보충제 ↔ 웨어러블 상관 — 각각 필요 신호 / 계산 방법 / 프리미엄 차별점 / 불확실성 처리 / 구현 의존성 포함. 일반 15개 질문 framework와의 차이점 비교 표 추가.
 - **Rationale**: 이 6개 질문은 구독 유지의 이유다. Apple Watch / Garmin / Strava 모두 원시 데이터는 있지만 누적 개인 데이터 + 종목 해석 + 보충제 연결의 세 가지가 동시에 있어야 답할 수 있다. 경쟁 불가능한 moat.
@@ -1024,6 +1030,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 - **Rationale**: Single place for humans and LLMs to align on product intent and engineering boundaries.
 - **Owner**: Team
 - **Links**: `docs/product/`
+
+### 2026-05-20 — App Store review readiness pass for auth and HealthKit trust surfaces
+
+- **Decision**: Remove dead auth/settings UI from the current mobile build, wire visible account actions to real Supabase auth flows, and rewrite HealthKit permission copy so it matches the actual data path: raw minute-level Health data stays on-device, while per-day summaries can be sent to the backend for recovery analysis.
+- **Rationale**: App Store review risk was concentrated in trust surfaces rather than core navigation. A visible logout that did not sign out, fake social login buttons, fake Terms/Privacy links, and consent copy that implied everything stayed local while daily rollups were uploaded would all create avoidable rejection risk.
+- **Owner**: codex
+- **Links**: `nutriSenseApp/app/login.tsx`, `nutriSenseApp/app/(tabs)/settings.tsx`, `nutriSenseApp/app/healthkit-permission.tsx`, `nutriSenseApp/app.json`
 
 ---
 

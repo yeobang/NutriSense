@@ -23,6 +23,7 @@ import {
   parseLines,
   parsePositiveNumber,
 } from '@/lib/profile-utils';
+import { requestHealthKitScopes } from '@/lib/healthkit';
 
 const { width } = Dimensions.get('window');
 
@@ -38,6 +39,19 @@ const GOAL_ICONS: Record<string, any> = {
 };
 
 const ACTIVITY_IDS = ['sedentary', 'light', 'moderate', 'active'] as const;
+
+const SPORT_IDS = ['running', 'cycling', 'strength', 'swimming', 'yoga', 'team', 'other'] as const;
+type SportType = typeof SPORT_IDS[number];
+
+const SPORT_ICONS: Record<string, string> = {
+  running: 'walk-outline',
+  cycling: 'bicycle-outline',
+  strength: 'barbell-outline',
+  swimming: 'water-outline',
+  yoga: 'leaf-outline',
+  team: 'people-outline',
+  other: 'ellipsis-horizontal-outline',
+};
 
 type Gender = 'male' | 'female' | 'other' | 'prefer_not_to_say';
 const GENDER_IDS: Gender[] = ['male', 'female', 'other', 'prefer_not_to_say'];
@@ -66,6 +80,8 @@ export default function ProfileSetupScreen() {
   const [gender, setGender] = useState<Gender | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
+  const [sportType, setSportType] = useState<SportType | null>(null);
+  const [healthKitConnected, setHealthKitConnected] = useState(false);
   const [pregnancyStatus, setPregnancyStatus] = useState<PregnancyStatus>('not_applicable');
   const [referenceSource, setReferenceSource] = useState<ReferenceSource>('kdca');
   const [conditionsText, setConditionsText] = useState('');
@@ -121,6 +137,7 @@ export default function ProfileSetupScreen() {
         // training_intensity_preference are added by the same migration
         // but stay null until we add their own UI step.
         training_frequency_per_week: activityToFrequency(activity),
+        training_type: sportType ?? null,
       };
       // supabase-js types aren't generated for this project's schema, so cast.
       await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);
@@ -271,12 +288,63 @@ export default function ProfileSetupScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>
+              {t.profileSetup.sportTypeTitle as string}
+            </Text>
+            <Text style={styles.fieldHint}>
+              {t.profileSetup.sportTypeSubtitle as string}
+            </Text>
+            <View style={styles.sportGrid}>
+              {SPORT_IDS.map(id => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.sportChip, sportType === id && styles.sportChipActive]}
+                  onPress={() => setSportType(sportType === id ? null : id)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name={SPORT_ICONS[id] as any}
+                    size={20}
+                    color={sportType === id ? Colors.primary : Colors.textSecondary}
+                  />
+                  <Text style={[styles.sportChipLabel, sportType === id && styles.sportChipLabelActive]}>
+                    {t.profileSetup[`sport_${id}` as keyof typeof t.profileSetup] as string}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         )}
         {step === 3 && (
           <View>
             <Text style={styles.sectionTitle}>{t.profileSetup.healthTitle}</Text>
             <Text style={styles.sectionSubtitle}>{t.profileSetup.healthSubtitle}</Text>
+
+            {/* HealthKit connect card */}
+            <View style={styles.healthKitCard}>
+              <View style={styles.healthKitIcon}>
+                <Ionicons name="watch-outline" size={28} color="#0369A1" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.healthKitTitle}>{t.profileSetup.healthKitTitle as string}</Text>
+                <Text style={styles.healthKitDesc}>{t.profileSetup.healthKitDesc as string}</Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.healthKitBtn, healthKitConnected && styles.healthKitBtnDone]}
+                onPress={async () => {
+                  if (healthKitConnected) return;
+                  await requestHealthKitScopes();
+                  setHealthKitConnected(true);
+                }}
+              >
+                <Text style={[styles.healthKitBtnText, healthKitConnected && styles.healthKitBtnTextDone]}>
+                  {healthKitConnected
+                    ? (t.profileSetup.healthKitConnected as string)
+                    : (t.profileSetup.healthKitConnect as string)}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             <Text style={styles.fieldLabel}>{t.profileSetup.pregnancyStatus}</Text>
             <View style={styles.pregnancyGrid}>
@@ -479,6 +547,54 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
+  sportGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  sportChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  sportChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
+  sportChipLabel: { ...Typography.labelMedium, color: Colors.textSecondary },
+  sportChipLabelActive: { color: Colors.primary },
+  healthKitCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: '#E0F2FE',
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.xl,
+  },
+  healthKitIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  healthKitTitle: { ...Typography.labelLarge, color: '#0C4A6E', marginBottom: 2 },
+  healthKitDesc: { ...Typography.bodySmall, color: '#075985', lineHeight: 18 },
+  healthKitBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: BorderRadius.full,
+    backgroundColor: '#0369A1',
+  },
+  healthKitBtnDone: { backgroundColor: '#166534' },
+  healthKitBtnText: { ...Typography.labelMedium, color: '#fff', fontSize: 13 },
+  healthKitBtnTextDone: { color: '#fff' },
   pregnancyGrid: { gap: Spacing.sm, marginBottom: Spacing.lg },
   pregnancyBtn: {
     paddingVertical: 12,
