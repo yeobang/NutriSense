@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -15,6 +16,36 @@ import { Card } from '@/components/shared/Card';
 import { Input } from '@/components/shared/Input';
 import { Button } from '@/components/shared/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { createSupplementLog } from '@/lib/backend-api';
+
+function parseDose(raw: string): {
+  quantity: number | null;
+  unit: 'mg' | 'mcg' | 'IU' | 'g';
+} {
+  const m = raw.trim().match(/^([0-9.]+)\s*(mg|mcg|iu|IU|g)?$/i);
+  if (!m) return { quantity: null, unit: 'mg' };
+  const quantity = parseFloat(m[1]);
+  const rawUnit = (m[2] ?? 'mg').toLowerCase();
+  const unit: 'mg' | 'mcg' | 'IU' | 'g' =
+    rawUnit === 'iu' ? 'IU' : (rawUnit as 'mg' | 'mcg' | 'g');
+  return { quantity: isNaN(quantity) ? null : quantity, unit };
+}
+
+function mapFrequency(
+  f: string,
+): 'daily' | 'twice_daily' | 'weekly' | 'as_needed' | null {
+  switch (f) {
+    case 'Daily':
+      return 'daily';
+    case 'Twice Daily':
+      return 'twice_daily';
+    case 'Weekly':
+      return 'weekly';
+    default:
+      return null;
+  }
+}
 
 const { width } = Dimensions.get('window');
 
@@ -23,12 +54,48 @@ const CATEGORIES = ['Vitamins', 'Minerals', 'Fatty Acids', 'Amino Acids', 'Herba
 
 export default function AddSupplementScreen() {
   const { t } = useLanguage();
+  const { session } = useAuth();
   const [method, setMethod] = useState<'scan' | 'manual' | null>(null);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [dose, setDose] = useState('');
+  const [notes, setNotes] = useState('');
   const [frequency, setFrequency] = useState('Daily');
   const [category, setCategory] = useState('Vitamins');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    if (!name.trim() || !dose.trim()) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { quantity, unit } = parseDose(dose);
+      await createSupplementLog(
+        {
+          name: name.trim(),
+          brand: brand.trim() || null,
+          frequency: mapFrequency(frequency),
+          source: 'manual',
+          notes: notes.trim() || null,
+          nutrient_entries: [
+            {
+              name: name.trim(),
+              quantity,
+              unit,
+            },
+          ],
+        },
+        session,
+      );
+      router.replace('/(tabs)/supplements');
+    } catch (e) {
+      setSaveError(
+        e instanceof Error ? e.message : '저장에 실패했습니다. 다시 시도해주세요.',
+      );
+      setSaving(false);
+    }
+  };
 
   if (method === null) {
     return (
@@ -138,16 +205,24 @@ export default function AddSupplementScreen() {
         <Input
           label={t.addSupplement.notes}
           placeholder={t.addSupplement.notesPlaceholder}
-          value=""
-          onChangeText={() => {}}
+          value={notes}
+          onChangeText={setNotes}
           multiline
           numberOfLines={3}
         />
 
+        {saveError && (
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle-outline" size={16} color={Colors.error} />
+            <Text style={styles.errorText}>{saveError}</Text>
+          </View>
+        )}
+
         <Button
           title={t.addSupplement.addButton}
-          onPress={() => router.replace('/(tabs)/supplements')}
-          disabled={!name || !dose}
+          onPress={handleSave}
+          loading={saving}
+          disabled={!name.trim() || !dose.trim() || saving}
           icon={<Ionicons name="checkmark" size={18} color="#fff" />}
           iconPosition="right"
           style={{ marginTop: Spacing.md, marginBottom: Spacing.xxl }}
@@ -300,4 +375,18 @@ const styles = StyleSheet.create({
   freqChipActive: { backgroundColor: Colors.primaryMuted, borderColor: Colors.primary },
   freqChipText: { ...Typography.labelMedium, color: Colors.textSecondary },
   freqChipTextActive: { color: Colors.primary },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: (Colors as any).errorLight ?? '#FEF2F2',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  errorText: {
+    ...Typography.bodySmall,
+    color: Colors.error,
+    flex: 1,
+  },
 });

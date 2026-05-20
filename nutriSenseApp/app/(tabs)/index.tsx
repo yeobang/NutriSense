@@ -26,6 +26,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useProfile } from '@/hooks/useProfile';
 import { useRecentStateToday } from '@/hooks/useRecentStateToday';
 import { useRecoveryToday } from '@/hooks/useRecoveryToday';
+import { useWearableSync } from '@/hooks/useWearableSync';
 import {
   useSupplementLogs,
   type SupplementLogWithEntries,
@@ -139,7 +140,8 @@ export default function DashboardScreen() {
   const { t } = useLanguage();
   const { profile } = useProfile();
   const { logs: realLogs, isLoading: logsLoading } = useSupplementLogs();
-  const { summary: realRecovery, isLoading: recoveryLoading } = useRecoveryToday();
+  const { summary: realRecovery, isLoading: recoveryLoading, refetch: refetchRecovery } = useRecoveryToday();
+  const { runSync } = useWearableSync();
   const {
     loggedToday: recentStateLoggedToday,
     isLoading: recentStateLoading,
@@ -166,6 +168,21 @@ export default function DashboardScreen() {
     setDismissedTodayState(true);
     void setDismissedToday();
   }, []);
+
+  // On focus: sync HealthKit rollups (throttled to 1 hr), then re-read the
+  // fresh recovery summary so the daily read reflects the new data.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      runSync().then(() => {
+        if (active) void refetchRecovery();
+      }).catch(() => {
+        // Sync silently failed (e.g. Android, no permissions) — recovery data
+        // still shows whatever the backend last computed.
+      });
+      return () => { active = false; };
+    }, [runSync, refetchRecovery]),
+  );
 
   // Dev fallback — fixture data so the wearable-first design path is visible
   // before the HealthKit dev build (B010) ships. Hidden in production builds.

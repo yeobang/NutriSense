@@ -1,18 +1,13 @@
 /**
  * HealthKit permission flow scaffold (B010).
  *
- * NOTE: This screen is **scaffold-only** until the development build with
- * `expo-dev-client` + `@kingstinct/react-native-healthkit` ships. In Expo Go
- * we cannot load native modules, so the actual permission API is stubbed
- * behind a `requestHealthKitScopes()` placeholder. Once the dev build is
- * live, replace the placeholder with the real native call.
+ * NOTE: This screen is scaffold-only until the development build with
+ * `expo-dev-client` + `@kingstinct/react-native-healthkit` ships.
  *
- * Three paths the screen MUST handle (per `ux-principles.md` + `release-criteria.md`):
- *   - granted → continue to home tab (today's recovery read)
- *   - partial → continue but flag missing scopes
- *   - denied  → continue to home tab in stack-only mode (no recovery read)
- *
- * Korean copy is the default; English fallback uses i18n via useLanguage().
+ * Three paths the screen MUST handle:
+ *   - granted: continue to home tab (today's recovery read)
+ *   - partial: continue but flag missing scopes
+ *   - denied: continue to home tab in stack-only mode (no recovery read)
  */
 import React, { useState } from 'react';
 import {
@@ -44,18 +39,18 @@ export default function HealthKitPermissionScreen() {
         router.replace('/(tabs)' as never);
       } else if (verdict === 'partial') {
         Alert.alert(
-          isKo ? '일부 권한이 누락되었습니다' : 'Some permissions missing',
+          isKo ? '일부 권한이 빠졌습니다' : 'Some permissions are missing',
           isKo
-            ? '일부 신호를 읽을 수 없어 회복 분석 정확도가 낮을 수 있습니다. iOS 설정에서 권한을 추가로 허용할 수 있습니다.'
-            : 'Some signals are missing. Recovery accuracy improves once all are enabled in iOS Settings.',
+            ? '일부 신호를 읽을 수 없어 회복 분석 정확도가 낮아질 수 있습니다. iOS 설정에서 권한을 추가로 허용할 수 있습니다.'
+            : 'Some signals are missing, so recovery accuracy may be lower. You can allow more Health permissions later in iOS Settings.',
           [{ text: 'OK', onPress: () => router.replace('/(tabs)' as never) }],
         );
       } else {
         Alert.alert(
           isKo ? '권한이 거부되었습니다' : 'Permission denied',
           isKo
-            ? '회복 데이터 없이 영양제 스택 분석만 이용할 수 있습니다. 나중에 iOS 설정에서 권한을 허용할 수 있습니다.'
-            : "You can still use stack analysis without recovery data. Enable HealthKit later in iOS Settings.",
+            ? '회복 데이터 없이도 영양제 스택 분석은 계속 사용할 수 있습니다. 나중에 iOS 설정에서 Health 권한을 허용할 수 있습니다.'
+            : 'You can still use stack analysis without recovery data. You can enable Health permissions later in iOS Settings.',
           [{ text: 'OK', onPress: () => router.replace('/(tabs)' as never) }],
         );
       }
@@ -71,6 +66,14 @@ export default function HealthKitPermissionScreen() {
 
   const onSkip = () => router.replace('/(tabs)' as never);
 
+  const scopes = [
+    { icon: 'moon-outline', ko: '수면 시간 및 단계', en: 'Sleep duration and stages' },
+    { icon: 'pulse-outline', ko: '심박수', en: 'Heart rate' },
+    { icon: 'heart-outline', ko: '안정시 심박수', en: 'Resting heart rate' },
+    { icon: 'analytics-outline', ko: '심박변동성 (HRV)', en: 'Heart rate variability' },
+    { icon: 'fitness-outline', ko: '운동 기록', en: 'Workouts' },
+  ] as const;
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -83,17 +86,11 @@ export default function HealthKitPermissionScreen() {
         <Text style={styles.subtitle}>
           {isKo
             ? 'NUTRISENSE는 수면, 심박수, HRV, 운동 기록을 읽어 오늘의 회복 상태를 해석합니다.'
-            : 'NUTRISENSE reads sleep, heart rate, HRV, and workouts to interpret today\'s recovery.'}
+            : "NUTRISENSE reads sleep, heart rate, HRV, and workouts to interpret today's recovery."}
         </Text>
 
         <View style={styles.scopeList}>
-          {[
-            { icon: 'moon-outline', ko: '수면 시간 및 단계', en: 'Sleep duration + stages' },
-            { icon: 'pulse-outline', ko: '심박수', en: 'Heart rate' },
-            { icon: 'heart-outline', ko: '안정시 심박수', en: 'Resting heart rate' },
-            { icon: 'analytics-outline', ko: '심박변동성 (HRV)', en: 'Heart rate variability' },
-            { icon: 'fitness-outline', ko: '운동 기록', en: 'Workouts' },
-          ].map((scope, idx) => (
+          {scopes.map((scope, idx) => (
             <View key={idx} style={styles.scopeRow}>
               <Ionicons
                 name={scope.icon as keyof typeof Ionicons.glyphMap}
@@ -109,8 +106,8 @@ export default function HealthKitPermissionScreen() {
           <Ionicons name="lock-closed-outline" size={18} color={Colors.textSecondary} />
           <Text style={styles.privacyText}>
             {isKo
-              ? '이 정보는 본인의 기기에서 일별 요약으로 처리되며 원본 데이터는 외부로 전송되지 않습니다.'
-              : 'Data is processed as per-day rollups on your device — raw streams never leave your phone.'}
+              ? '원본 분 단위 Health 데이터는 휴대폰 밖으로 전송하지 않습니다. 대신 수면 시간, 안정시 심박수, HRV 같은 일별 요약으로 처리한 값만 안전하게 서버로 보내 회복 분석에 사용합니다.'
+              : 'Minute-level Health data never leaves your phone. Only per-day summaries such as sleep, resting heart rate, and HRV are securely sent to our server for recovery analysis.'}
           </Text>
         </View>
 
@@ -118,7 +115,7 @@ export default function HealthKitPermissionScreen() {
           <View style={styles.androidNote}>
             <Text style={styles.androidNoteText}>
               {isKo
-                ? 'Android에서는 회복 데이터 연동을 지원하지 않습니다. 영양제 스택 관리는 그대로 사용 가능합니다.'
+                ? 'Android에서는 회복 데이터 연동을 지원하지 않습니다. 영양제 스택 관리는 계속 사용할 수 있습니다.'
                 : 'Recovery data is iOS-only for now. Stack management still works on Android.'}
             </Text>
           </View>
@@ -127,9 +124,11 @@ export default function HealthKitPermissionScreen() {
 
       <View style={styles.footer}>
         <Button
-          title={requesting
-            ? (isKo ? '요청 중...' : 'Requesting...')
-            : (isKo ? '권한 요청' : 'Request access')}
+          title={
+            requesting
+              ? (isKo ? '요청 중...' : 'Requesting...')
+              : (isKo ? '권한 요청' : 'Request access')
+          }
           onPress={onRequest}
           disabled={requesting || Platform.OS !== 'ios'}
         />

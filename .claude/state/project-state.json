@@ -13,6 +13,6 @@
   "last_completed_step": {
     "date": "2026-05-20",
     "owner": "claude",
-    "summary": "Onboarding + profile-setup UI pass: replaced OCR-era slides with wearable-first identity (4 new slides: recovery/stack/evidence/HealthKit connect), updated translations in all 4 languages. Added sport type chip selector (7 sports) to profile-setup lifestyle step saving training_type. Added HealthKit connect card to health step. Fixed formatStatusLabel in home tab (strained → '회복 우선'). No new screen added — all changes within existing files."
+    "summary": "Backend integration pass: (1) useWearableSync hook — 1-hr AsyncStorage throttle, HealthKit provider → syncWearableRollups (28d) → analyzeRecovery, wired into home tab useFocusEffect with refetchRecovery after sync. (2) useAnalysisRun hook — startAnalysisRun → 2s poll → completed/failed, full lifecycle management. (3) analysis.tsx full rewrite — idle/running/done/error states, status badge, counts row (reduce/keep/consider_adding/unclassified), classifications list, interaction warnings, AI explain button using new explainAnalysis API call. (4) explainAnalysis added to backend-api.ts (POST /v1/ai/explain with analysis_run_id). (5) add-supplement.tsx manual save fixed — parseDose, mapFrequency, createSupplementLog call, saving state, error display."
   }
 }

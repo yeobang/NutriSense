@@ -532,6 +532,21 @@ export function explainRecovery(
   });
 }
 
+/**
+ * Ask the AI Condition Assistant to explain a completed analysis run in
+ * plain Korean. Backend grounds the response in the stored analysis result
+ * + the user's active stack. Always returns a disclaimer string.
+ */
+export function explainAnalysis(
+  session: Session | null,
+  analysisRunId: string,
+) {
+  return backendFetch<AIExplainResponseBody>('/v1/ai/explain', session, {
+    method: 'POST',
+    body: JSON.stringify({ analysis_run_id: analysisRunId }),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Account lifecycle (B015 — PIPA / GDPR right-to-erasure + portable export)
 // ---------------------------------------------------------------------------

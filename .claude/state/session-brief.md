@@ -20,6 +20,17 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ---
 
+## Last Completed Work (2026-05-20)
+
+**2026-05-20 App Store review readiness pass for auth and HealthKit consent**
+
+- `nutriSenseApp/app/login.tsx`: removed dead social-login UI, wired the visible forgot-password action to `supabase.auth.resetPasswordForEmail()`, and kept the screen to actions that actually work in the current build.
+- `nutriSenseApp/app/(tabs)/settings.tsx`: replaced hard-coded profile identity with the real signed-in session, changed sign-out to the real auth `signOut()` flow, routed health-profile rows to an existing screen, removed dead support/preferences rows, and sourced the app version from Expo config.
+- `nutriSenseApp/app/healthkit-permission.tsx` and `nutriSenseApp/app.json`: tightened HealthKit consent language so it explicitly says raw minute-level Health data stays on-device while per-day summaries may be sent to the backend for recovery analysis.
+- Verification: `npx jest __tests__/healthkit-permission.test.tsx __tests__/settings-tab.test.tsx __tests__/login.test.tsx --runInBand` passed. `npx tsc --noEmit` still fails in `nutriSenseApp/lib/healthkit.ts` due to pre-existing query typing issues unrelated to this pass.
+
+---
+
 ## Last Completed Work (2026-05-19)
 
 **2026-05-19 Runner persona formalization + harness engineering update**
@@ -162,11 +173,11 @@ Update this file with `.claude/state/project-state.json` after every task so the
 
 ## Next Work
 
-1. Run a device/simulator visual QA pass on Home, Health history, Supplements, and Recent-state capture to catch spacing or text wrapping issues after the UI/UX clarification pass.
-2. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
-3. Decide production backend hosting (B004) and cut `EXPO_PUBLIC_BACKEND_API_URL` over from the quick tunnel.
-4. Secure reviewer pool / compensation decision for B014 so B005 rules and evidence cards can be formally reviewed.
-5. Complete B010: install native HealthKit dependencies, produce an EAS iOS dev build, and replace the HealthKit permission stub with the real native call.
+1. Complete B010 with a real iOS dev build: run the native HealthKit path on device, replace the remaining stub assumptions in `nutriSenseApp/lib/healthkit.ts`, and fix the current TypeScript query-option mismatch there.
+2. Run a device/simulator visual QA pass on login, settings, and HealthKit permission screens to confirm the cleaned consent/auth copy still fits on smaller iPhones.
+3. During future meaningful development work, update both `docs/product/portfolio-log.md` and the relevant `docs/portfolio/*` file when the implementation has reusable portfolio value.
+4. Decide production backend hosting (B004) and cut `EXPO_PUBLIC_BACKEND_API_URL` over from the quick tunnel.
+5. Secure reviewer pool / compensation decision for B014 so B005 rules and evidence cards can be formally reviewed.
 6. Finish B021's remaining import scope: design an in-app Apple Health `export.xml` flow with file picker, large XML parse/upload strategy, and user feedback for long-running imports.
 7. Add 30 real-label OCR corpus cases to `backend-api/tests/fixtures/ocr_corpus/` and configure mobile Detox or equivalent Expo E2E harness for T3.4.
 

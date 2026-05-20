@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — Backend integration: wearable sync, analysis run, and manual supplement save
+
+- **Decision**: Wired all three disconnected backend flows in a single pass — (1) `useWearableSync` hook (HealthKit → backend rollup POST → recovery analyze, 1-hr AsyncStorage throttle, auto-triggered on home tab focus); (2) `useAnalysisRun` hook (POST /v1/analysis/run → 2s poll → done/failed); (3) `add-supplement.tsx` manual save calling `createSupplementLog` with dose parsing. Also added `explainAnalysis(session, analysisRunId)` to `backend-api.ts` and rewrote `analysis.tsx` with four real states (idle / running / done / error) plus an inline AI explain block.
+- **Rationale**: The product had a complete backend pipeline (wearable rollups, recovery analyze, analysis run, AI explain) but zero mobile calls to any of it. The daily-read screen was showing static/demo data. This pass closes the gap so real HealthKit data flows end-to-end on iOS.
+- **Owner**: claude
+- **Links**: `hooks/useWearableSync.ts`, `hooks/useAnalysisRun.ts`, `app/(tabs)/analysis.tsx`, `lib/backend-api.ts` (`explainAnalysis`), `app/add-supplement.tsx`
+
 ### 2026-05-20 — Onboarding + profile setup: wearable-first identity and sport type collection
 - **Decision**: Replaced OCR-era onboarding slides (scan/bar-chart/shield/heart) with wearable-first product identity: 오늘의 회복 상태 (pulse icon) → 영양제 스택 분석 (flask) → 에비던스 기반 설명 (shield/amber) → Apple Health 연결 (watch). Updated translations in all 4 languages (KO/EN/JA/ZH). Added sport type chip selector (7 options: running/cycling/strength/swimming/yoga/team/other) to profile-setup lifestyle step, writing `training_type` to Supabase. Added HealthKit connect card to profile-setup health step — triggers `requestHealthKitScopes()` inline so HealthKit authorization is offered during onboarding without a separate screen. Fixed `formatStatusLabel` in home tab — `strained` was showing '부담', now aligns with recovery-display.ts → '회복 우선'.
 - **Rationale**: The previous onboarding led with OCR/label scanning, which is a sub-feature. The product identity is wearable-first recovery analysis. First impression must reflect that. Sport type collection was always planned (`training_type` column exists in migrations) but the profile-setup UI was missing it — required for active-user calibration language.

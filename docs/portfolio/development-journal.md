@@ -4,6 +4,14 @@
 
 ## Entries
 
+### 2026-05-20 - App Store review starts with trust surfaces, not features
+
+- **Context**: The mobile app had enough product depth to demo, but several visible account and consent surfaces were still scaffold-grade. That is the kind of mismatch App Store review finds quickly: buttons that look real but do nothing, logout that only changes screens, and privacy copy that simplifies the data flow too far.
+- **Decision**: Treat review readiness as a product-hardening pass. Remove dead login affordances, connect the visible password-reset and sign-out actions to real Supabase flows, replace hard-coded settings identity with the active session, and rewrite HealthKit consent text so it distinguishes raw on-device data from per-day summaries sent to the backend.
+- **Implementation evidence**: `nutriSenseApp/app/login.tsx`, `nutriSenseApp/app/(tabs)/settings.tsx`, `nutriSenseApp/app/healthkit-permission.tsx`, `nutriSenseApp/app.json`.
+- **Verification**: `nutriSenseApp` `npx jest __tests__/healthkit-permission.test.tsx __tests__/settings-tab.test.tsx __tests__/login.test.tsx --runInBand` passed. `npx tsc --noEmit` still fails in `nutriSenseApp/lib/healthkit.ts` because the native HealthKit query options are still typed against a pre-existing mismatched contract.
+- **Portfolio angle**: Health products earn trust through precise behavior and precise wording. This pass is a good example of reducing store-review and privacy risk by aligning UI promises, consent copy, and actual backend data flow before polishing more features.
+
 ### 2026-05-13 - UI/UX clarification pass: hidden product progress made visible
 
 - **Context**: Backend, Supabase, recovery history, and supplement adherence work had advanced, but the visible mobile app still felt mostly unchanged. The user feedback was that it was hard to tell what had improved or what was being built.
