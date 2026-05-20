@@ -115,7 +115,7 @@ describe('wearable → recovery e2e golden path', () => {
 
     // 5. UI mapping — what the user actually sees on the home tab.
     const ui = getRecoveryStatusDisplay(todayResult.summary?.recovery_status);
-    expect(ui.label).toBe('부담');
+    expect(ui.label).toBe('회복 우선');
     expect(ui.accent).toBe('caution');
 
     // ── Wire-shape assertions ───────────────────────────────────────────
@@ -169,7 +169,7 @@ describe('wearable → recovery e2e golden path', () => {
     ]);
     const today = await getRecoveryToday(session);
     const ui = getRecoveryStatusDisplay(today.summary?.recovery_status);
-    expect(ui.label).toBe('프레시');
+    expect(ui.label).toBe('고강도 가능');
     expect(ui.accent).toBe('positive');
   });
 

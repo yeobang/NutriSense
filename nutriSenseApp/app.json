@@ -10,6 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.nutrisense.app",
       "infoPlist": {
         "NSHealthShareUsageDescription": "NUTRISENSE는 회복 상태를 해석하기 위해 수면, 심박수, 안정시 심박수, 심박변동성(HRV), 운동 기록을 읽습니다. 이 정보는 본인의 기기와 보안 저장소에서만 처리되며 다른 사람과 공유되지 않습니다.",
         "NSHealthUpdateUsageDescription": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다. 시스템 요구사항이며 사용되지 않습니다."
@@ -54,7 +55,8 @@
           }
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "@kingstinct/react-native-healthkit"
     ],
     "experiments": {
       "typedRoutes": true,
