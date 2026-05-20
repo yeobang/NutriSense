@@ -26,6 +26,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — Evidence Library API, wearable connection status, training_type fix
+
+- **Decision**: Three parallel backend+frontend items shipped in one pass. (1-1) Evidence Library: `GET /v1/evidence/cards` + `GET /v1/evidence/cards/:id`; fixed no-filter bug where `retrieve_for_context(active_topics=[])` hit a guard and returned empty — replaced with direct Supabase query for the all-cards path. Bootstrap promotion migration promotes `moderate`+`consensus_guideline` draft cards to `reviewed` (with `reviewed_by='bootstrap_v1'`) so the library is non-empty before real pharmacist review. Home tab renders evidence_cards as a horizontal 근거 scroll section. (1-2) `GET /v1/wearable/connection-status`: new route, new `fetch_wearable_connection_status()` service fn, `WearableConnectionStatus` schema. Settings tab Apple Health row now shows "연결됨 · N일 전" / "미연결". (1-3) `training_type` mismatch: migration expands `profiles` CHECK constraint to include `strength|swimming|yoga|team|mixed|other|sedentary`; FastAPI `TrainingType` literal updated to match; frontend already sends the right values.
+- **Rationale**: Evidence Library was always 0-rows visible (all draft, RLS blocks draft from clients). Bootstrap promotion unblocks the feature flow without waiting for pharmacist review of all cards. Connection status row was the only missing piece in Settings for wearable-first identity. training_type mismatch caused silent Supabase rejections.
+- **Owner**: claude
+- **Links**: `backend-api/app/api/routes/evidence.py`, `backend-api/app/services/recovery_service.py`, `supabase/migrations/20260520000100_evidence_cards_promote_bootstrap.sql`, `supabase/migrations/20260520000200_profiles_training_type_expand.sql`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/app/(tabs)/settings.tsx`
+
 ### 2026-05-20 — Backend integration: wearable sync, analysis run, and manual supplement save
 
 - **Decision**: Wired all three disconnected backend flows in a single pass — (1) `useWearableSync` hook (HealthKit → backend rollup POST → recovery analyze, 1-hr AsyncStorage throttle, auto-triggered on home tab focus); (2) `useAnalysisRun` hook (POST /v1/analysis/run → 2s poll → done/failed); (3) `add-supplement.tsx` manual save calling `createSupplementLog` with dose parsing. Also added `explainAnalysis(session, analysisRunId)` to `backend-api.ts` and rewrote `analysis.tsx` with four real states (idle / running / done / error) plus an inline AI explain block.

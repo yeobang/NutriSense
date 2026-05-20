@@ -18,6 +18,7 @@ import { Button } from '@/components/shared/Button';
 import { Input } from '@/components/shared/Input';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/lib/supabase';
+import { recordConsent } from '@/lib/backend-api';
 
 function mapAuthError(msg: string): string {
   if (msg.includes('Invalid login credentials')) return '이메일 또는 비밀번호가 올바르지 않습니다.';
@@ -68,11 +69,26 @@ export default function LoginScreen() {
       // onAuthStateChange in AuthContext updates session; route to tabs.
       router.replace('/(tabs)');
     } else {
-      const { error } = await supabase.auth.signUp({ email, password });
+      const { data: signUpData, error } = await supabase.auth.signUp({ email, password });
       if (error) {
         setAuthError(mapAuthError(error.message));
         setIsAuthLoading(false);
         return;
+      }
+      // Record mandatory consents immediately when a session is available.
+      // If email confirmation is required, signUpData.session is null — skip.
+      if (signUpData.session) {
+        const consentSession = signUpData.session;
+        const CONSENT_SCOPES = [
+          'terms_of_service',
+          'privacy_policy',
+          'health_data_processing',
+        ] as const;
+        await Promise.allSettled(
+          CONSENT_SCOPES.map((scope) =>
+            recordConsent(consentSession, { scope, version: '1.0' }),
+          ),
+        );
       }
       // New user — route to profile setup before reaching the main tabs.
       router.replace('/profile-setup');

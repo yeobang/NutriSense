@@ -47,7 +47,7 @@ import {
   pickPrimaryCautionSignal,
   type SignalKind as HelpSignalKind,
 } from '@/lib/recovery-display';
-import type { EvidenceCardRef, RecoveryCautionSignal, RecoveryStatus } from '@/lib/backend-api';
+import type { EvidenceCardRef, RecoveryCautionSignal, RecoveryStatus, StackInsight } from '@/lib/backend-api';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Geometric tokens — every circle on this screen uses radius = size / 2.
@@ -401,8 +401,27 @@ export default function DashboardScreen() {
           </FadeIn>
         ) : null}
 
+        {/* Stack insights — 내 스택 점검: supplement × recovery topic cross-reference.
+            Shown when the engine found a topic that matches a nutrient in the user's
+            stack. Intentionally conservative — only keyword-matched, never fabricated. */}
+        {recoveryData?.stack_insights?.length ? (
+          <FadeIn index={9}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>내 스택 점검</Text>
+            </View>
+            <View style={{ paddingHorizontal: Spacing.lg, gap: Spacing.sm }}>
+              {recoveryData.stack_insights.map((insight, idx) => (
+                <StackInsightCard
+                  key={`${insight.supplement_log_id}-${idx}`}
+                  insight={insight}
+                />
+              ))}
+            </View>
+          </FadeIn>
+        ) : null}
+
         {/* Stack preview */}
-        <FadeIn index={9}>
+        <FadeIn index={10}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>{t.dashboard.todaysSupplements}</Text>
             <PressableScale onPress={() => router.push('/(tabs)/supplements')}>
@@ -434,7 +453,7 @@ export default function DashboardScreen() {
         </FadeIn>
 
         {/* Scan CTA */}
-        <FadeIn index={10}>
+        <FadeIn index={11}>
           <PressableScale onPress={() => router.push('/add-supplement')}>
             <View style={styles.primaryCta}>
               <View style={styles.primaryCtaIcon}>
@@ -455,7 +474,7 @@ export default function DashboardScreen() {
 
         {/* AI insight — only when there's something concrete to say. */}
         {logs.length > 0 ? (
-          <FadeIn index={11}>
+          <FadeIn index={12}>
             <View style={styles.insightCard}>
               <View style={styles.insightHeader}>
                 <Text style={styles.insightTag}>{t.dashboard.aiInsight}</Text>
@@ -592,14 +611,36 @@ function EvidenceCard({ card }: { card: EvidenceCardRef }) {
   const color = EVIDENCE_LEVEL_COLOR[card.evidence_level] ?? '#6B7280';
   const levelLabel = EVIDENCE_LEVEL_LABEL[card.evidence_level] ?? card.evidence_level;
   return (
-    <View style={styles.evidenceCard}>
-      <View style={[styles.evidenceLevelPill, { backgroundColor: color + '22' }]}>
-        <Text style={[styles.evidenceLevelText, { color }]}>{levelLabel}</Text>
+    <PressableScale onPress={() => router.push(`/evidence-detail?id=${card.id}`)}>
+      <View style={styles.evidenceCard}>
+        <View style={[styles.evidenceLevelPill, { backgroundColor: color + '22' }]}>
+          <Text style={[styles.evidenceLevelText, { color }]}>{levelLabel}</Text>
+        </View>
+        <Text style={styles.evidenceClaim} numberOfLines={4}>{card.claim}</Text>
+        {card.supplement_note ? (
+          <Text style={styles.evidenceNote} numberOfLines={2}>{card.supplement_note}</Text>
+        ) : null}
       </View>
-      <Text style={styles.evidenceClaim} numberOfLines={4}>{card.claim}</Text>
-      {card.supplement_note ? (
-        <Text style={styles.evidenceNote} numberOfLines={2}>{card.supplement_note}</Text>
+    </PressableScale>
+  );
+}
+
+function StackInsightCard({ insight }: { insight: StackInsight }) {
+  const doseText = insight.current_quantity && insight.current_unit
+    ? `${insight.current_quantity}${insight.current_unit}`
+    : null;
+  return (
+    <View style={styles.stackInsightCard}>
+      <View style={styles.stackInsightHeader}>
+        <Text style={styles.stackInsightName} numberOfLines={1}>{insight.supplement_name}</Text>
+        {doseText ? <Text style={styles.stackInsightDose}>{doseText}</Text> : null}
+      </View>
+      {insight.matched_nutrient_name !== insight.supplement_name ? (
+        <Text style={styles.stackInsightNutrient}>성분: {insight.matched_nutrient_name}</Text>
       ) : null}
+      <Text style={styles.stackInsightClaim} numberOfLines={3}>
+        {insight.evidence_claim ?? '오늘의 회복 신호와 관련될 수 있는 성분입니다.'}
+      </Text>
     </View>
   );
 }
@@ -736,6 +777,22 @@ const styles = StyleSheet.create({
   evidenceLevelText: { ...Type.caption11, fontWeight: '700' },
   evidenceClaim: { ...Type.body14, color: Colors.textPrimary, lineHeight: 20 },
   evidenceNote: { ...Type.caption11, color: Colors.textSecondary, marginTop: 2 },
+
+  stackInsightCard: {
+    padding: Spacing.md,
+    backgroundColor: Colors.primaryMuted,
+    borderRadius: Radius.innerCard,
+    gap: 4,
+  },
+  stackInsightHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stackInsightName: { ...Type.body16, color: Colors.textPrimary, fontWeight: '700', flex: 1 },
+  stackInsightDose: { ...Type.caption11, color: Colors.textTertiary },
+  stackInsightNutrient: { ...Type.caption11, color: Colors.primary, fontWeight: '600' },
+  stackInsightClaim: { ...Type.body14, color: Colors.textSecondary, lineHeight: 20, marginTop: 4 },
 
   historyLink: {
     flexDirection: 'row',

@@ -9,7 +9,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Card } from '@/components/shared/Card';
@@ -55,10 +55,21 @@ const CATEGORIES = ['Vitamins', 'Minerals', 'Fatty Acids', 'Amino Acids', 'Herba
 export default function AddSupplementScreen() {
   const { t } = useLanguage();
   const { session } = useAuth();
-  const [method, setMethod] = useState<'scan' | 'manual' | null>(null);
-  const [name, setName] = useState('');
+  const params = useLocalSearchParams<{
+    fromCatalog?: string;
+    catalogId?: string;
+    name?: string;
+    unit?: string;
+  }>();
+
+  // If launched from the catalog picker, pre-fill and jump straight to manual form.
+  const fromCatalog = params.fromCatalog === '1';
+  const [method, setMethod] = useState<'scan' | 'manual' | null>(fromCatalog ? 'manual' : null);
+  const [name, setName] = useState(params.name ? decodeURIComponent(params.name) : '');
   const [brand, setBrand] = useState('');
-  const [dose, setDose] = useState('');
+  // Pre-fill dose unit hint from catalog when available.
+  const catalogUnit = params.unit ? decodeURIComponent(params.unit) : '';
+  const [dose, setDose] = useState(catalogUnit ? `0 ${catalogUnit}` : '');
   const [notes, setNotes] = useState('');
   const [frequency, setFrequency] = useState('Daily');
   const [category, setCategory] = useState('Vitamins');
@@ -147,6 +158,15 @@ export default function AddSupplementScreen() {
             </View>
             <Text style={styles.methodTitle}>{t.addSupplement.manualEntry}</Text>
             <Text style={styles.methodDesc}>{t.addSupplement.manualDesc}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.catalogBtn}
+            onPress={() => router.push('/supplement-catalog')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="search-outline" size={18} color={Colors.primary} />
+            <Text style={styles.catalogBtnText}>카탈로그에서 검색</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -346,6 +366,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
+  catalogBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 14,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryMuted,
+  },
+  catalogBtnText: { ...Typography.labelLarge, color: Colors.primary },
   formContent: {
     padding: Spacing.lg,
   },

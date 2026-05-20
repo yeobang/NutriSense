@@ -290,6 +290,16 @@ export default function SettingsScreen() {
         {/* Data & Privacy */}
         <Section title={t.settings.dataPrivacy}>
           <SettingRow
+            icon="document-text-outline"
+            label="동의 내역"
+            onPress={() => router.push('/consent-history')}
+          />
+          <SettingRow
+            icon="time-outline"
+            label="프로필 변경 내역"
+            onPress={() => router.push('/profile-audit')}
+          />
+          <SettingRow
             icon="cloud-download-outline"
             label={t.settings.exportData}
             value={exporting ? '준비 중…' : undefined}

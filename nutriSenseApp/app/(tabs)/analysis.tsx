@@ -17,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSupplementLogs } from '@/hooks/useSupplementLogs';
 import { useAnalysisRun } from '@/hooks/useAnalysisRun';
 import {
+  createConsultationReport,
   explainAnalysis,
   type AnalysisClassificationItem,
   type AnalysisResult,
@@ -168,6 +169,8 @@ function ResultsView({
   const [aiPhase, setAiPhase] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [aiResult, setAiResult] = useState<AIExplainResponseBody | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [reportPhase, setReportPhase] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const statusDisplay = overallStatusDisplay(result.overall_status);
   const { reduce, keep, consider_adding, unclassified } = result.summary_counts;
@@ -311,6 +314,46 @@ function ResultsView({
       <Text style={styles.disclaimer}>
         이 분석 결과는 참고용입니다. 진단이나 치료 판단이 아닙니다.
       </Text>
+
+      {/* Consultation report */}
+      <TouchableOpacity
+        style={[styles.reportBtn, reportPhase === 'loading' && { opacity: 0.6 }]}
+        disabled={reportPhase === 'loading'}
+        onPress={async () => {
+          if (!runId || reportPhase === 'loading') return;
+          if (reportPhase === 'done') {
+            router.push(`/consultation-report?runId=${runId}`);
+            return;
+          }
+          setReportPhase('loading');
+          setReportError(null);
+          try {
+            await createConsultationReport(session, runId);
+            setReportPhase('done');
+            router.push(`/consultation-report?runId=${runId}`);
+          } catch (e) {
+            setReportError(e instanceof Error ? e.message : '보고서 생성에 실패했습니다.');
+            setReportPhase('error');
+          }
+        }}
+        activeOpacity={0.8}
+      >
+        {reportPhase === 'loading' ? (
+          <ActivityIndicator size="small" color={Colors.primary} />
+        ) : (
+          <Ionicons
+            name={reportPhase === 'done' ? 'document-text' : 'document-text-outline'}
+            size={18}
+            color={Colors.primary}
+          />
+        )}
+        <Text style={styles.reportBtnText}>
+          {reportPhase === 'done' ? '보고서 보기' : '상담 보고서 생성'}
+        </Text>
+      </TouchableOpacity>
+      {reportPhase === 'error' && reportError && (
+        <Text style={styles.reportErrorText}>{reportError}</Text>
+      )}
     </>
   );
 }
@@ -521,5 +564,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: Spacing.xl,
     lineHeight: 16,
+  },
+
+  reportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 12,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryMuted,
+    marginTop: Spacing.sm,
+  },
+  reportBtnText: { color: Colors.primary, fontWeight: '700', fontSize: 14 },
+  reportErrorText: {
+    ...Typography.caption,
+    color: Colors.error,
+    textAlign: 'center',
+    marginTop: 6,
   },
 });
