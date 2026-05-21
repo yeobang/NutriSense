@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — 대회 날짜 MVP: next_event_date / event_label 추가
+- **Decision**: 대회/목표 이벤트 날짜를 profiles에 추가. 마이그레이션(next_event_date DATE, event_label TEXT ≤100), 백엔드 스키마(ProfileResponse + ProfileUpdateRequest), 프로필 셋업 step 2 UI(날짜 입력 + 이벤트 이름 입력, YYYY-MM-DD 검증, 100자 제한).
+- **Rationale**: PeakWatch 대비 차별점으로 주기화 코칭 계획(대회 일정 기반 피크 컨디션 예측)을 MVP에 포함하기로 결정. 이 필드가 없으면 코칭 레이어가 periodization-aware 추천을 생성할 수 없음. 기존 isValidIsoDate util 재사용으로 최소 코드 추가.
+- **Owner**: backend-api + mobile-ui
+- **Links**: `supabase/migrations/20260520000300_profiles_event_target.sql`, `backend-api/app/schemas/profile.py`, `nutriSenseApp/app/profile-setup.tsx`
+
 ### 2026-05-20 — 갭 감사 후 B033–B037 4개 해소
 - **Decision**: 전체 프론트/백엔드 갭 감사(에이전트 17개 → 오탐 제거 후 실제 5개) 후 B033(recovery history 엔드포인트), B034(wearable sync last_error), B036(홈탭 analyze 자동 트리거), B037(주간 인사이트 알림 개인화) 구현. B035(evidence 동적 매핑) 오픈.
 - **Rationale**: B036이 가장 critical — 롤업 후 analyze를 트리거하지 않으면 홈탭 '오늘의 리딩'이 항상 stale. B034는 Health history 화면의 sync 오류 표시를 실제로 동작시키는 데 필요. B033은 history 화면의 근거 데이터.

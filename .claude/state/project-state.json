@@ -13,6 +13,6 @@
   "last_completed_step": {
     "date": "2026-05-20",
     "owner": "claude",
-    "summary": "갭 감사 후 B033-B037 등록 및 B033/B034/B036/B037 구현 완료. (1) B036: 홈탭 useFocusEffect에 analyzeRecovery({}, session) 추가 — runSync→analyze→refetchRecovery 체인으로 롤업 싱크 후 자동 summary 갱신. useAuth+analyzeRecovery import 추가. (2) B033: GET /v1/recovery/history?days=N 엔드포인트 — RecoveryHistoryResponse 스키마, fetch_recovery_history() 서비스(날짜별 dedup), Query(1-90) 검증. (3) B034: upsert_wearable_rollups() 성공/실패 시 wearable_connections last_synced_at/last_error 업데이트, 테스트 수정. (4) B037: _scan_weekly_insights 알림 본문 개인화 — _weekly_body() 헬퍼가 recovery_status 집계+최다 caution_signal 한국어 변환. Backend 45/45, 스케줄러 26/26, TypeScript clean. 남은 open: B035(evidence caution_signal 동적 매핑)."
+    "summary": "대회 날짜 MVP 완료. (1) supabase/migrations/20260520000300_profiles_event_target.sql: next_event_date DATE + event_label TEXT(<=100) 컬럼 추가. (2) backend-api/app/schemas/profile.py: ProfileResponse + ProfileUpdateRequest 양쪽에 next_event_date / event_label 필드 추가. (3) nutriSenseApp/app/profile-setup.tsx: nextEventDate/eventLabel state, step 2 하단에 날짜 + 이벤트 이름 Input UI 추가, YYYY-MM-DD isValidIsoDate 검증, eventLabel 100자 slice, updates 객체에 next_event_date + event_label 저장. 3파일 단일 커밋으로 push(3b79288). 오픈: B035(evidence caution_signal 동적 매핑), B010(HealthKit native build)."
   }
 }
