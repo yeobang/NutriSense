@@ -43,6 +43,16 @@ const ACTIVITY_IDS = ['sedentary', 'light', 'moderate', 'active'] as const;
 const SPORT_IDS = ['running', 'cycling', 'strength', 'swimming', 'yoga', 'team', 'other'] as const;
 type SportType = typeof SPORT_IDS[number];
 
+const INTENSITY_IDS = ['light', 'moderate', 'hard', 'competitive'] as const;
+type IntensityType = typeof INTENSITY_IDS[number];
+
+const INTENSITY_LABELS: Record<IntensityType, { label: string; desc: string }> = {
+  light:       { label: '가볍게',  desc: '워밍업, 산책, 스트레칭 위주' },
+  moderate:    { label: '적당히',  desc: '주 3–4회 유산소·근력' },
+  hard:        { label: '강하게',  desc: 'HIIT, 인터벌, 주 5회 이상' },
+  competitive: { label: '선수급', desc: '대회 준비, 고강도 반복 훈련' },
+};
+
 const SPORT_ICONS: Record<string, string> = {
   running: 'walk-outline',
   cycling: 'bicycle-outline',
@@ -81,6 +91,7 @@ export default function ProfileSetupScreen() {
   const [goals, setGoals] = useState<string[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
   const [sportType, setSportType] = useState<SportType | null>(null);
+  const [intensity, setIntensity] = useState<IntensityType | null>(null);
   const [healthKitConnected, setHealthKitConnected] = useState(false);
   const [pregnancyStatus, setPregnancyStatus] = useState<PregnancyStatus>('not_applicable');
   const [referenceSource, setReferenceSource] = useState<ReferenceSource>('kdca');
@@ -132,12 +143,9 @@ export default function ProfileSetupScreen() {
         goals,
         height_cm: parsedHeight,
         weight_kg: parsedWeight,
-        // Map the activity radio to a coarse weekly-frequency integer for
-        // the analyzer's active-user calibration. training_type +
-        // training_intensity_preference are added by the same migration
-        // but stay null until we add their own UI step.
         training_frequency_per_week: activityToFrequency(activity),
         training_type: sportType ?? null,
+        training_intensity_preference: intensity ?? null,
       };
       // supabase-js types aren't generated for this project's schema, so cast.
       await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);
@@ -313,6 +321,29 @@ export default function ProfileSetupScreen() {
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>운동 강도</Text>
+            <Text style={styles.fieldHint}>평소 훈련의 전반적인 강도를 선택하세요.</Text>
+            <View style={styles.intensityGrid}>
+              {INTENSITY_IDS.map(id => {
+                const { label, desc } = INTENSITY_LABELS[id];
+                return (
+                  <TouchableOpacity
+                    key={id}
+                    style={[styles.intensityChip, intensity === id && styles.intensityChipActive]}
+                    onPress={() => setIntensity(intensity === id ? null : id)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.intensityChipLabel, intensity === id && styles.intensityChipLabelActive]}>
+                      {label}
+                    </Text>
+                    <Text style={[styles.intensityChipDesc, intensity === id && styles.intensityChipDescActive]}>
+                      {desc}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         )}
@@ -567,6 +598,22 @@ const styles = StyleSheet.create({
   sportChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
   sportChipLabel: { ...Typography.labelMedium, color: Colors.textSecondary },
   sportChipLabelActive: { color: Colors.primary },
+  intensityGrid: {
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  intensityChip: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  intensityChipActive: { borderColor: Colors.primary, backgroundColor: Colors.primaryMuted },
+  intensityChipLabel: { ...Typography.labelLarge, color: Colors.textPrimary },
+  intensityChipLabelActive: { color: Colors.primary },
+  intensityChipDesc: { ...Typography.bodySmall, color: Colors.textTertiary, marginTop: 2 },
+  intensityChipDescActive: { color: Colors.primary },
   healthKitCard: {
     flexDirection: 'row',
     alignItems: 'center',
