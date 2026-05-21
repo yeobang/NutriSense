@@ -235,3 +235,29 @@ async def create_supplement_log(
         ocr_session_status=data.get("ocr_session_status"),
         limitations=data.get("limitations", []),
     )
+
+
+
+async def delete_supplement_log(log_id: str, user_id: str, supabase: Client) -> None:
+    """
+    Delete supplement_logs row by id. RLS (user_id = auth.uid()) enforces
+    ownership at the DB layer; we do an explicit ownership check first to
+    return a clean 403/404 rather than a silent no-op.
+    nutrient_entries are cascade-deleted by the FK constraint.
+    """
+    check = (
+        supabase.from_("supplement_logs")
+        .select("id, user_id")
+        .eq("id", log_id)
+        .maybe_single()
+        .execute()
+    )
+    if not check.data:
+        from app.core.errors import not_found
+        raise not_found("supplement_log", log_id)
+    if check.data["user_id"] != user_id:
+        from app.core.errors import forbidden
+        raise forbidden("supplement_log", log_id)
+
+    supabase.from_("supplement_logs").delete().eq("id", log_id).execute()
+    logger.info("Deleted supplement_log id=%s user=%s", log_id, user_id)

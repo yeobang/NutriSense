@@ -228,6 +228,15 @@ export function createSupplementLog(
   });
 }
 
+export async function deleteSupplementLog(
+  logId: string,
+  session: Session | null,
+): Promise<void> {
+  await backendFetch<null>(`/v1/supplements/log/${logId}`, session, {
+    method: 'DELETE',
+  });
+}
+
 export function previewAnalysis(
   body: PreviewAnalysisRequest,
   session: Session | null

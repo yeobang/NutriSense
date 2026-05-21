@@ -1,6 +1,7 @@
 """
-POST /v1/supplements/log          — save a user-confirmed supplement
-GET  /v1/supplements/catalog      — list supplement catalog
+POST   /v1/supplements/log          — save a user-confirmed supplement
+GET    /v1/supplements/catalog      — list supplement catalog
+DELETE /v1/supplements/{log_id}     — delete a supplement log (own rows only)
 
 Route handler — thin layer. All business logic lives in the service layer.
 
@@ -22,7 +23,7 @@ from app.core.supabase import get_supabase
 from app.schemas.catalog import CatalogListResponse
 from app.schemas.supplement import SupplementLogRequest, SupplementLogResponse
 from app.services.catalog_service import get_catalog
-from app.services.supplement_service import create_supplement_log
+from app.services.supplement_service import create_supplement_log, delete_supplement_log
 
 logger = logging.getLogger(__name__)
 
@@ -109,3 +110,27 @@ async def log_supplement(
     except Exception as exc:
         logger.error("Unexpected error in log_supplement: %s", exc, exc_info=True)
         raise internal_error("DB write failed (transaction rolled back)")
+
+
+@router.delete(
+    "/log/{log_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a supplement log (own rows only)",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+        403: {"description": "log_id belongs to another user"},
+        404: {"description": "log_id not found"},
+    },
+)
+async def remove_supplement_log(
+    log_id: str,
+    user_id: CurrentUserId,
+) -> None:
+    logger.info("DELETE /v1/supplements/log/%s user=%s", log_id, user_id)
+    try:
+        await delete_supplement_log(log_id=log_id, user_id=user_id, supabase=get_supabase())
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Unexpected error in remove_supplement_log: %s", exc, exc_info=True)
+        raise internal_error("DB delete failed")
