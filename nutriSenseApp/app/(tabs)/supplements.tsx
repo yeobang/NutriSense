@@ -184,7 +184,7 @@ export default function SupplementsScreen() {
               return (
                 <TouchableOpacity
                   key={log.id}
-                  onPress={() => router.push('/nutrient-detail')}
+                  onPress={() => router.push(`/supplement-item?logId=${log.id}`)}
                   activeOpacity={0.85}
                 >
                   <Card style={styles.suppCard}>
