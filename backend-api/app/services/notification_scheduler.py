@@ -281,13 +281,172 @@ def _scan_caution_alert(supabase: Client, as_of_utc: datetime) -> list[Candidate
     ]
 
 
+WEEKLY_INSIGHTS_DAYS = 7
+
+# Congratulate after exactly STREAK_DAYS consecutive calendar days taken.
+STREAK_DAYS = 7
+
+
+def _weekly_body(summaries: list[dict[str, Any]]) -> str:
+    """Build a concise Korean push body from a user's week of recovery_summaries."""
+    if not summaries:
+        return "지난 7일 회복 패턴을 앱에서 확인해 보세요."
+
+    status_counts: dict[str, int] = {}
+    caution_counts: dict[str, int] = {}
+    for row in summaries:
+        s = row.get("recovery_status") or "unknown"
+        status_counts[s] = status_counts.get(s, 0) + 1
+        for signal in row.get("caution_signals") or []:
+            name = signal.get("signal") if isinstance(signal, dict) else str(signal)
+            if name:
+                caution_counts[name] = caution_counts.get(name, 0) + 1
+
+    total = len(summaries)
+    strained = status_counts.get("strained", 0)
+    balanced = status_counts.get("balanced", 0)
+    fresh = status_counts.get("fresh", 0)
+
+    if fresh >= total // 2:
+        tone = "이번 주 컨디션이 전반적으로 좋았어요"
+    elif strained >= total // 2:
+        tone = f"이번 주 {strained}일이 strained 상태였어요"
+    else:
+        tone = f"이번 주 balanced {balanced}일, strained {strained}일이었어요"
+
+    if caution_counts:
+        top_signal = max(caution_counts, key=lambda k: caution_counts[k])
+        signal_ko = {
+            "HRV_DECREASED": "HRV 저하",
+            "HRV_HIGHLY_DECREASED": "HRV 크게 저하",
+            "RHR_ELEVATED": "안정 심박 상승",
+            "SLEEP_DEFICIT": "수면 부족",
+            "TRAINING_LOAD_HIGH": "훈련 부하 증가",
+        }.get(top_signal, top_signal)
+        return f"{tone}. 자주 나온 신호: {signal_ko}. 앱에서 전체 리딩을 확인해 보세요."
+    return f"{tone}. 앱에서 주간 리딩을 확인해 보세요."
+
+
+def _scan_weekly_insights(supabase: Client, as_of_utc: datetime) -> list[Candidate]:
+    """
+    Fire for users with `weekly_insights=true` who have at least one
+    recovery_summary in the past WEEKLY_INSIGHTS_DAYS days.
+
+    The push body is personalized with the week's dominant recovery_status
+    and most-frequent caution_signal so users see concrete numbers, not
+    a generic prompt.
+    """
+    resp = (
+        supabase.table("notification_preferences")
+        .select("user_id")
+        .eq("weekly_insights", True)
+        .execute()
+    )
+    opted_in = {row["user_id"] for row in (resp.data or [])}
+    if not opted_in:
+        return []
+
+    since = (as_of_utc - timedelta(days=WEEKLY_INSIGHTS_DAYS)).isoformat()
+    summary_resp = (
+        supabase.table("recovery_summaries")
+        .select("user_id,recovery_status,caution_signals")
+        .gte("as_of", since)
+        .in_("user_id", list(opted_in))
+        .execute()
+    )
+    rows = summary_resp.data or []
+
+    by_user: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        uid = row["user_id"]
+        by_user.setdefault(uid, []).append(row)
+
+    return [
+        Candidate(
+            user_id=user_id,
+            title="이번 주 회복 요약",
+            body=_weekly_body(user_rows),
+            data={"topic": "weekly_insights", "deeplink": "nutrisense://today"},
+        )
+        for user_id, user_rows in by_user.items()
+    ]
+
+
+def _scan_streak(supabase: Client, as_of_utc: datetime) -> list[Candidate]:
+    """
+    Congratulate users who completed exactly STREAK_DAYS consecutive calendar
+    days of supplement intake ending today (i.e. the streak hit the milestone
+    today — avoids re-firing every subsequent day).
+
+    Uses supplement_adherence_logs.log_date + taken=true to determine which
+    days the user marked their stack as done. A user qualifies when the last
+    STREAK_DAYS days (today inclusive) all have at least one taken=true row.
+    """
+    resp = (
+        supabase.table("notification_preferences")
+        .select("user_id")
+        .eq("streak", True)
+        .execute()
+    )
+    opted_in = {row["user_id"] for row in (resp.data or [])}
+    if not opted_in:
+        return []
+
+    today = as_of_utc.astimezone(timezone.utc).date()
+    # Fetch one extra day so we can confirm the streak started exactly today
+    # (day STREAK_DAYS+1 being absent means it's a fresh milestone).
+    earliest = today - timedelta(days=STREAK_DAYS)
+    adherence_resp = (
+        supabase.table("supplement_adherence_logs")
+        .select("user_id,log_date,taken")
+        .gte("log_date", earliest.isoformat())
+        .eq("taken", True)
+        .in_("user_id", list(opted_in))
+        .execute()
+    )
+    rows = adherence_resp.data or []
+
+    by_user: dict[str, set[date]] = {}
+    for row in rows:
+        uid = row["user_id"]
+        raw = row.get("log_date")
+        if not isinstance(raw, str):
+            continue
+        try:
+            d = date.fromisoformat(raw[:10])
+        except ValueError:
+            continue
+        by_user.setdefault(uid, set()).add(d)
+
+    qualifying: list[str] = []
+    for user_id, taken_dates in by_user.items():
+        # All STREAK_DAYS days ending today must be present.
+        streak_days = {today - timedelta(days=i) for i in range(STREAK_DAYS)}
+        if not streak_days.issubset(taken_dates):
+            continue
+        # The day before the window must be absent — ensures we fire once.
+        day_before = today - timedelta(days=STREAK_DAYS)
+        if day_before in taken_dates:
+            continue
+        qualifying.append(user_id)
+
+    return [
+        Candidate(
+            user_id=user_id,
+            title=f"{STREAK_DAYS}일 연속 복용 달성",
+            body=f"{STREAK_DAYS}일 연속으로 스택을 꾸준히 챙기셨어요. 좋은 습관이 쌓이고 있습니다.",
+            data={"topic": "streak", "deeplink": "nutrisense://stack"},
+        )
+        for user_id in qualifying
+    ]
+
+
 TRIGGERS: dict[str, Trigger] = {
     "daily_intake_reminder": _scan_daily_intake_reminder,
     "sync_status": _scan_sync_status,
     "caution_alert": _scan_caution_alert,
-    # Not yet implemented — leaving the keys out is intentional. A trigger
-    # for `weekly_insights` belongs on a separate weekly cron; a trigger
-    # for `streak` needs an adherence ledger that doesn't exist yet.
+    "weekly_insights": _scan_weekly_insights,
+    "streak": _scan_streak,
 }
 
 
