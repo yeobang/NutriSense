@@ -1,6 +1,15 @@
 {
   "open_blockers": [
     {
+      "id": "B035",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Backend: fetch_evidence_for_summary()가 suggested_evidence_topics만 사용하고, caution_signals → evidence topic 동적 매핑이 없음. 예: HRV_DECREASED가 있으면 low_hrv + training_overload_magnesium + normal_training_load_calibration 카드를 추가로 가져와야 하지만 현재 스킵됨. 리커버리 디테일에서 관련 evidence card 누락.",
+      "owner": "backend-api",
+      "logged_at": "2026-05-20",
+      "source": "backend-api/app/services/recovery_service.py"
+    },
+    {
       "id": "B004",
       "phase": 2,
       "severity": "blocking",
@@ -61,6 +70,15 @@
       "updated_at": "2026-05-11"
     },
     {
+      "id": "B030",
+      "phase": 3,
+      "severity": "non_blocking_for_mvp",
+      "description": "Backend gap: P1 engine signals 20개 미구현. wearable-recovery-spec.md §P1 defines: CARDIAC_RESERVE_NARROW/WIDENING, PA_HR_IMPROVING/STALLED/DEGRADING, HRR_IMPROVING/STALLED/DECREASED, VO2MAX_IMPROVING/PLATEAU/TRAINING_BLOCK_EFFECTIVE, LT_HR_IMPROVING/STALLED, OVERTRAINING_RISK, CARDIAC_DRIFT_REDUCED/HIGH. All require new data fields not in current wearable_daily_metrics (per-workout HRR, pace-at-HR, VO2max time series, LT HR). Blocked by B010 (HealthKit native build) for data collection. Engineering implementation can proceed after B010 with schema migration for new metric columns.",
+      "owner": "analysis-engine",
+      "logged_at": "2026-05-20",
+      "source": "docs/product/wearable-recovery-spec.md, backend-api/app/recovery/engine.py, docs/product/runner-persona.md"
+    },
+    {
       "id": "B023",
       "phase": 4,
       "severity": "non_blocking_for_mvp",
@@ -72,6 +90,36 @@
     }
   ],
   "resolved_blockers": [
+    {
+      "id": "B029",
+      "description": "15 missing evidence card topics seeded as draft via migration 20260520000200_evidence_cards_missing_topics_seed.sql. Covers: magnesium_and_muscle_function, creatine_and_strength_recovery, protein_intake_and_recovery, multivitamin_overlap_with_single_mineral_supplements, vitamin_k2_and_anticoagulant_caution, iron_and_calcium_absorption_competition, pregnancy_supplement_caution_overview, training_overload_magnesium, endurance_iron_low_hrv, elevated_rhr_dehydration_electrolytes, poor_sleep_protein_timing_active_users, consecutive_hard_days_glycogen_recovery, respiration_elevated_training_recovery, normal_training_load_calibration, subjective_fatigue_vs_objective_signals_mismatch. All draft — promotion gated on B014.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B031",
+      "description": "DELETE /v1/supplements/log/{log_id} endpoint implemented. Service layer does ownership check (403) + not_found (404) before delete. nutrient_entries cascade-deleted by FK. deleteSupplementLog() added to backend-api.ts. supplement-item.tsx: trash icon in nav bar + Alert confirmation + router.back() on success. Backend pytest 22/22 passed.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B028",
+      "description": "supplement-item.tsx delete flow: trash-outline icon in nav bar, Alert confirmation dialog, calls deleteSupplementLog(), routes back on success. Read-only → delete-capable. TypeScript clean.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B024",
+      "description": "P0 screen: recovery-detail.tsx. Full recovery detail view — status card with tone color, per-signal snapshot rows (sleep/HRV/RHR with today/baseline/delta), all caution signals with labels and delta, focus area chips, missing data warnings, evidence card list (tappable to evidence-detail), AI explain button navigating to ai-assistant?summaryId=. Home tab DailyReadSummary wrapped in PressableScale → recovery-detail. Mobile npx tsc --noEmit clean.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B025",
+      "description": "P0 screen: ai-assistant.tsx. Standalone AI Condition Assistant panel. Accepts summaryId or analysisRunId param. Calls explainRecovery / explainAnalysis on mount. Shows: AI badge, summary text, caution_notes (bullets), suggested_actions (checklist), cited evidence cards (tappable to evidence-detail), disclaimer card (always visible even on error). Graceful fallback when AI unavailable: shows error + fallback note + disclaimer without crashing. Medical-safe copy per CLAUDE.md.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B026",
+      "description": "P0 screen: supplement-item.tsx. Supplement detail screen. Accepts logId param. Fetches supplement_logs + nutrient_entries from Supabase. Shows: name, brand, source badge, today-taken toggle (useSupplementAdherenceToday), metadata (frequency, time_of_day, with_food, every_other_day, sku, batch_number), nutrient entry rows with dose + match_confidence, notes. supplements.tsx and home tab SupplementRow both updated from /nutrient-detail → /supplement-item?logId=${log.id}.",
+      "resolved_at": "2026-05-20"
+    },
     {
       "id": "R001",
       "description": "Initial OCR provider decision: Google Cloud Vision API.",
@@ -162,6 +210,36 @@
       "id": "B006",
       "description": "Catalog alias coverage closed 2026-05-13. The 48 canonicals that had been waiting since the Gemini free-tier quota exhausted were translated in one batched call (Gemini 2.5 Flash, single request, structured-JSON response) and inserted via PostgREST with Prefer: resolution=ignore-duplicates so re-runs are safe. ingredient_aliases count went 1128 -> 1272 (+144 = 48 x 3 langs). Live gap analysis after insert confirms 0 canonicals still missing any of ko/ja/zh. scripts/translate-missing-aliases.py is in repo so the same workflow can re-run when new canonicals land. Ongoing curation from real OCR corrections continues as a normal operational task, not a blocker.",
       "resolved_at": "2026-05-13"
+    },
+    {
+      "id": "B033",
+      "description": "GET /v1/recovery/history?days=N 엔드포인트 구현. RecoveryHistoryResponse 스키마 추가(summaries[]+days). fetch_recovery_history() 서비스 함수: as_of DESC+created_at DESC 정렬 후 같은 날짜 중복 제거(Python-side dedup). days 파라미터 1-90 범위 Query 검증. 45/45 테스트 통과.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B034",
+      "description": "upsert_wearable_rollups() 실패 시 wearable_connections.last_error(최대 500자) DB 업데이트 추가. 성공 시 last_synced_at=now, last_error=null 클리어. 두 동작 모두 best-effort(실패 시 경고만, 원래 에러 마스킹 없음). test_happy_path_payload_shape가 두 번째 upsert 호출 검증하도록 수정. 45/45 통과.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B036",
+      "description": "홈탭 롤업 싱크 후 analyzeRecovery({}, session) 자동 트리거 추가. runSync()→analyzeRecovery()→refetchRecovery() 체인으로 변경. analyze 실패는 .catch(()=>{})로 무시하여 UI 블로킹 없음. useAuth import + analyzeRecovery import 추가. TypeScript clean.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B037",
+      "description": "_scan_weekly_insights 알림 본문을 실제 주간 통계로 개인화. recovery_status 집계(fresh/balanced/strained 일수), 최다 caution_signal→한국어 매핑을 포함한 _weekly_body() 헬퍼 추가. body 예시: '이번 주 strained 4일이었어요. 자주 나온 신호: HRV 저하. 앱에서 주간 리딩을 확인해 보세요.' 26/26 스케줄러 테스트 통과.",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B027",
+      "description": "training_intensity_preference UI added to profile-setup.tsx step 2. INTENSITY_IDS=['light','moderate','hard','competitive'] constant, IntensityType, INTENSITY_LABELS (Korean label+desc pairs), intensity state, 4-option vertical chip list with radio-select after sportGrid. updates object now saves training_intensity_preference: intensity ?? null. TypeScript clean (pre-existing healthkit.ts errors unrelated).",
+      "resolved_at": "2026-05-20"
+    },
+    {
+      "id": "B032",
+      "description": "weekly_insights and streak triggers implemented in notification_scheduler.py. _scan_weekly_insights: queries notification_preferences(weekly_insights=true) + recovery_summaries in past 7 days, fires weekly summary push. _scan_streak: queries notification_preferences(streak=true) + supplement_adherence_logs, fires exactly on the day a user achieves STREAK_DAYS (7) consecutive taken=true days without the day-before being present (single-fire guarantee). Both registered in TRIGGERS dict. Backend pytest 26/26 passed.",
+      "resolved_at": "2026-05-20"
     },
     {
       "id": "B019",

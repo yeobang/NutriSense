@@ -26,6 +26,25 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-05-20 — 갭 감사 후 B033–B037 4개 해소
+- **Decision**: 전체 프론트/백엔드 갭 감사(에이전트 17개 → 오탐 제거 후 실제 5개) 후 B033(recovery history 엔드포인트), B034(wearable sync last_error), B036(홈탭 analyze 자동 트리거), B037(주간 인사이트 알림 개인화) 구현. B035(evidence 동적 매핑) 오픈.
+- **Rationale**: B036이 가장 critical — 롤업 후 analyze를 트리거하지 않으면 홈탭 '오늘의 리딩'이 항상 stale. B034는 Health history 화면의 sync 오류 표시를 실제로 동작시키는 데 필요. B033은 history 화면의 근거 데이터.
+- **Owner**: backend-api (B033/B034/B037), mobile-ui (B036)
+- **Links**: `backend-api/app/api/routes/recovery.py`, `backend-api/app/services/recovery_service.py`, `backend-api/app/services/notification_scheduler.py`, `nutriSenseApp/app/(tabs)/index.tsx`
+
+### 2026-05-20 — B027 intensity UI + B032 notification triggers
+- **Decision**: Added training_intensity_preference chip selector (light/moderate/hard/competitive) to profile-setup step 2 and implemented weekly_insights + streak push notification triggers in notification_scheduler.py.
+- **Rationale**: B027 closes the last profile data gap that blocked active-user calibration in the analyzer (the column existed but was never populated). B032 completes the 5-trigger notification surface — daily reminder, sync nag, caution streak, weekly insights, adherence streak — all following the same Trigger callable pattern with quiet-hours and opt-in guards. Streak trigger uses a single-fire guard (day-before must be absent) to avoid re-firing every day after the milestone.
+- **Owner**: mobile-ui (B027), backend-api (B032)
+- **Links**: `nutriSenseApp/app/profile-setup.tsx`, `backend-api/app/services/notification_scheduler.py`
+
+### 2026-05-20 — P0 release-criteria screens: recovery-detail, ai-assistant, supplement-item
+
+- **Decision**: Implemented the 3 P0 screens required by `docs/product/release-criteria.md` that were missing from the app. Added blockers B024/B025/B026 to `blockers.json` (immediately resolved). Fixed `/nutrient-detail` dead-route in home tab and supplements tab — both now navigate to `/supplement-item?logId=`.
+- **Rationale**: Release criteria explicitly lists "Today's recovery read", "AI Condition Assistant panel", and "Recovery detail / supplement detail" as must-pass gates before store submission. Without these screens the product surface is incomplete regardless of backend quality.
+- **Owner**: claude
+- **Links**: `nutriSenseApp/app/recovery-detail.tsx`, `nutriSenseApp/app/ai-assistant.tsx`, `nutriSenseApp/app/supplement-item.tsx`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/app/(tabs)/supplements.tsx`, `.claude/state/blockers.json`
+
 ### 2026-05-20 — Complete frontend integration: 5 new screens + full data connectivity
 
 - **Decision**: Closed every remaining gap between backend APIs and frontend UI in one pass. Five new screens: `evidence-detail` (full evidence card with level badge, claim, related metrics, recommended response, disclaimer), `supplement-catalog` (debounced search against GET /v1/supplements/catalog → tap to prefill add-supplement form), `consultation-report` (generate and view analysis report via POST+GET /v1/reports, with share sheet export), `consent-history` (PIPA/GDPR consent record list via GET /v1/account/consents), `profile-audit` (profile field change history via GET /v1/account/audit/profile). Home tab added `내 스택 점검` stack insights section (renders `data.stack_insights` from useRecoveryToday, keyword-matched supplement × recovery topic pairs) and made evidence cards tappable. Analysis tab added consultation report generation button. Settings added consent/audit rows. Login records three consents (tos, privacy, health_data) immediately after successful signUp when session is available. `add-supplement.tsx` reads `fromCatalog` params so the catalog picker can prefill the form.
