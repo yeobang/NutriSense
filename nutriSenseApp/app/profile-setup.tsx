@@ -98,6 +98,8 @@ export default function ProfileSetupScreen() {
   const [conditionsText, setConditionsText] = useState('');
   const [medicationsText, setMedicationsText] = useState('');
   const [allergiesText, setAllergiesText] = useState('');
+  const [nextEventDate, setNextEventDate] = useState('');
+  const [eventLabel, setEventLabel] = useState('');
   const [saving, setSaving] = useState(false);
 
   const toggleGoal = (id: string) => {
@@ -124,6 +126,11 @@ export default function ProfileSetupScreen() {
       );
       return;
     }
+    const trimmedEventDate = nextEventDate.trim();
+    if (trimmedEventDate && !isValidIsoDate(trimmedEventDate)) {
+      Alert.alert('날짜 형식 오류', '대회 날짜는 YYYY-MM-DD 형식으로 입력해주세요.');
+      return;
+    }
     setSaving(true);
     try {
       // height_cm / weight_kg arrive as free-form strings. Parse defensively
@@ -146,6 +153,8 @@ export default function ProfileSetupScreen() {
         training_frequency_per_week: activityToFrequency(activity),
         training_type: sportType ?? null,
         training_intensity_preference: intensity ?? null,
+        next_event_date: trimmedEventDate || null,
+        event_label: eventLabel.trim() || null,
       };
       // supabase-js types aren't generated for this project's schema, so cast.
       await (supabase.from('profiles') as any).update(updates).eq('id', session.user.id);
@@ -345,6 +354,26 @@ export default function ProfileSetupScreen() {
                 );
               })}
             </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: Spacing.xl }]}>다음 대회 / 목표 이벤트</Text>
+            <Text style={styles.fieldHint}>입력하면 대회 일정에 맞춘 주기화 코칭을 제공합니다. 선택 사항입니다.</Text>
+            <Input
+              label="대회 날짜"
+              placeholder="YYYY-MM-DD"
+              value={nextEventDate}
+              onChangeText={setNextEventDate}
+              autoCapitalize="none"
+              leftIcon="calendar-outline"
+              hint="예: 2026-10-18"
+            />
+            <Input
+              label="이벤트 이름"
+              placeholder="예: 서울 마라톤, IRONMAN 70.3"
+              value={eventLabel}
+              onChangeText={t => setEventLabel(t.slice(0, 100))}
+              autoCapitalize="none"
+              leftIcon="flag-outline"
+            />
           </View>
         )}
         {step === 3 && (

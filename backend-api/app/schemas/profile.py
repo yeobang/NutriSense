@@ -107,6 +107,14 @@ class ProfileResponse(BaseModel):
             "'this is normal for you' anchor on high-intensity weeks."
         ),
     )
+    next_event_date: date | None = Field(
+        None,
+        description="Next target race / competition date for periodization-aware coaching.",
+    )
+    event_label: str | None = Field(
+        None,
+        description="Short user-provided label for the event (e.g. '서울 마라톤').",
+    )
     created_at: str
     updated_at: str | None = None
 
@@ -154,3 +162,12 @@ class ProfileUpdateRequest(BaseModel):
         description="Sessions per week (0-14). Pass null to clear.",
     )
     training_intensity_preference: TrainingIntensityPreference | None = Field(None, description="Pass null to clear.")
+    next_event_date: date | None = Field(
+        None,
+        description="Target race / competition date. Pass null to clear.",
+    )
+    event_label: str | None = Field(
+        None,
+        max_length=100,
+        description="Short event label (e.g. '서울 마라톤'). Pass null to clear.",
+    )
