@@ -175,9 +175,37 @@ def upsert_wearable_rollups(
         )
     except Exception as exc:
         logger.error("upsert_wearable_rollups failed for user=%s: %s", user_id, exc)
+        # Record the failure on the wearable_connections row so the health-history
+        # screen can surface the error without polling the backend logs.
+        try:
+            supabase.table("wearable_connections").upsert(
+                {
+                    "user_id": user_id,
+                    "source": source,
+                    "last_error": str(exc)[:500],
+                },
+                on_conflict="user_id,source",
+            ).execute()
+        except Exception:
+            pass  # best-effort — don't mask the original error
         raise internal_error("Failed to persist wearable rollups")
 
-    return len(resp.data or [])
+    accepted = len(resp.data or [])
+    # Clear any previous error and update last_synced_at on success.
+    try:
+        supabase.table("wearable_connections").upsert(
+            {
+                "user_id": user_id,
+                "source": source,
+                "last_synced_at": datetime.utcnow().isoformat(),
+                "last_error": None,
+            },
+            on_conflict="user_id,source",
+        ).execute()
+    except Exception as exc:
+        logger.warning("wearable_connections sync-status update failed: %s", exc)
+
+    return accepted
 
 
 # ---------------------------------------------------------------------------
@@ -729,3 +757,61 @@ def _extract_signal_snapshots(
             "n_days": snap.get("n_days") or 0,
         }
     return out
+
+
+def fetch_recovery_history(
+    *,
+    user_id: str,
+    days: int,
+    supabase: Client,
+) -> list[RecoverySummary]:
+    """
+    Return the last `days` calendar days of recovery_summaries, newest-first.
+
+    At most one row per calendar date (as_of). If the user ran analyze
+    multiple times on the same day the most recently created row wins
+    (order by as_of DESC, created_at DESC, then distinct on as_of via Python).
+    """
+    from datetime import date as date_type, timedelta
+    since = (date_type.today() - timedelta(days=days)).isoformat()
+    try:
+        resp = (
+            supabase.table("recovery_summaries")
+            .select("*")
+            .eq("user_id", user_id)
+            .gte("as_of", since)
+            .order("as_of", desc=True)
+            .order("created_at", desc=True)
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("fetch_recovery_history failed for user=%s: %s", user_id, exc)
+        raise internal_error("Failed to fetch recovery history")
+
+    rows = resp.data or []
+    seen: set[str] = set()
+    summaries: list[RecoverySummary] = []
+    for row in rows:
+        as_of_str = row.get("as_of", "")
+        if as_of_str in seen:
+            continue
+        seen.add(as_of_str)
+        summaries.append(
+            RecoverySummary(
+                id=row["id"],
+                user_id=row["user_id"],
+                as_of=date.fromisoformat(as_of_str),
+                recovery_status=row["recovery_status"],
+                uncertainty_level=row["uncertainty_level"],
+                caution_signals=row.get("caution_signals") or [],
+                suggested_focus_areas=row.get("suggested_focus_areas") or [],
+                subjective_state_alignment=row.get("subjective_state_alignment") or "neutral",
+                missing_data_warnings=row.get("missing_data_warnings") or [],
+                suggested_evidence_topics=row.get("suggested_evidence_topics") or [],
+                signal_snapshots=_extract_signal_snapshots(row.get("input_snapshot")),
+                rules_version=row.get("rules_version") or RULES_VERSION,
+                created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+                    if row.get("created_at") else datetime.utcnow(),
+            )
+        )
+    return summaries

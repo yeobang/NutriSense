@@ -179,15 +179,20 @@ class TestUpsertWearableRollups:
         ]
         n = upsert_wearable_rollups(user_id="u1", source="apple_health", rollups=rollups, supabase=sb)
         assert n == 2
-        # Verify upsert was called with proper conflict key
-        call_kwargs = chain.upsert.call_args[1]
-        assert call_kwargs["on_conflict"] == "user_id,source,metric_date"
-        # Payload entries match input
-        payload = chain.upsert.call_args[0][0]
+        # First upsert: wearable_daily_metrics with metric conflict key
+        first_call = chain.upsert.call_args_list[0]
+        assert first_call[1]["on_conflict"] == "user_id,source,metric_date"
+        payload = first_call[0][0]
         assert len(payload) == 2
         assert payload[0]["metric_date"] == "2026-05-04"
         assert payload[1]["sleep_hours"] == 6.0
         assert payload[1]["workouts_summary"]["count"] == 1
+        # Second upsert: wearable_connections last_synced_at update
+        second_call = chain.upsert.call_args_list[1]
+        assert second_call[1]["on_conflict"] == "user_id,source"
+        conn_payload = second_call[0][0]
+        assert conn_payload["user_id"] == "u1"
+        assert conn_payload["last_error"] is None
 
     def test_db_exception_wraps_as_internal_error(self):
         chain = MagicMock()

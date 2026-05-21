@@ -256,6 +256,18 @@ class WearableConnectionStatus(BaseModel):
     )
 
 
+# ---------------------------------------------------------------------------
+# GET /v1/recovery/history
+# ---------------------------------------------------------------------------
+
+
+class RecoveryHistoryResponse(BaseModel):
+    """Ordered list of recovery summaries (newest-first) for the past N days."""
+
+    summaries: list[RecoverySummary] = Field(default_factory=list)
+    days: int = Field(description="Requested history window in days.")
+
+
 # Convenience: re-export the engine output for callers that want the raw shape.
 __all__ = [
     "WorkoutsSummary",
@@ -266,6 +278,7 @@ __all__ = [
     "RecoveryAnalyzeResponse",
     "RecoverySummary",
     "RecoveryTodayResponse",
+    "RecoveryHistoryResponse",
     "RecoveryAnalyzerOutput",
     "WearableConnectionStatus",
 ]

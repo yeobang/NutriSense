@@ -12,14 +12,16 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.core.auth import CurrentUserId
 from app.core.supabase import get_supabase
+
 from app.schemas.recovery import (
     EvidenceCardRef,
     RecoveryAnalyzeRequest,
     RecoveryAnalyzeResponse,
+    RecoveryHistoryResponse,
     RecoveryTodayResponse,
     WearableConnectionStatus,
     WearableRollupsRequest,
@@ -27,6 +29,7 @@ from app.schemas.recovery import (
 )
 from app.services.recovery_service import (
     fetch_evidence_for_summary,
+    fetch_recovery_history,
     fetch_today_recovery,
     fetch_wearable_connection_status,
     find_stack_insights_for_summary,
@@ -170,3 +173,27 @@ async def get_today_recovery(user_id: CurrentUserId) -> RecoveryTodayResponse:
         evidence_cards=cards,
         stack_insights=stack_insights,
     )
+
+
+@router.get(
+    "/recovery/history",
+    response_model=RecoveryHistoryResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Recovery summary history for the past N days (newest-first)",
+    responses={
+        401: {"description": "Missing or invalid JWT"},
+    },
+)
+async def get_recovery_history(
+    user_id: CurrentUserId,
+    days: int = Query(default=14, ge=1, le=90, description="History window in days (1-90)."),
+) -> RecoveryHistoryResponse:
+    """Returns one recovery_summaries row per calendar day for the last `days` days.
+
+    Duplicate analyze runs on the same day are deduplicated server-side
+    (latest created_at wins). Use this to power the Health history chart.
+    """
+    summaries = fetch_recovery_history(
+        user_id=user_id, days=days, supabase=get_supabase()
+    )
+    return RecoveryHistoryResponse(summaries=summaries, days=days)
