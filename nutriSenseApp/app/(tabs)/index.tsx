@@ -22,6 +22,7 @@ import {
   Spacing,
   Type,
 } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProfile } from '@/hooks/useProfile';
 import { useRecentStateToday } from '@/hooks/useRecentStateToday';
@@ -47,6 +48,7 @@ import {
   pickPrimaryCautionSignal,
   type SignalKind as HelpSignalKind,
 } from '@/lib/recovery-display';
+import { analyzeRecovery } from '@/lib/backend-api';
 import type { EvidenceCardRef, RecoveryCautionSignal, RecoveryStatus, StackInsight } from '@/lib/backend-api';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -138,6 +140,7 @@ function pickSignalView(
 
 export default function DashboardScreen() {
   const { t } = useLanguage();
+  const { session } = useAuth();
   const { profile } = useProfile();
   const { logs: realLogs, isLoading: logsLoading } = useSupplementLogs();
   const { data: recoveryData, summary: realRecovery, isLoading: recoveryLoading, refetch: refetchRecovery } = useRecoveryToday();
@@ -169,19 +172,21 @@ export default function DashboardScreen() {
     void setDismissedToday();
   }, []);
 
-  // On focus: sync HealthKit rollups (throttled to 1 hr), then re-read the
-  // fresh recovery summary so the daily read reflects the new data.
+  // On focus: sync HealthKit rollups (throttled to 1 hr), trigger a fresh
+  // analyze run so the summary reflects the newly uploaded wearable data,
+  // then read the updated summary. Both analyze and refetch are best-effort —
+  // failures fall back to whatever the backend last computed.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      runSync().then(() => {
-        if (active) void refetchRecovery();
-      }).catch(() => {
-        // Sync silently failed (e.g. Android, no permissions) — recovery data
-        // still shows whatever the backend last computed.
-      });
+      runSync()
+        .then(() => analyzeRecovery({}, session))
+        .catch(() => {})
+        .then(() => {
+          if (active) void refetchRecovery();
+        });
       return () => { active = false; };
-    }, [runSync, refetchRecovery]),
+    }, [runSync, session, refetchRecovery]),
   );
 
   // Dev fallback — fixture data so the wearable-first design path is visible
@@ -268,13 +273,15 @@ export default function DashboardScreen() {
         />
 
         <FadeIn index={4}>
-          <DailyReadSummary
-            status={recovery?.recovery_status}
-            reason={primaryReason}
-            stackCount={logs.length}
-            hasRecentState={recentStateLoggedToday}
-            loading={recoveryLoading}
-          />
+          <PressableScale onPress={() => router.push('/recovery-detail')}>
+            <DailyReadSummary
+              status={recovery?.recovery_status}
+              reason={primaryReason}
+              stackCount={logs.length}
+              hasRecentState={recentStateLoggedToday}
+              loading={recoveryLoading}
+            />
+          </PressableScale>
         </FadeIn>
 
         {/* Core signals — sleep / HRV / RHR with delta vs baseline. Each
@@ -507,7 +514,7 @@ function SupplementRow({ log }: { log: SupplementLogWithEntries }) {
   const meta = [dose, log.frequency].filter(Boolean).join(' · ');
 
   return (
-    <PressableScale onPress={() => router.push('/nutrient-detail')}>
+    <PressableScale onPress={() => router.push(`/supplement-item?logId=${log.id}`)}>
       <View style={styles.suppRow}>
         <View style={[styles.suppIcon, { backgroundColor: color }]}>
           <Ionicons name="medical" size={20} color={iconColor} />
