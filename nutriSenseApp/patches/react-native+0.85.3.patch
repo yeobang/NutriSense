@@ -1,0 +1,22 @@
+diff --git a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
+index a2c71d8..0402da9 100644
+--- a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
++++ b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
+@@ -461,9 +461,14 @@ TraceSection s(
+     @try {
+       [inv invokeWithTarget:strongModule];
+     } @catch (NSException *exception) {
+-      // Void methods are always async, re-throw instead of converting to
+-      // JSError, same as the async branch in performMethodInvocation.
+-      @throw exception;
++      // iOS 26 changed background-queue exception handling: re-throwing here
++      // reaches std::terminate → abort() because nothing catches ObjC exceptions
++      // on GCD queues in the New Architecture. Log and swallow instead.
++      // The JS fatal-error path (reportFatal → RCTGetFatalHandler) that triggers
++      // this re-throw has already recorded the error in the JS layer.
++      // Tracked: https://github.com/facebook/react-native/issues/54859
++      NSLog(@"[RCTTurboModule] performVoidMethodInvocation %s.%s exception suppressed (iOS 26): %@",
++            moduleName, methodName, exception.reason);
+     } @finally {
+       [retainedObjectsForInvocation removeAllObjects];
+     }

@@ -1,0 +1,29 @@
+diff --git a/node_modules/react-native-screens/ios/tabs/host/RNSTabBarController.mm b/node_modules/react-native-screens/ios/tabs/host/RNSTabBarController.mm
+index 289c9d9..d2c2b1d 100644
+--- a/node_modules/react-native-screens/ios/tabs/host/RNSTabBarController.mm
++++ b/node_modules/react-native-screens/ios/tabs/host/RNSTabBarController.mm
+@@ -593,10 +593,20 @@ - (void)updateTabBarAppearance
+   RNSLog(@"TabBarCtrl updateTabBarAppearance");
+   _needsUpdateOfTabBarAppearance = false;
+ 
+-  [_tabBarAppearanceCoordinator updateAppearanceOfTabBar:[self tabBar]
+-                                   withHostComponentView:self.tabsHostComponentView
+-                                    tabScreenControllers:_tabScreenControllers
+-                                             imageLoader:[self.tabsHostComponentView reactImageLoader]];
++  // iOS 26 changed UITabBar appearance APIs and throws NSException in some
++  // configurations. Wrap in try-catch so the exception doesn't propagate to
++  // ObjCTurboModule::performVoidMethodInvocation where it becomes uncatchable
++  // on a background queue and kills the process (SIGABRT).
++  // Remove once react-native-screens ships a proper fix:
++  // https://github.com/software-mansion/react-native-screens/issues/3940
++  @try {
++    [_tabBarAppearanceCoordinator updateAppearanceOfTabBar:[self tabBar]
++                                     withHostComponentView:self.tabsHostComponentView
++                                      tabScreenControllers:_tabScreenControllers
++                                               imageLoader:[self.tabsHostComponentView reactImageLoader]];
++  } @catch (NSException *exception) {
++    RNSLog(@"[RNSTabBarController] updateTabBarAppearance iOS 26 exception suppressed: %@", exception);
++  }
+ }
+ 
+ - (void)updateTabBarA11yIfNeeded
