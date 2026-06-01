@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers import health
-from app.api.routes import account, evidence, ocr, supplements, analysis, profile, reports, ai, recovery, notifications
+from app.api.routes import account, evidence, ocr, supplements, analysis, profile, reports, ai, recovery, notifications, workouts
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -150,6 +150,7 @@ app.include_router(ai.router, prefix=_V1)
 app.include_router(recovery.router, prefix=_V1)
 app.include_router(account.router, prefix=_V1)
 app.include_router(notifications.router, prefix=_V1)
+app.include_router(workouts.router, prefix=_V1)
 
 # Route map (all active):
 #   GET  /health                              → app/routers/health.py
@@ -162,3 +163,8 @@ app.include_router(notifications.router, prefix=_V1)
 #   PUT  /v1/profile                          → app/api/routes/profile.py
 #   POST /v1/reports/{analysis_run_id}        → app/api/routes/reports.py
 #   GET  /v1/reports/{analysis_run_id}        → app/api/routes/reports.py
+#   POST /v1/workouts/sessions                → app/api/routes/workouts.py
+#   GET  /v1/workouts/sessions                → app/api/routes/workouts.py
+#   POST /v1/workouts/import/fit              → app/api/routes/workouts.py
+#   GET  /v1/workouts/efficiency/trend        → app/api/routes/workouts.py
+#   POST /v1/workouts/efficiency/compute      → app/api/routes/workouts.py

@@ -4,28 +4,154 @@
 
 ## One-liner
 
-**NUTRISENSE is a mobile-first AI recovery and supplement-stack assistant for active users — runners, cyclists, lifters, and anyone who exercises and tracks their body.**
+**NUTRISENSE is a professional training adaptation analysis platform for runners, cyclists, triathletes, and active users — tracking whether the same workout is becoming easier, why adaptation stalls, and which life variables (sleep, supplements, alcohol, training load) are influencing that change.**
 
 ## Core product philosophy
 
-The product reads Apple Watch / Apple Health recovery signals (sleep, HR, resting HR, HRV, workouts, optional respiration), takes the user's current supplement stack, factors in profile + conditions + medications + recent subjective state, and produces a daily, conservative, evidence-grounded read of how the body is doing today and which stack items deserve a second look.
+The central question is not "how do I feel today?" but **"why is my training efficiency changing?"**
 
-Active users already have data — Apple Watch, Garmin, Strava all show numbers. They cannot easily turn those numbers into action. They also take supplements they're not sure about. NUTRISENSE turns the data and the stack into one practical answer per day, without diagnosis and without prescription.
+Apps like PeakWatch answer: "오늘 운동해도 될까?" — today's recovery score, push-hard vs rest.
+NUTRISENSE answers: "내 훈련 효율이 왜 좋아지거나 정체되고 있나?" — the rate of adaptation, what drives it, and when it stalls.
 
-The four-step value loop:
+Active users already have data — Apple Watch, Garmin, Strava all collect numbers. None of them surface the adaptation signal: is the same effort producing a lower heart rate this month than last month? How fast is that efficiency improving? What changed when it stopped improving?
 
-1. **Read recovery** — wearable data + recent state vs the user's own baseline.
-2. **Read the stack** — overlap / excess / deficiency / caution flags from a deterministic analyzer.
-3. **Ground in evidence** — retrieve curated, pharmacist-/expert-reviewed cards for the active topics.
-4. **Explain conservatively** — AI assembles the context and produces uncertainty-aware guidance with a clear professional-consultation flag when warranted.
+The five-step value loop:
+
+1. **Track adaptation** — Pace:HR efficiency trend, Zone 2 progression, HR drift, HRR across equivalent workouts.
+2. **Detect change velocity** — adaptation is accelerating / steady / stalling / reversing.
+3. **Attribute variables** — sleep, alcohol, supplement stack, training load as candidate influencers of change rate.
+4. **Read the stack** — overlap / excess / deficiency / caution flags from the deterministic analyzer; supplements are variables in the adaptation equation.
+5. **Explain conservatively** — AI assembles context from exercise physiology evidence + stack analysis, produces uncertainty-aware guidance, never prescribes.
 
 ## What this product is
 
-- A wearable-data-first AI condition assistant
-- A supplement-stack manager with deterministic intake / overlap / excess / caution analysis
-- An Evidence-Library-backed explanation layer
-- A pharmacist-/expert-review-aware safety surface
-- Multilingual ingredient normalization (KR / EN / JP / CN) **as a sub-feature** that helps fast supplement-stack input via OCR or imported / foreign products
+- A **training adaptation tracker** — HR efficiency (Pace:HR), adaptation velocity and acceleration, Zone 2 progression, cardiac drift, Heart Rate Recovery, based on the Fitness-Fatigue model
+- A **life-variable analyzer** — sleep, alcohol, caffeine, training load, supplement stack tracked as inputs that may influence adaptation rate
+- A **supplement-stack manager** — overlap / excess / deficiency / caution analysis; supplements are a variable in the adaptation picture, not a separate domain
+- A **wearable-data-first AI condition assistant** — HRV (rMSSD), RHR, sleep, workouts from Apple Health / HealthKit / Garmin
+- An **evidence-informed assistant** grounded in a curated Evidence Library with pharmacist- and sports-scientist-reviewed cards
+- A **multilingual ingredient normalizer** (KR / EN / JP / CN) as a sub-feature for fast supplement-stack input via OCR
+
+## Training Science Foundation
+
+These exercise physiology concepts are the analytical backbone of NUTRISENSE. Every metric and feature traces to one of these frameworks.
+
+### Supercompensation model
+Training stimulus → fatigue → recovery → **adaptation** (better than before). The next training stimulus must land in the adaptation window:
+- Too soon → fatigue accumulates, efficiency drops
+- Too late → adaptation fades (detrain)
+- On time → supercompensation, efficiency rises
+
+NUTRISENSE detects where in this cycle the user is based on HRV, RHR, and HR efficiency trends — not a single-day score.
+
+### Fitness-Fatigue model (CTL / ATL / TSB)
+```
+Fitness (CTL)  = chronic training load, ~42-day exponential average
+Fatigue (ATL)  = acute training load,  ~7-day exponential average
+Form   (TSB)   = Fitness − Fatigue  → readiness for quality training
+```
+This is the framework used by elite coaches and TrainingPeaks. A single "recovery score" hides the structure; CTL/ATL/TSB shows whether low Form is earned fitness (high CTL) or accumulated damage (high ATL with low CTL).
+
+### Zone 2 and aerobic base
+Zone 2 (below first lactate threshold / VT1) is the intensity where:
+- Mitochondrial density increases
+- Fat oxidation efficiency improves
+- Aerobic base grows without neurological fatigue
+
+Zone 2 efficiency is measured as: same HR zone → faster pace over time. This is the most reliable signal of aerobic adaptation in non-elite runners and cyclists.
+
+### Core precision metrics
+
+| Metric | What it measures | Why it matters |
+|---|---|---|
+| **Pace:HR ratio (Pa:HR)** | Pace per bpm in equivalent sessions | Direct signal of aerobic efficiency |
+| **HR Drift** | HR rise from first half to second half of a steady-state session | Cardiovascular fatigue, heat, dehydration, fitness |
+| **Heart Rate Recovery (HRR)** | bpm drop at 1 min and 2 min post-exercise | Autonomic fitness proxy, validated VO2max correlate |
+| **Adaptation Velocity** | Δ(Pa:HR efficiency) / Δ(weeks) | How fast the user is improving |
+| **Adaptation Acceleration** | Change in adaptation velocity | Is the improvement speeding up, steady, or stalling? |
+| **rMSSD** | Short-term HRV component | Parasympathetic (recovery) nervous system status |
+
+### Evidence-backed athletic supplements
+
+Supplements are tracked as variables in the adaptation analysis, not as standalone products:
+
+| Ingredient | Evidence strength | Adaptation link |
+|---|---|---|
+| Caffeine | Strong | HR response, session intensity — timing matters |
+| Creatine | Strong (power/strength) | Strength adaptation tracking |
+| Iron | Strong (endurance) | Oxygen transport; common deficiency in female and distance runners |
+| Magnesium | Moderate (sleep) | Sleep quality → recovery → adaptation rate |
+| Electrolytes (Na/K/Mg) | Strong (endurance) | HR drift and cardiac response in long sessions |
+| Beta-alanine | Moderate | Lactate buffering; relevant for Zone 3–4 training |
+| Omega-3 | Moderate (inflammation) | Recovery rate between sessions |
+| Vitamin D | Moderate (immune, bone) | Illness risk during heavy training blocks |
+
+## Precision Analysis Framework
+
+정밀분석은 단일 기능이 아니라 **Progressive Disclosure** 구조로 제공된다. 홈 화면은 누구나 이해할 수 있는 단순 요약, 드릴다운할수록 운동과학 기반 고정밀 분석이 나온다.
+
+### Layer 0 — Daily Signal (모든 사용자)
+기본 화면. 단순한 언어로 오늘의 핵심만.
+
+```
+심박 효율 추세: 이번 주 같은 Zone 2 구간에서 페이스가 +2.3% 개선 중
+적응 상태: 꾸준히 좋아지는 흐름 (4주 기준)
+오늘 훈련: 고강도 가능 / 가볍게 / 회복 우선
+스택: 확인 필요한 항목 없음
+```
+
+### Layer 1 — Weekly Trend (관심 있는 사용자, 탭하면 보임)
+주간 지표 트렌드. 수치가 나오지만 해석과 함께.
+
+- Pace:HR ratio 4주 추세 그래프
+- HRV (rMSSD) 7일 평균 vs 개인 baseline
+- Zone 2 평균 페이스 주별 변화
+- 안정시 심박 주간 평균
+
+### Layer 2 — Precision Analysis (경험 있는 러너/철인, 드릴다운)
+운동과학 기반 고정밀 분석. 숫자와 맥락 모두 제공.
+
+```
+심박 효율 분석 (최근 8주)
+─────────────────────────────────────
+Zone 2 구간 Pace:HR: 4.8% 개선
+개선 속도 (Adaptation Velocity): 주당 +0.6%
+개선 가속도 (Adaptation Acceleration): 최근 3주 둔화 중
+HR Drift (세션 내): 평균 6.2% → 최근 2주 8.1% 증가
+HRR 1분: 평균 28bpm (개인 기준치 대비 -3bpm)
+
+─────────────────────────────────────
+영향 가능성 있는 변수 (최근 10일)
+─────────────────────────────────────
+수면: 평균 -47분 감소
+운동량: +18% 증가
+음주 기록: 없음
+보충제: 마그네슘 중단됨 (수면 질 변화 가능성)
+카페인: 섭취 시간 불규칙
+```
+
+### Layer 3 — Variable Attribution (고급, 장기 데이터 있을 때)
+특정 변수 변경 전후 효율 변화를 비교. 인과관계를 주장하지 않고 상관 패턴을 제시.
+
+```
+마그네슘 섭취 기간 vs 미섭취 기간
+├── 섭취 기간 (4주): 수면 평균 6h 52m, HRV +4.2, Pa:HR +1.8%
+└── 미섭취 기간 (2주): 수면 평균 6h 23m, HRV -1.1, Pa:HR -0.4%
+
+※ 이는 상관 패턴이며 인과관계를 의미하지 않습니다.
+   개인차, 훈련량, 날씨 등 다양한 요인이 영향을 줄 수 있습니다.
+```
+
+### 정밀분석의 데이터 요구사항
+
+| 분석 레이어 | 최소 데이터 | 신뢰도 확보 기준 |
+|---|---|---|
+| Layer 0 | 3일 | 즉시 사용 가능 |
+| Layer 1 | 2주 | 트렌드 방향 파악 |
+| Layer 2 | 4주 | Velocity/Acceleration 의미 있음 |
+| Layer 3 | 8주 이상 | Variable attribution 신뢰도 확보 |
+
+데이터가 부족할 때는 "아직 데이터가 쌓이는 중입니다. X일 더 기록하면 분석이 가능합니다." 화면을 보여준다. 빈 화면이나 오류 화면을 절대 노출하지 않는다.
 
 ## What this product is NOT
 
@@ -182,19 +308,38 @@ Multilingual ingredient normalization is still a competitive moat — it underwr
 
 ## Competitive positioning
 
+### vs PeakWatch (primary competitor)
+
+PeakWatch answers: **"오늘 운동해도 될까?"** — Recovery score, HRV/RHR analysis, sleep analysis, training load, AI fitness coach, Food Log, Garmin support. Comprehensive daily readiness platform.
+
+NutriSense answers: **"내 훈련 효율이 왜 변하고 있나?"** — Not today's score, but the rate of adaptation and what drives it.
+
+| Dimension | PeakWatch | NutriSense |
+|---|---|---|
+| Core question | 오늘 컨디션 좋음/나쁨? | 훈련 효율이 개선/정체/역전? |
+| Time horizon | 오늘/이번 주 | 4주/8주/12주 적응 블록 |
+| Life variable analysis | Journal (bolt-on, 분석에 약하게 연결) | 수면·음주·보충제를 적응 속도의 변수로 연결 |
+| Supplement depth | 없음 (Food Log = 칼로리/매크로) | 성분 중복·상한선·약물 주의·증거 카드 |
+| HR efficiency | 운동별 zone/effort | Pace:HR 장기 추세, Drift, HRR, Velocity/Acceleration |
+| Evidence | 없음 | 큐레이션된 Evidence Library (운동생리학 + 약사 검토) |
+| Target user | 일반 애플워치 사용자 폭넓게 | 러너/철인/사이클러 → 일반 운동인 확장 |
+
+**Key moat:** PeakWatch Journal이 분석에 약하게 연결된다는 사용자 피드백이 있음. NutriSense는 생활 변수를 적응 분석의 1st-class input으로 만든다.
+
 **Differentiators:**
-- Wearable-data-first (Apple Watch / Apple Health is a primary input, not an afterthought)
-- Active-user focus (runners / cyclists / lifters — not the general wellness market)
-- Supplement stack treated as part of the recovery picture, not a separate domain
-- AI Condition Assistant grounded in a curated, expert-reviewed Evidence Library
-- Pharmacist / expert review layer for safety copy
-- OCR + multilingual ingredient normalization as a stack-input feature
+- 훈련 적응 속도 추적 (Adaptation Velocity / Acceleration) — 경쟁 앱 없음
+- 보충제 스택을 훈련 적응 변수로 연결 — 경쟁 앱 없음
+- Exercise physiology evidence stream (sports scientist reviewed)
+- Pharmacist-reviewed supplement safety layer
+- 4-language multilingual OCR for supplement input
+- 장기 사용자 우위: 개인 베이스라인이 쌓일수록 분석 정밀도 증가
 
 **We do not position as:**
 - A Pillyze clone or generic supplement analyzer
 - A label OCR app
 - A health super-app
 - A medical device
+- A PeakWatch feature clone ("우리도 회복 점수 있어요"는 포지셔닝이 아님)
 
 ## Premium differentiation — advanced runner persona
 

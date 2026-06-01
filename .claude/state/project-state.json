@@ -11,8 +11,8 @@
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-26",
+    "date": "2026-06-01",
     "owner": "claude",
-    "summary": "TestFlight 충돌 수정. (1) nutriSenseApp/metro.config.js 생성 — expo/metro-config 미사용이 expo-doctor 경고로 확인됨. (2) nutriSenseApp/lib/healthkit.ts 리팩터링 — @kingstinct/react-native-healthkit v14가 react-native-nitro-modules의 createHybridObject()를 모듈 평가 시점에 10개 동기 호출해 iOS 26 + SDK 56에서 앱 시작 ~240ms 시점에 fatal JS 예외 발생. 정적 import를 lazy require() + try-catch로 교체해 로드 실패 시 null 반환으로 처리. (3) 쿼리 API v14 형식으로 수정 — 구 v12/v13의 {from, to} 대신 v14의 {filter: {date: {startDate, endDate}}, limit: 0} 형식 적용. EAS preview 빌드 실행 중. 오픈: B010(HealthKit native build), B035(evidence caution_signal 동적 매핑)."
+    "summary": "Cardio Efficiency feature 4단계 구현. Stage 1: supabase/migrations/20260601000100_workout_sessions.sql — workout_sessions, efficiency_snapshots, adaptation_cycles, lifestyle_events 4개 테이블 + RLS + 인덱스. Stage 2: backend-api/scripts/generate_synthetic_workouts.py — 16주 러닝 데이터 생성기(BASE→BUILD→PLATEAU→INTERVENTION→PEAK), seed_synthetic_workouts.py — 로컬 API 시딩 스크립트. Stage 3: backend-api/app/cardio/(engine.py + models.py + fit_parser.py + __init__.py) — 순수 Python 결정론적 HEI 분석 엔진(RULES_VERSION=cardio-1.0.0), app/services/workout_service.py, app/schemas/workout.py. Stage 4: app/api/routes/workouts.py — 5개 엔드포인트(POST /workouts/sessions, GET /workouts/sessions, POST /workouts/import/fit, GET /workouts/efficiency/trend, POST /workouts/efficiency/compute), main.py에 workouts.router 등록. requirements.txt에 fitparse>=1.2.0 추가. tests/test_cardio_engine.py — 10개 테스트 클래스, 수동 검증 통과."
   }
 }

@@ -54,6 +54,8 @@ docs/portfolio/         ← Korean portfolio source material: journal, idea bank
 | Ingredient normalization (Stage 3) | `/backend-api` + `.claude/agents/normalization-agent.md` | Alias lookup, unit conversion; 4-language |
 | Deterministic comparison and rules (Stage 4) | `/backend-api` | Never embed overlap/caution logic in the mobile app |
 | AI assistant layer (Stage 5) | `/backend-api` | Contextual, safety-oriented, non-diagnostic; never overrides Stage 4 |
+| Analysis model architecture | `docs/product/analysis-model.md` | Four models (Cardio Efficiency / Recovery Risk / Routine Impact / Stack Safety), ML-readiness schema, data quality rules, RAG position — read before designing any new analysis feature |
+| Cardio Efficiency Model | `docs/product/cardio-efficiency-model.md` | HEI 수식, Adaptation Velocity/Acceleration, 기준 세션 정의, 적응 사이클 탐지, 자연 실험 설계, workout_sessions 스키마 — 훈련 분석 기능 구현 전 필수 참조 |
 | Design patterns | `v0-nutrisense-ui-design/` | Reference for visual intent — do NOT treat as production code |
 
 ## Working agreements
@@ -87,21 +89,23 @@ Reusable playbooks: `.claude/skills/<name>/SKILL.md` (Claude Code) and `.codex/s
 
 # Product Definition: NUTRISENSE
 
-**Tagline:** Today's recovery, your stack, one read.
+**Tagline:** 같은 운동에서 심박 반응이 어떻게 변하는지 추적하고, 수면·생활습관·영양제 스택이 훈련 적응에 미치는 영향을 분석하는 전문 컨디션 분석 앱.
 
-NUTRISENSE is a **mobile-first AI recovery and supplement-stack assistant for active users** — runners, cyclists, lifters, anyone who exercises and tracks their body. The product reads Apple Watch / Apple Health recovery data, takes the user's current supplement stack, factors in profile, conditions, medications, and recent subjective state, and produces a conservative, evidence-grounded reading of how the body is doing today and which stack items deserve a second look.
+NUTRISENSE is a **professional training adaptation analysis platform** for runners, cyclists, triathletes, and active users — from serious athletes to beginner runners who want to understand how their body adapts to training. The core question is not "how do I feel today?" but **"why is my training efficiency changing, and what is driving that change?"**
 
-**Primary value**: turn raw wearable data + a messy supplement shelf into a daily, practical, safety-bounded read — not a diagnosis, not a prescription, not a generic recommendation engine.
+**Primary value**: track whether the same workout is becoming easier over time (HR efficiency trend), detect when adaptation is stalling or reversing, and surface which variables — sleep, alcohol, supplements, training load — correlate with those changes. Specific numbers and evidence, never prescription.
 
-**Active-user calibration**: Recovery messaging is tuned for runners, cyclists, lifters, and other people whose normal week includes meaningful training load — NOT Apple Health's sedentary default. We do NOT lead with "rest more" the moment HRV dips or resting HR rises; for an active user those are often normal training-week signals. The first answer is always *"here's what your pattern looks like vs your own baseline"* + *"here's what the Evidence Library suggests for that pattern"*. The user's training volume and pattern are inputs to the read, not symptoms.
+**Active-user calibration**: Analysis is tuned for people whose normal week includes meaningful training load. A single HRV dip or RHR elevation is not a signal to rest — it is context for understanding where in the adaptation cycle the user is. The primary lens is the Fitness-Fatigue model: Fitness (chronic load, 6-week) − Fatigue (acute load, 7-day) = Form (today's readiness). Recovery messaging always acknowledges training state before interpreting biometrics.
 
-**Power comes from specificity, not from prescription**: We never tell the user "take this" or "stop taking this." Instead, every observation is specific: exact numerical delta vs baseline, exact overlap amount across the stack, exact rule (UL / interaction) that triggered the caution, and the evidence card that grounds the suggestion. Conservative tone + specific numbers is more useful than prescriptive tone + vague claim.
+**Power comes from specificity, not from prescription**: Every observation is grounded in exact numbers — HR efficiency delta vs 4-week baseline, adaptation velocity in bpm/week, the specific variable that changed when adaptation stalled, the evidence card that grounds the suggestion. Conservative framing + specific data is more trustworthy than vague coaching language.
 
 This product is:
-- A wearable-data-first AI condition assistant (sleep, HR, resting HR, HRV, training load, optional respiration)
-- A supplement-stack manager: stack, daily intake totals, overlap/excess/deficiency hints, caution flags
-- A multilingual ingredient normalizer (KR/EN/JP/CN) **as a sub-feature** that supports fast supplement-stack input via OCR or imported / foreign products
-- An evidence-informed assistant that grounds explanations in a curated Evidence Library and uses pharmacist-/expert-reviewed safety copy
+- A **training adaptation tracker**: Pace:HR efficiency trend, adaptation velocity and acceleration, Zone 2 progression, HR drift, Heart Rate Recovery — built on the exercise physiology Fitness-Fatigue / supercompensation model
+- A **life-variable analyzer**: sleep, alcohol, caffeine, training load, supplement stack — tracked as inputs that may influence adaptation rate, with variable-attribution analysis
+- A **supplement-stack manager**: overlap / excess / deficiency / caution analysis with per-source rules (KDCA / NIH / CNS / MHLW); supplements are a variable in the adaptation equation, not a separate domain
+- A **wearable-data-first AI condition assistant**: HRV (rMSSD), RHR, sleep, workout data from Apple Health / HealthKit / Garmin
+- An **evidence-informed assistant** grounded in a curated Evidence Library with pharmacist- and sports-scientist-reviewed cards
+- A **multilingual ingredient normalizer** (KR/EN/JP/CN) as a sub-feature for fast supplement-stack input via OCR
 
 This product is NOT:
 - A diagnosis or treatment tool

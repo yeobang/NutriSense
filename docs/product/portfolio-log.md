@@ -26,6 +26,42 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-06-01 — Cardio Engine 버그 수정: HR drift fallback + zone band 경계
+- **Decision**: `compute_overreaching_score`가 raw session(hr_drift_pct 미계산)을 직접 받는 단위 테스트에서 score=0 오류 수정. hr_first_half_avg/hr_second_half_avg로 inline fallback 계산 추가. zone band 분류에서 150.4bpm이 z4로 분류되는 경계 갭을 round(avg_hr) 정수 기반으로 수정. 48/48 테스트 통과.
+- **Rationale**: 단위 테스트는 `compute_session_metrics` 없이 직접 호출 — fallback 없으면 drift 신호 누락. zone band는 소수점 HR에서 z2/z3 사이 공백 발생.
+- **Owner**: claude
+- **Links**: `backend-api/app/cardio/engine.py`
+
+### 2026-06-01 — Cardio Efficiency Feature 구현 (4단계 전체 — 스키마/엔진/서비스/API)
+- **Decision**: Cardio Efficiency Model 스펙을 코드로 완전 구현. Stage 1: 4개 신규 테이블(workout_sessions, efficiency_snapshots, adaptation_cycles, lifestyle_events) + RLS + 인덱스 마이그레이션(20260601000100). Stage 2: 16주 합성 러닝 데이터 생성기(BASE→BUILD→PLATEAU→INTERVENTION→PEAK 아크, --seed 재현성). Stage 3: app/cardio/engine.py(RULES_VERSION=cardio-1.0.0, 순수 Python 결정론적) + app/cardio/models.py + app/cardio/fit_parser.py + app/services/workout_service.py + app/schemas/workout.py. Stage 4: 5개 엔드포인트(POST /v1/workouts/sessions, GET /v1/workouts/sessions, POST /v1/workouts/import/fit, GET /v1/workouts/efficiency/trend, POST /v1/workouts/efficiency/compute). requirements.txt에 fitparse>=1.2.0 추가. 10개 테스트 클래스(test_cardio_engine.py) 수동 검증 통과.
+- **Rationale**: 스펙 문서가 코드 레벨 정밀도로 작성됐으므로 구현 단계는 설계 결정 없이 직접 진행. 엔진을 recovery/engine.py 동일 패턴(IO 없음, 결정론적, RULES_VERSION 상수)으로 작성하여 기존 테스트 인프라와 통일. FIT 파일 파서를 별도 모듈로 분리해 fitparse 미설치 시 ImportError 안내.
+- **Owner**: claude
+- **Links**: `supabase/migrations/20260601000100_workout_sessions.sql`, `backend-api/app/cardio/`, `backend-api/app/services/workout_service.py`, `backend-api/app/schemas/workout.py`, `backend-api/app/api/routes/workouts.py`, `backend-api/tests/test_cardio_engine.py`, `backend-api/scripts/generate_synthetic_workouts.py`
+
+### 2026-06-01 — Cardio Efficiency Model v2: 훈련 주기·환경 보정·80/20·과훈련 분류 추가
+- **Decision**: `cardio-efficiency-model.md`에 4개 전문 섹션 추가. (1) Periodization Awareness — 훈련 단계(Base/Build/Peak/Taper/Recovery)별 A(t) 해석 규칙 및 테이퍼 기간 오경보 억제. (2) Environmental Normalization — 기온 보정(temp_correction_factor = 1 + max(0, T-15)×0.01), 습도/고도 보정, normalized_hei 필드 신설. (3) 80/20 Polarized Training — Polarization Index, gray_zone 경보, Karvonen Zone 경계 공식. (4) Overreaching 3단계 분류 — FOR/NFOR/OTS 복합 점수(0-12), 단계별 경보 언어 규칙. workout_sessions + efficiency_snapshots 스키마 확장(training_phase, normalized_hei, rpe_score, polarization_index, overreaching_score 등).
+- **Rationale**: 30년 마라토너 관점에서 테이퍼 기간 오경보, 계절 비교 불가, Zone 3 회색지대 추적 부재, 과훈련 단계 구분 없음이 핵심 전문성 결함으로 식별됨. 이 4개 없이는 경험 있는 러너가 앱을 신뢰하지 않음.
+- **Owner**: hyunseok
+- **Links**: `docs/product/cardio-efficiency-model.md` (Section 7-10 신규, 스키마 확장)
+
+### 2026-06-01 — Cardio Efficiency Model 정밀 스펙 문서 신규 작성
+- **Decision**: `docs/product/cardio-efficiency-model.md` 신규 작성. HEI 수식(GAP/avg_hr), Adaptation Velocity/Acceleration 수학적 정의, 기준 세션 포함/제외 기준, Aerobic Decoupling, HR Drift, HRR, LT1 HR 추정, 적응 사이클 탐지 알고리즘, 자연 실험 설계, workout_sessions / efficiency_snapshots / adaptation_cycles / lifestyle_events 테이블 스키마까지 코드 레벨 정밀도로 작성.
+- **Rationale**: 하네스 엔지니어링(Claude/Codex/Gemini)이 동일한 분석 엔진을 구현하려면 수식과 스키마가 코드 수준으로 정밀해야 함. 아버지의 "심박변화의 가속도" 개념을 A(t) = ΔV/Δt 로 수식화하고, MAF 프로토콜 통합, Aerobic Decoupling(Zone 2 순도 검사), 자연 실험 설계(외부 요인 유효성 검증)를 추가해 경쟁 앱 대비 차별화 기반 확보.
+- **Owner**: hyunseok
+- **Links**: `docs/product/cardio-efficiency-model.md` (신규), `docs/product/analysis-model.md` (Model A 참조 업데이트), `CLAUDE.md` Key boundaries 테이블 업데이트
+
+### 2026-06-01 — 분석 모델 아키텍처 문서 신규 작성 (analysis-model.md)
+- **Decision**: 분석 엔진의 설계 원칙, 4개 모델 분류(Cardio Efficiency / Recovery Risk / Routine Impact / Stack Safety), ML 준비 데이터 스키마, 데이터 품질 요구사항, RAG 포지션을 `docs/product/analysis-model.md`로 공식화.
+- **Rationale**: "ML/RAG를 쓴다"고 주장해서 전문성을 만드는 게 아니라, 유효한 운동생리학 지표 + 개인 베이스라인 비교 + 증거 카드 + 전문가 검토로 전문성을 만든다는 원칙을 코드 레벨에서 강제. AI는 분석 결과를 설명하는 레이어이며 분석 자체를 수행하지 않음. ML 준비 데이터 컬렉션(wearable/workout/supplement/feedback label fields)은 론칭 첫날부터 수집해야 나중에 개인화 모델로 진화 가능.
+- **Owner**: hyunseok
+- **Links**: `docs/product/analysis-model.md` (신규), `CLAUDE.md` Key boundaries 테이블 업데이트
+
+### 2026-06-01 — 제품 정체성 2차 피벗: 훈련 적응 분석 플랫폼으로 전환
+- **Decision**: NutriSense의 핵심 포지셔닝을 "회복 + 보충제 관리"에서 "훈련 적응 분석 + 생활 변수 추적"으로 전환. 핵심 질문이 "오늘 컨디션 좋음/나쁨?"에서 "내 훈련 효율이 왜 변하고 있나?"로 이동. 보충제는 메인 기능이지만 훈련 적응의 변수(variable)로 재정의. PeakWatch 경쟁 분석을 통해 Journal 분석 연결 약함이 공백임을 확인.
+- **Rationale**: PeakWatch가 회복 점수/수면/운동 부하/AI 코치를 이미 잘 하고 있음. 차별화는 (1) 적응 속도/가속도 추적 (2) 생활 변수를 적응 분석의 1st-class input으로 연결 (3) 보충제 스택을 훈련 변수로 연결하는 구조. 아버지(경험 있는 러너/철인)의 "심박변화의 가속도" 개념을 Adaptation Velocity/Acceleration으로 제품화. 운동과학 프레임워크(Supercompensation, Fitness-Fatigue CTL/ATL/TSB, Zone 2 aerobic base, Pa:HR, HR Drift, HRR)를 분석 엔진의 공식 백본으로 채택.
+- **Owner**: hyunseok
+- **Links**: `CLAUDE.md` (Product Definition 전면 수정), `docs/product/product-vision.md` (Training Science Foundation, Precision Analysis Framework, vs PeakWatch 섹션 신규 추가)
+
 ### 2026-05-20 — 대회 날짜 MVP: next_event_date / event_label 추가
 - **Decision**: 대회/목표 이벤트 날짜를 profiles에 추가. 마이그레이션(next_event_date DATE, event_label TEXT ≤100), 백엔드 스키마(ProfileResponse + ProfileUpdateRequest), 프로필 셋업 step 2 UI(날짜 입력 + 이벤트 이름 입력, YYYY-MM-DD 검증, 100자 제한).
 - **Rationale**: PeakWatch 대비 차별점으로 주기화 코칭 계획(대회 일정 기반 피크 컨디션 예측)을 MVP에 포함하기로 결정. 이 필드가 없으면 코칭 레이어가 periodization-aware 추천을 생성할 수 없음. 기존 isValidIsoDate util 재사용으로 최소 코드 추가.
