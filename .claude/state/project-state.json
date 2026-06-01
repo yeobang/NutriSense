@@ -11,8 +11,8 @@
   "pharmacist_review": "not_started",
   "qa": "pending",
   "last_completed_step": {
-    "date": "2026-05-20",
+    "date": "2026-05-26",
     "owner": "claude",
-    "summary": "대회 날짜 MVP 완료. (1) supabase/migrations/20260520000300_profiles_event_target.sql: next_event_date DATE + event_label TEXT(<=100) 컬럼 추가. (2) backend-api/app/schemas/profile.py: ProfileResponse + ProfileUpdateRequest 양쪽에 next_event_date / event_label 필드 추가. (3) nutriSenseApp/app/profile-setup.tsx: nextEventDate/eventLabel state, step 2 하단에 날짜 + 이벤트 이름 Input UI 추가, YYYY-MM-DD isValidIsoDate 검증, eventLabel 100자 slice, updates 객체에 next_event_date + event_label 저장. 3파일 단일 커밋으로 push(3b79288). 오픈: B035(evidence caution_signal 동적 매핑), B010(HealthKit native build)."
+    "summary": "TestFlight 충돌 수정. (1) nutriSenseApp/metro.config.js 생성 — expo/metro-config 미사용이 expo-doctor 경고로 확인됨. (2) nutriSenseApp/lib/healthkit.ts 리팩터링 — @kingstinct/react-native-healthkit v14가 react-native-nitro-modules의 createHybridObject()를 모듈 평가 시점에 10개 동기 호출해 iOS 26 + SDK 56에서 앱 시작 ~240ms 시점에 fatal JS 예외 발생. 정적 import를 lazy require() + try-catch로 교체해 로드 실패 시 null 반환으로 처리. (3) 쿼리 API v14 형식으로 수정 — 구 v12/v13의 {from, to} 대신 v14의 {filter: {date: {startDate, endDate}}, limit: 0} 형식 적용. EAS preview 빌드 실행 중. 오픈: B010(HealthKit native build), B035(evidence caution_signal 동적 매핑)."
   }
 }

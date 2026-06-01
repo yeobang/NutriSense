@@ -42,4 +42,4 @@ EXPOSE 8000
 # Fly.io (port 8000), Render (port from $PORT env), Cloud Run (port from
 # $PORT env), Railway, etc. Workers tuned for small instance — bump for
 # multi-CPU plans.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 2"]
+CMD ["sh", "-c", "if [ -n \"$GOOGLE_APPLICATION_CREDENTIALS_JSON\" ]; then echo \"$GOOGLE_APPLICATION_CREDENTIALS_JSON\" > /tmp/gcp.json && export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp.json; fi && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 2"]

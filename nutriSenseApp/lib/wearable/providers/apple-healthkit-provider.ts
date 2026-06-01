@@ -114,7 +114,9 @@ export function createAppleHealthKitProvider(): WearableProvider {
     },
 
     async isAvailable(): Promise<boolean> {
-      return Platform.OS === 'ios';
+      // Temporarily disabled: HealthKit v14 Nitro modules crash on iOS 26 + SDK 56.
+      // The app launches and works without health data. Re-enable once root cause confirmed.
+      return false;
     },
 
     async requestPermissions(): Promise<ProviderPermissionVerdict> {

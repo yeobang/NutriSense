@@ -16,9 +16,13 @@
       }
     },
     "preview": {
-      "distribution": "internal",
+      "distribution": "store",
+      "autoIncrement": true,
       "ios": {
         "resourceClass": "m-medium"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_API_URL": "https://nutrisense-backend.fly.dev"
       }
     },
     "production": {
@@ -29,6 +33,15 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6772560568"
+      }
+    },
+    "preview": {
+      "ios": {
+        "ascAppId": "6772560568"
+      }
+    }
   }
 }

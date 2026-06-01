@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,6 +8,21 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ScanContextProvider } from '@/contexts/ScanContext';
 import { registerPushDevice } from '@/lib/push-notifications';
+
+// Capture fatal JS exceptions and show them as an Alert instead of silently crashing.
+// This is a diagnostic aid to see the actual error message on-device in TestFlight.
+// Remove once the crash root cause is confirmed.
+if (typeof ErrorUtils !== 'undefined') {
+  ErrorUtils.setGlobalHandler((error: Error, isFatal?: boolean) => {
+    if (isFatal) {
+      const msg = `[FATAL] ${error?.message ?? String(error)}\n\n${String(error?.stack ?? '').slice(0, 600)}`;
+      // eslint-disable-next-line no-console
+      console.error(msg);
+      // Show on device so we can read it from a TestFlight build.
+      Alert.alert('앱 오류 (진단용)', msg);
+    }
+  });
+}
 
 /**
  * Best-effort push token registration once a session is available (B019).

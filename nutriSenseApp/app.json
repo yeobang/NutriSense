@@ -16,10 +16,7 @@
         "NSHealthUpdateUsageDescription": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다. 시스템 요구사항 안내용 문구이며 실제 쓰기 권한은 사용하지 않습니다.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "entitlements": {
-        "com.apple.developer.healthkit": true,
-        "com.apple.developer.healthkit.access": []
-      }
+      "buildNumber": "10"
     },
     "android": {
       "adaptiveIcon": {
@@ -60,13 +57,10 @@
         }
       ],
       "expo-notifications",
-      [
-        "@kingstinct/react-native-healthkit",
-        {
-          "healthSharePermission": "NUTRISENSE는 회복 상태를 해석하기 위해 수면, 심박수, 안정시 심박수, 심박변동성(HRV), 운동 기록을 읽습니다. 원본 분 단위 데이터는 기기 밖으로 전송하지 않으며, 일별 요약값만 회복 분석에 사용합니다.",
-          "healthUpdatePermission": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다."
-        }
-      ]
+      "expo-font",
+      "expo-image",
+      "expo-web-browser",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

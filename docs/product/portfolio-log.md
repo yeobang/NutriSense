@@ -1084,6 +1084,13 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 - **Owner**: codex
 - **Links**: `nutriSenseApp/app/login.tsx`, `nutriSenseApp/app/(tabs)/settings.tsx`, `nutriSenseApp/app/healthkit-permission.tsx`, `nutriSenseApp/app.json`
 
+### 2026-05-26 — TestFlight 충돌 근본 원인 수정 (HealthKit 모듈 레이지 로딩 + v14 쿼리 API)
+
+- **Decision**: `lib/healthkit.ts`의 정적 `import`를 `require()` 래퍼로 교체하고, v14 쿼리 API 형식으로 업데이트.
+- **Rationale**: `@kingstinct/react-native-healthkit` v14는 `react-native-nitro-modules`를 사용하며 `NitroModules.createHybridObject()`를 10개 네이티브 모듈에 대해 모듈 평가 시점에 동기 호출함. iOS 26 + Expo SDK 56 환경에서 이 중 하나 이상이 예외를 던지며, 해당 예외가 React 렌더러의 microtask 처리 과정에서 `arrayPrototypeMap` 중첩 호출 패턴으로 나타나 앱 시작 ~240ms에 `EXC_CRASH (SIGABRT)` 발생. 정적 import를 lazy `require()` + `try-catch` 패턴으로 교체하면 로드 실패 시 `null`을 반환하고 모든 쿼리가 `null`/빈 값을 반환해 앱이 정상 기동됨. 추가로 v14에서 쿼리 옵션 형식이 `{from, to}` → `{filter: {date: {startDate, endDate}}, limit: 0}`로 변경된 것도 함께 수정. `metro.config.js`도 expo-doctor 경고에 따라 생성.
+- **Owner**: claude
+- **Links**: `nutriSenseApp/lib/healthkit.ts`, `nutriSenseApp/metro.config.js`
+
 ---
 
 *(Add portfolio milestones, multi-package migrations, and major direction changes above.)*
