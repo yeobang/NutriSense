@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, Component } from 'react';
+import { View, Text, ScrollView } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,6 +8,40 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ScanContextProvider } from '@/contexts/ScanContext';
 import { registerPushDevice } from '@/lib/push-notifications';
+
+// TEMPORARY DIAGNOSTIC — remove after identifying the black screen error
+class ErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#c00', justifyContent: 'center', padding: 20 }}>
+          <ScrollView>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold', marginBottom: 10 }}>
+              JS ERROR (diagnostic build)
+            </Text>
+            <Text style={{ color: '#fff', fontSize: 13 }}>
+              {this.state.error.toString()}
+            </Text>
+            <Text style={{ color: '#ffcccc', fontSize: 11, marginTop: 10 }}>
+              {this.state.error.stack}
+            </Text>
+          </ScrollView>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 
 /**
@@ -44,6 +79,7 @@ export const unstable_settings = {
 // Supabase session from AsyncStorage on mount and listens for auth state changes.
 export default function RootLayout() {
   return (
+    <ErrorBoundary>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider>
         <PushBootstrap />
@@ -106,5 +142,6 @@ export default function RootLayout() {
         </LanguageProvider>
       </AuthProvider>
     </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
