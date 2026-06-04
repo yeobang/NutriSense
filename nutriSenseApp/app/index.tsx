@@ -1,3 +1,18 @@
+// TEMPORARY DIAGNOSTIC ErrorBoundary for Expo Router route-level errors
+import { ScrollView } from 'react-native';
+export function ErrorBoundary({ error }: { error: Error }) {
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: '#8B0000', padding: 20 }}
+      contentContainerStyle={{ justifyContent: 'center', paddingTop: 80 }}>
+      <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold', marginBottom: 12 }}>
+        ROUTE ERROR (Build 22 diagnostic)
+      </Text>
+      <Text style={{ color: '#ffcccc', fontSize: 13 }}>{error?.toString()}</Text>
+      <Text style={{ color: '#ffaaaa', fontSize: 11, marginTop: 8 }}>{error?.stack}</Text>
+    </ScrollView>
+  );
+}
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
