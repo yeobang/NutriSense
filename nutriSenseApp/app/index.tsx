@@ -21,7 +21,7 @@ import {
   Animated,
   Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+// import { LinearGradient } from 'expo-linear-gradient'; // DIAGNOSTIC: disabled to test iOS 26 black screen
 import { router } from 'expo-router';
 import { Colors, Typography } from '@/constants/theme';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -98,12 +98,7 @@ export default function SplashScreen() {
   }, [splashDone, authLoading, session]);
 
   return (
-    <LinearGradient
-      colors={['#1F3329', '#3F7D58', '#5C9B75']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.container}
-    >
+    <View style={[styles.container, { backgroundColor: '#3F7D58' }]}>
       <View style={styles.content}>
         <Animated.View style={[styles.logoContainer, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
           <Image
@@ -130,7 +125,7 @@ export default function SplashScreen() {
         </View>
         <Text style={styles.versionText}>{t.splash.version}</Text>
       </Animated.View>
-    </LinearGradient>
+    </View>
   );
 }
 
