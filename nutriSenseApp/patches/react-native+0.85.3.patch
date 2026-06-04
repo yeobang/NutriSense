@@ -1,8 +1,8 @@
 diff --git a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
-index a2c71d8..0402da9 100644
+index a2c71d8..2a49162 100644
 --- a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
 +++ b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
-@@ -461,9 +461,14 @@ TraceSection s(
+@@ -461,9 +461,16 @@ TraceSection s(
      @try {
        [inv invokeWithTarget:strongModule];
      } @catch (NSException *exception) {
@@ -15,8 +15,10 @@ index a2c71d8..0402da9 100644
 +      // The JS fatal-error path (reportFatal → RCTGetFatalHandler) that triggers
 +      // this re-throw has already recorded the error in the JS layer.
 +      // Tracked: https://github.com/facebook/react-native/issues/54859
-+      NSLog(@"[RCTTurboModule] performVoidMethodInvocation %s.%s exception suppressed (iOS 26): %@",
-+            moduleName, methodName, exception.reason);
++      NSString *_diagMsg = [NSString stringWithFormat:@"%s.%s: %@", moduleName, methodName, exception.reason];
++      NSLog(@"[RCTTurboModule] performVoidMethodInvocation exception suppressed (iOS 26): %@", _diagMsg);
++      [[NSUserDefaults standardUserDefaults] setObject:_diagMsg forKey:@"RCTVoidMethodException"];
++      [[NSUserDefaults standardUserDefaults] synchronize];
      } @finally {
        [retainedObjectsForInvocation removeAllObjects];
      }
