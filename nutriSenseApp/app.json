@@ -16,7 +16,7 @@
         "NSHealthUpdateUsageDescription": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다. 시스템 요구사항 안내용 문구이며 실제 쓰기 권한은 사용하지 않습니다.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "28"
+      "buildNumber": "29"
     },
     "android": {
       "adaptiveIcon": {
@@ -50,9 +50,9 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ff0000",
+          "backgroundColor": "#0A1E45",
           "dark": {
-            "backgroundColor": "#ff0000"
+            "backgroundColor": "#0A1E45"
           }
         }
       ],
