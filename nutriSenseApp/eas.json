@@ -22,7 +22,9 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_BACKEND_API_URL": "https://nutrisense-backend.fly.dev"
+        "EXPO_PUBLIC_BACKEND_API_URL": "https://nutrisense-backend.fly.dev",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ypbzsfkhkvcjeyxpekbt.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlwYnpzZmtoa3ZjamV5eHBla2J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTIwNTcsImV4cCI6MjA5MjQyODA1N30.IknioaSM2gtTrRXq3grJlD-4eS4f4wH6GHtTiFIQeXo"
       }
     },
     "production": {
