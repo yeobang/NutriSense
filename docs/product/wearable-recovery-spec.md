@@ -42,7 +42,8 @@ Baselines are computed per-user, not against population norms.
 
 - **Window**: rolling 28-day window for resting HR / HRV / sleep duration. 7-day window for training-load proxy.
 - **Statistic**: median + interquartile range. Mean + std-dev is rejected because resting HR / HRV distributions are skewed.
-- **Cold start**: until the user has ≥7 days of data, the analyzer returns `recovery_status = "insufficient_data"` and surfaces "not enough data yet" UI.
+- **Cold start**: until the user has ≥7 days of data for the **core** signals, the analyzer returns `recovery_status = "insufficient_data"` and surfaces "not enough data yet" UI.
+- **Progressive enhancement (recovery-1.2.0, 2026-06-29)**: only the **core** signals — resting HR + HRV — are required for a reading. Enhancing signals (sleep, training-load, respiration) never block a reading; when missing they are listed in `missing_data_warnings` (so the client shows an enrichment nudge) and raise `uncertainty_level` rather than forcing `insufficient_data`. Missing sleep bumps uncertainty one level. See `recovery-dashboard-design.md`.
 - **Recompute cadence**: nightly, server-side; a fresh wearable sync triggers a recompute on demand.
 
 ## Recovery analyzer contract

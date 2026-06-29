@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -30,6 +30,8 @@ import {
 } from '@/lib/backend-api';
 import type { Language } from '@/constants/translations';
 import { useProfile } from '@/hooks/useProfile';
+import { useWearableSync } from '@/hooks/useWearableSync';
+import { debugHealthKitToday } from '@/lib/healthkit';
 import { getInitials } from '@/lib/dashboard-utils';
 
 function formatWearableStatus(status: WearableConnectionStatus | null): string {
@@ -66,6 +68,8 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [wearableStatus, setWearableStatus] = useState<WearableConnectionStatus | null>(null);
   const [wearableLoading, setWearableLoading] = useState(false);
+  const { phase: syncPhase, forceSync } = useWearableSync();
+  const [syncing, setSyncing] = useState(false);
   const displayName = profile?.full_name ?? session?.user?.email?.split('@')[0] ?? 'NUTRISENSE';
   const displayEmail = session?.user?.email ?? '';
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
@@ -111,6 +115,20 @@ export default function SettingsScreen() {
       Alert.alert('알림 설정 저장 실패', err?.message ?? '잠시 후 다시 시도해 주세요.');
     });
   };
+
+  const handleForceSync = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const diagResult = await debugHealthKitToday();
+      await forceSync();
+      Alert.alert('동기화 완료', `${diagResult}\n\n홈 화면을 확인해보세요.`);
+    } catch {
+      Alert.alert('동기화 실패', '잠시 후 다시 시도해 주세요.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [forceSync, syncing]);
 
   // PIPA / GDPR portable export. The payload can be MBs; we hand it to the
   // OS Share sheet (Files / Mail / AirDrop) instead of attempting a
@@ -259,7 +277,19 @@ export default function SettingsScreen() {
             icon="watch-outline"
             label="Apple Health 연동"
             value={wearableLoading ? '확인 중...' : formatWearableStatus(wearableStatus)}
-            onPress={() => router.push('/healthkit-permission')}
+            onPress={async () => {
+              // Always surface the HealthKit diagnostic so it's reachable even
+              // before a connection exists — otherwise a never-connecting state
+              // can never be diagnosed (the diagnostic was previously gated on
+              // wearableStatus.connected). Offer force-sync + permission screen
+              // as follow-up actions.
+              const diag = await debugHealthKitToday();
+              Alert.alert('HealthKit 진단', diag, [
+                { text: '강제 동기화', onPress: () => handleForceSync() },
+                { text: '권한 화면', onPress: () => router.push('/healthkit-permission') },
+                { text: '닫기', style: 'cancel' },
+              ]);
+            }}
             isLast
           />
         </Section>

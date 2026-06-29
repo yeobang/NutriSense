@@ -19,11 +19,13 @@ import {
   Platform,
 } from 'react-native';
 import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { Button } from '@/components/shared/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { classifyScopeResult, requestHealthKitScopes } from '@/lib/healthkit';
+import { LAST_SYNC_KEY } from '@/hooks/useWearableSync';
 
 export default function HealthKitPermissionScreen() {
   const { language } = useLanguage();
@@ -36,8 +38,11 @@ export default function HealthKitPermissionScreen() {
       const result = await requestHealthKitScopes();
       const verdict = classifyScopeResult(result);
       if (verdict === 'granted') {
+        // Clear throttle so the home tab sync runs immediately with new permissions.
+        await AsyncStorage.removeItem(LAST_SYNC_KEY).catch(() => {});
         router.replace('/(tabs)' as never);
       } else if (verdict === 'partial') {
+        await AsyncStorage.removeItem(LAST_SYNC_KEY).catch(() => {});
         Alert.alert(
           isKo ? '일부 권한이 빠졌습니다' : 'Some permissions are missing',
           isKo

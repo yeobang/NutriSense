@@ -16,7 +16,11 @@
         "NSHealthUpdateUsageDescription": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다. 시스템 요구사항 안내용 문구이며 실제 쓰기 권한은 사용하지 않습니다.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "30"
+      "buildNumber": "49",
+      "entitlements": {
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.access": []
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -68,7 +72,8 @@
             "buildReactNativeFromSource": true
           }
         }
-      ]
+      ],
+      "@kingstinct/react-native-healthkit"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -77,9 +82,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "86cccc5f-b1ca-413c-a2f0-a87fb5c5baac"
+        "projectId": "e744e6bd-1100-4e94-a977-1b156ceeb4da"
       }
     },
-    "owner": "yeoband"
+    "owner": "yeobang"
   }
 }

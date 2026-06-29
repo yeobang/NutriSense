@@ -94,15 +94,28 @@ class TestInsufficientData:
         assert out.recovery_status == "insufficient_data"
         assert "resting_hr_bpm" in out.missing_data_warnings
 
-    def test_one_key_signal_missing(self):
-        # RHR + HRV ready but sleep missing today -> still insufficient
+    def test_core_signal_missing_is_insufficient(self):
+        # HRV core signal missing today -> insufficient even with RHR + sleep.
+        out = analyze(_input(
+            rhr=(60, 55, 58, 62, 28),
+            hrv=(None, 45, 50, 55, 28),
+            sleep=(7.5, 6.5, 7.5, 8.0, 28),
+        ))
+        assert out.recovery_status == "insufficient_data"
+        assert "hrv_sdnn_ms" in out.missing_data_warnings
+
+    def test_sleep_missing_still_produces_reading(self):
+        # Progressive enhancement: RHR + HRV ready, sleep missing -> a real
+        # reading is produced (NOT insufficient), sleep is surfaced for an
+        # enrichment nudge, and uncertainty is bumped because sleep is absent.
         out = analyze(_input(
             rhr=(60, 55, 58, 62, 28),
             hrv=(50, 45, 50, 55, 28),
             sleep=(None, 6.5, 7.5, 8.0, 28),
         ))
-        assert out.recovery_status == "insufficient_data"
+        assert out.recovery_status != "insufficient_data"
         assert "sleep_hours" in out.missing_data_warnings
+        assert out.uncertainty_level in ("medium", "high")
 
 
 # ---------------------------------------------------------------------------
@@ -302,7 +315,7 @@ class TestDeterminism:
             sleep=(7.5, 7.0, 7.5, 8.0, 28),
         ))
         assert out.rules_version == RULES_VERSION
-        assert RULES_VERSION == "recovery-1.1.0"
+        assert RULES_VERSION == "recovery-1.2.0"
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +447,7 @@ class TestTrendStatusEscalation:
 
     def test_rules_version_bumped(self):
         out = analyze(_trend_payload())
-        assert out.rules_version == "recovery-1.1.0"
+        assert out.rules_version == "recovery-1.2.0"
 
 
 # ---------------------------------------------------------------------------

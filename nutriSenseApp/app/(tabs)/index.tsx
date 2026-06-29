@@ -16,6 +16,7 @@ import { CautionPill } from '@/components/home/CautionPill';
 import { RecoveryHero } from '@/components/home/RecoveryHero';
 import { SignalCard } from '@/components/home/SignalCard';
 import { RecentStatePromptCard } from '@/components/recovery/RecentStatePromptCard';
+import { EnrichmentNudge } from '@/components/recovery/EnrichmentNudge';
 import {
   Colors,
   Radius,
@@ -317,7 +318,16 @@ export default function DashboardScreen() {
           />
         </FadeIn>
 
-        <FadeIn index={6}>
+        {/* Enrichment nudges — "adding this data makes your read better".
+            Shown when the recovery summary lists missing enhancing signals
+            (sleep / training load / respiration). Never blocks the reading. */}
+        {recovery?.missing_data_warnings?.length ? (
+          <FadeIn index={6}>
+            <EnrichmentNudge missingSignals={recovery.missing_data_warnings} />
+          </FadeIn>
+        ) : null}
+
+        <FadeIn index={7}>
           <PressableScale onPress={() => router.push('/health-history')}>
             <View style={styles.historyLink}>
               <View style={styles.historyIcon}>

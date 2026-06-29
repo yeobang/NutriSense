@@ -22,7 +22,7 @@ from app.recovery.models import (
     RecoveryAnalyzerOutput,
 )
 
-RULES_VERSION = "recovery-1.1.0"
+RULES_VERSION = "recovery-1.2.0"
 
 # Minimum baseline history needed to score a signal. Below this we report
 # `insufficient_data` for the run rather than fabricate a reading.
@@ -60,8 +60,15 @@ MIN_RECENT_DAYS = 4              # need at least 4 of the last 7 days to score
 # `fresh`; two caution signals moves us to `strained`.
 STRAINED_CAUTION_COUNT = 2
 
-# Which signals are required for a non-`insufficient_data` reading.
-KEY_SIGNALS = ("resting_hr_bpm", "hrv_sdnn_ms", "sleep_hours")
+# Progressive-enhancement signal roles (see docs/product/recovery-dashboard-design.md).
+# CORE: both required for a reading — recovery interpretation is not trustworthy
+#   without resting HR *and* HRV. Missing either → insufficient_data.
+# ENHANCING: improve accuracy and unlock dedicated signals when present, but
+#   never block a reading. Each missing enhancing signal is surfaced in
+#   `missing_data_warnings` so the client can offer an enrichment nudge
+#   ("turn this on for a better read") instead of erroring.
+CORE_SIGNALS = ("resting_hr_bpm", "hrv_sdnn_ms")
+ENHANCING_SIGNALS = ("sleep_hours", "training_load_7d", "respiration_rate")
 
 
 # ---------------------------------------------------------------------------
@@ -368,13 +375,21 @@ def _focus_areas(signals: list[CautionSignal]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _bump_uncertainty(level: str) -> str:
+    """Raise uncertainty one level (low→medium→high), capping at high."""
+    return {"low": "medium", "medium": "high", "high": "high"}.get(level, level)
+
+
 def analyze(payload: RecoveryAnalyzerInput) -> RecoveryAnalyzerOutput:
     """Run the deterministic recovery analyzer.
 
-    Insufficient-data path: if any KEY_SIGNAL is not ready (missing today or
-    <7 days baseline), the analyzer reports `insufficient_data` rather than
-    fabricating a status. Missing-data warnings list every signal that wasn't
-    usable.
+    Progressive-enhancement path (docs/product/recovery-dashboard-design.md):
+    only the CORE signals (resting HR + HRV) are required for a reading. If
+    either core signal is not ready (<7 days baseline or absent today), the
+    analyzer reports `insufficient_data`. Missing ENHANCING signals (sleep,
+    training load, respiration) never block a reading — they are listed in
+    `missing_data_warnings` so the client can nudge the user to add them, and
+    they raise the uncertainty level rather than erroring.
 
     Determinism: identical input must produce identical output. No randomness,
     no time-of-day branching, no LLM, no external IO.
@@ -382,15 +397,16 @@ def analyze(payload: RecoveryAnalyzerInput) -> RecoveryAnalyzerOutput:
     metrics = payload.metrics
     missing: list[str] = list(payload.missing_signals)
 
-    # Determine whether each key signal can be evaluated.
-    for key in KEY_SIGNALS:
+    # Determine whether each core + enhancing signal can be evaluated. All
+    # not-ready signals go into `missing` so the client can map them to
+    # enrichment nudges; only core gaps trigger insufficient_data.
+    for key in (*CORE_SIGNALS, *ENHANCING_SIGNALS):
         snap = metrics.get(key)
-        if not _signal_ready(snap):
-            if key not in missing:
-                missing.append(key)
+        if not _signal_ready(snap) and key not in missing:
+            missing.append(key)
 
-    # Insufficient-data short-circuit.
-    if any(k in missing for k in KEY_SIGNALS):
+    # Insufficient-data short-circuit: only when a CORE signal is unusable.
+    if any(k in missing for k in CORE_SIGNALS):
         return RecoveryAnalyzerOutput(
             recovery_status="insufficient_data",
             uncertainty_level="high",
@@ -437,6 +453,12 @@ def analyze(payload: RecoveryAnalyzerInput) -> RecoveryAnalyzerOutput:
         uncertainty = "medium"
     elif alignment == "divergent" and uncertainty == "medium":
         uncertainty = "high"
+
+    # Progressive enhancement: a reading built without sleep is less certain.
+    # Sleep is the strongest enhancing signal, so its absence raises uncertainty
+    # one level rather than blocking the read.
+    if "sleep_hours" in missing:
+        uncertainty = _bump_uncertainty(uncertainty)
 
     return RecoveryAnalyzerOutput(
         recovery_status=status,  # type: ignore[arg-type]

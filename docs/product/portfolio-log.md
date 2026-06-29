@@ -26,6 +26,30 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-06-29 — 회복 대시보드 "progressive enhancement + 사용자 통제" 설계 결정 (개발 전 문서화)
+- **Decision**: 회복 엔진의 올오어낫씽 구조(KEY_SIGNALS 중 하나라도 없으면 insufficient_data)를 폐기하고, 가진 신호로 항상 최선의 리딩을 주는 best-effort 모델로 전환하기로 결정. 동시에 (1) 데이터 완성도 기반 신뢰도 스케일, (2) "있으면 더 좋아요" enrichment 제안, (3) 사용자가 메인 대시보드 카드를 선택·재배치하는 통제권, (4) 새 데이터가 들어와도 기존 레이아웃을 자동 변경하지 않고 "추가 제안"으로만 띄우는 안정성 원칙을 설계에 포함. 설계안을 `docs/product/recovery-dashboard-design.md`로 먼저 문서화(개발은 합의 후 4단계로 진행).
+- **Rationale**: 디바이스 진단(2026-06-29)에서 RHR 63·HRV 51.8은 정상 수신되는데 수면 0개라는 이유로 전체가 insufficient_data로 떨어져 홈이 몇 주간 비어 있었음 → "수면 미중요"가 아니라 설계 결함. 프리미엄 헬스 데이터 제품은 데이터 결핍을 오류가 아니라 더 나은 경험으로 유도하는 기회로 다뤄야 하고, 사용자가 매번 보던 화면이 데이터 변화로 멋대로 바뀌면 안 됨(익숙함·통제권). 코드 진입 전 문서/설계 우선이라는 사용자 지시 반영.
+- **Owner**: claude / analysis-engine / mobile-ui
+- **Links**: `docs/product/recovery-dashboard-design.md`, `backend-api/app/recovery/engine.py`, `nutriSenseApp/app/(tabs)/index.tsx`, `nutriSenseApp/lib/healthkit.ts`
+
+### 2026-06-29 — HealthKit 재통합 빌드(47) 로컬 빌드+TestFlight 제출, fastlane 환경 복구
+- **Decision**: EAS 클라우드 빌드 무료 쿼터 소진 상태에서 `EAS_NO_VCS=1 eas build --local`로 미커밋 워킹트리(HealthKit 실제 구현 + settings 진단 행 수정)를 그대로 빌드해 buildNumber 47 `.ipa`를 굽고 `eas submit`으로 TestFlight 업로드 완료. 로컬 빌드가 `fastlane --version` exit 1로 반복 실패하던 것을 환경 문제로 진단·복구. `settings.tsx`의 "Apple Health 연동" 행이 `connected`일 때만 진단을 보여주던 데드락을 풀어, 미연결 상태에서도 `debugHealthKitToday()` 진단 + 강제 동기화/권한 화면을 항상 띄우도록 변경.
+- **Rationale**: (1) fastlane이 두 벌 설치돼 있었고 PATH에서 먼저 잡히는 Homebrew 버전(Ruby 4.0.5)이 `Could not find 'nkf' (~> 0.2)`로 깨져 있었음 → `GEM_HOME=~/.local/share/fastlane/4.0.0 gem install nkf`로 누락 gem 설치해 두 fastlane 모두 정상화(PATH 우회는 EAS 플러그인이 별도 셸로 spawn해 전파 실패). (2) 클라우드 쿼터 없이도 로컬 빌드+remote 자격증명으로 서명·제출이 가능함을 확인(ASC API Key는 EAS 서버 저장분 자동 사용). (3) Apple "필수 계약 미서명" 에러로 제출이 1차 차단 → Account Holder가 App Store Connect Business 계약 서명 후 재제출 성공. (4) 진단 데드락 해제로 디바이스에서 HealthKit 실제 읽기값 확인 경로 확보.
+- **Owner**: mobile-ui / claude
+- **Links**: `nutriSenseApp/lib/healthkit.ts`, `nutriSenseApp/app/(tabs)/settings.tsx`, `nutriSenseApp/lib/wearable/providers/apple-healthkit-provider.ts`, `nutriSenseApp/hooks/useWearableSync.ts`, EAS Build 47, submission 19f8dec1
+
+### 2026-06-05 — iOS 26 블랙 스크린 근본 원인 확인 및 프로덕션 복원 (Build 30)
+- **Decision**: EAS preview 빌드에 `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` env var가 없어 `supabase.ts`가 모듈 로드 시점에 throw했던 것이 블랙 스크린의 실제 원인임을 Build 29 NSUserDefaults 진단으로 확인. EAS env var은 이미 설정된 상태였고, `_layout.tsx` / `index.tsx` / `app.json`을 프로덕션 코드로 복원 후 Build 30 EAS 빌드+submit.
+- **Rationale**: iOS 26 RCTTurboModule 패치(`@throw` → log+suppress)가 오히려 진단을 어렵게 만든 측면 있음 — supabase throw가 ExceptionsManager.reportFatal void method exception으로 suppressed되어 JS가 fatal error state로 조용히 멈춤. NSUserDefaults 경유 alert가 정확한 exception 메시지를 전달해 root cause 특정 성공.
+- **Owner**: mobile-ui
+- **Links**: `nutriSenseApp/app/_layout.tsx`, `nutriSenseApp/app/index.tsx`, `nutriSenseApp/lib/supabase.ts`, EAS Build 30
+
+### 2026-06-01 — iOS 26 TestFlight 런치 크래시: enableScreens(false) 워크어라운드 적용
+- **Decision**: `app/_layout.tsx`에 `enableScreens(false)` 한 줄 추가. `react-native-screens`의 `RNSTabBarController.updateTabBarAppearance`가 iOS 26.4.x에서 NSException을 던지고, `ObjCTurboModule::performVoidMethodInvocation`이 백그라운드 큐에서 이를 rethrow → SIGABRT 크래시. `enableScreens(false)`로 네이티브 스크린 최적화를 비활성화하면 해당 코드 경로를 우회.
+- **Rationale**: 총 15회 빌드 끝에 근본 원인 확인. iOS 26 + React Native New Architecture 조합의 플랫폼 버그 (Expo SDK 55부터 New Arch 강제, 비활성화 불가). 앱 코드 레벨 유일한 워크어라운드. `react-native-screens` 패치 후 제거 예정.
+- **Owner**: mobile-ui
+- **Links**: `nutriSenseApp/app/_layout.tsx`, [react-native-screens#3940](https://github.com/software-mansion/react-native-screens/issues/3940), [react-native#54859](https://github.com/facebook/react-native/issues/54859)
+
 ### 2026-05-20 — 대회 날짜 MVP: next_event_date / event_label 추가
 - **Decision**: 대회/목표 이벤트 날짜를 profiles에 추가. 마이그레이션(next_event_date DATE, event_label TEXT ≤100), 백엔드 스키마(ProfileResponse + ProfileUpdateRequest), 프로필 셋업 step 2 UI(날짜 입력 + 이벤트 이름 입력, YYYY-MM-DD 검증, 100자 제한).
 - **Rationale**: PeakWatch 대비 차별점으로 주기화 코칭 계획(대회 일정 기반 피크 컨디션 예측)을 MVP에 포함하기로 결정. 이 필드가 없으면 코칭 레이어가 periodization-aware 추천을 생성할 수 없음. 기존 isValidIsoDate util 재사용으로 최소 코드 추가.

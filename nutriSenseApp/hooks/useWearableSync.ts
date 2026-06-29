@@ -7,7 +7,7 @@ import { analyzeRecovery } from '@/lib/backend-api';
 import { createAppleHealthKitProvider } from '@/lib/wearable/providers/apple-healthkit-provider';
 import { syncWearableRollups } from '@/lib/wearable/sync';
 
-const LAST_SYNC_KEY = '@nutrisense:last_wearable_sync';
+export const LAST_SYNC_KEY = '@nutrisense:last_wearable_sync';
 const THROTTLE_MS = 60 * 60 * 1000; // 1 hour
 
 export type WearableSyncPhase = 'idle' | 'syncing' | 'done' | 'error' | 'unavailable';
@@ -16,6 +16,7 @@ export interface UseWearableSyncResult {
   phase: WearableSyncPhase;
   lastSyncedAt: Date | null;
   runSync: () => Promise<void>;
+  forceSync: () => Promise<void>;
 }
 
 export function useWearableSync(): UseWearableSyncResult {
@@ -76,5 +77,12 @@ export function useWearableSync(): UseWearableSyncResult {
     }
   }, [session]);
 
-  return { phase, lastSyncedAt, runSync };
+  const forceSync = useCallback(async () => {
+    try {
+      await AsyncStorage.removeItem(LAST_SYNC_KEY);
+    } catch { /* ignore */ }
+    await runSync();
+  }, [runSync]);
+
+  return { phase, lastSyncedAt, runSync, forceSync };
 }
