@@ -16,7 +16,7 @@
         "NSHealthUpdateUsageDescription": "NUTRISENSE는 HealthKit에 데이터를 쓰지 않습니다. 시스템 요구사항 안내용 문구이며 실제 쓰기 권한은 사용하지 않습니다.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "49",
+      "buildNumber": "50",
       "entitlements": {
         "com.apple.developer.healthkit": true,
         "com.apple.developer.healthkit.access": []

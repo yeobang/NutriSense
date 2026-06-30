@@ -26,6 +26,12 @@ Use this file to record **cross-package**, **program-level**, or **historical** 
 
 ## Log
 
+### 2026-06-30 — Trends 탭 신설(추세 그래프) + 백엔드 인증 503 근본 원인 수정
+- **Decision**: (1) Fly의 `SUPABASE_URL` 시크릿 끝 줄바꿈(`\n`) 때문에 JWKS URL이 깨져 모든 인증 요청이 503 → 대시보드가 비던 진짜 원인을 백엔드 로그+머신 내부 진단으로 특정하고 시크릿 재설정 + `auth.py`에 방어적 `.strip()` 추가. (2) 새 `Trends` 탭(`app/(tabs)/trends.tsx`) + 순수 RN View 기반 `TrendChart`(네이티브 차트 의존성 0)로 HRV/안정시심박/수면/훈련부하 28일 추세를 실제 그래프로 노출. 고급 러너 지표(VO2max·HRR·Pa:Hr·cardiac drift·LT HR)는 라벨/섹션 + "운동 데이터 필요" 넛지로 progressive-enhancement 처리.
+- **Rationale**: HealthKit(RHR 63·HRV 40 정상)·엔진(recovery-1.2.0)이 멀쩡한데도 홈이 비던 건 백엔드 인증 한 줄(JWKS URL 줄바꿈)이 전부를 막았기 때문. 또한 사용자가 설계해둔 전문가 기반 지표/그래프가 코드 라벨·스펙엔 있으나 어느 화면에도 안 떠 "와닿지 않음" → 데이터가 이미 있는 신호부터 그래프 화면으로 즉시 체감 제공. 고급 지표는 운동 데이터 의존이라 빈 화면 대신 넛지.
+- **Owner**: claude / mobile-ui / analysis-engine
+- **Links**: `nutriSenseApp/app/(tabs)/trends.tsx`, `nutriSenseApp/components/trends/TrendChart.tsx`, `backend-api/app/core/auth.py`, `docs/product/recovery-dashboard-design.md`
+
 ### 2026-06-29 — 회복 대시보드 "progressive enhancement + 사용자 통제" 설계 결정 (개발 전 문서화)
 - **Decision**: 회복 엔진의 올오어낫씽 구조(KEY_SIGNALS 중 하나라도 없으면 insufficient_data)를 폐기하고, 가진 신호로 항상 최선의 리딩을 주는 best-effort 모델로 전환하기로 결정. 동시에 (1) 데이터 완성도 기반 신뢰도 스케일, (2) "있으면 더 좋아요" enrichment 제안, (3) 사용자가 메인 대시보드 카드를 선택·재배치하는 통제권, (4) 새 데이터가 들어와도 기존 레이아웃을 자동 변경하지 않고 "추가 제안"으로만 띄우는 안정성 원칙을 설계에 포함. 설계안을 `docs/product/recovery-dashboard-design.md`로 먼저 문서화(개발은 합의 후 4단계로 진행).
 - **Rationale**: 디바이스 진단(2026-06-29)에서 RHR 63·HRV 51.8은 정상 수신되는데 수면 0개라는 이유로 전체가 insufficient_data로 떨어져 홈이 몇 주간 비어 있었음 → "수면 미중요"가 아니라 설계 결함. 프리미엄 헬스 데이터 제품은 데이터 결핍을 오류가 아니라 더 나은 경험으로 유도하는 기회로 다뤄야 하고, 사용자가 매번 보던 화면이 데이터 변화로 멋대로 바뀌면 안 됨(익숙함·통제권). 코드 진입 전 문서/설계 우선이라는 사용자 지시 반영.

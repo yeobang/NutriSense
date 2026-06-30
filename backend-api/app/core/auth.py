@@ -47,7 +47,12 @@ _jwks_cache: dict | None = None
 
 
 def _jwks_url() -> str:
-    return f"{settings.supabase_url}/auth/v1/.well-known/jwks.json"
+    # Defensive .strip(): a SUPABASE_URL secret set with a trailing newline (a
+    # real incident — broke JWKS fetch with httpx InvalidURL '\n', causing every
+    # authed request to 503) must not corrupt the URL. Trailing slash also
+    # tolerated so we never emit a double slash.
+    base = settings.supabase_url.strip().rstrip("/")
+    return f"{base}/auth/v1/.well-known/jwks.json"
 
 
 async def _fetch_jwks() -> dict:
