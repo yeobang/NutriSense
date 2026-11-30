@@ -60,3 +60,16 @@ backend-api/tests/fixtures/apple-health-export-*.json
 .env.local
 .env.development.local
 .env.production.local
+
+# Generated native project (Expo prebuild / eas build --local) — CNG, not source.
+# Already-tracked files under ios/ stay tracked.
+nutriSenseApp/ios/
+nutriSenseApp/android/
+
+# Local build outputs and backups
+*.ipa
+.old-ipa-builds/
+*.bak-*
+
+# Claude Code worktrees (local)
+.claude/worktrees/

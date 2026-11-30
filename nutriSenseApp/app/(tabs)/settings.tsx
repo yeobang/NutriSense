@@ -20,6 +20,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import {
+  analyzeRecovery,
   deleteAccount,
   exportAccount,
   getNotificationPreferences,
@@ -28,6 +29,8 @@ import {
   type NotificationPreferences,
   type WearableConnectionStatus,
 } from '@/lib/backend-api';
+import { createAppleHealthKitProvider } from '@/lib/wearable/providers/apple-healthkit-provider';
+import { syncWearableRollups } from '@/lib/wearable/sync';
 import type { Language } from '@/constants/translations';
 import { useProfile } from '@/hooks/useProfile';
 import { useWearableSync } from '@/hooks/useWearableSync';
@@ -119,16 +122,55 @@ export default function SettingsScreen() {
   const handleForceSync = useCallback(async () => {
     if (syncing) return;
     setSyncing(true);
+    // Full round-trip diagnostic: read HealthKit → count usable days → POST
+    // rollups → run the recovery analyzer, surfacing the ACTUAL result/error at
+    // each step (nothing swallowed). This pinpoints whether an empty dashboard
+    // is a HealthKit, sync, baseline, or analyzer-status problem.
+    const lines: string[] = [];
     try {
-      const diagResult = await debugHealthKitToday();
-      await forceSync();
-      Alert.alert('동기화 완료', `${diagResult}\n\n홈 화면을 확인해보세요.`);
-    } catch {
-      Alert.alert('동기화 실패', '잠시 후 다시 시도해 주세요.');
+      // 1) Build 28-day rollups locally and count usable RHR/HRV days.
+      const provider = createAppleHealthKitProvider();
+      const end = new Date();
+      const endDate = end.toISOString().slice(0, 10);
+      const startDate = new Date(end.getTime() - 28 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const { rollups } = await provider.fetchDailyRollups(startDate, endDate);
+      const rhrDays = rollups.filter((r) => r.resting_hr_bpm != null).length;
+      const hrvDays = rollups.filter((r) => r.hrv_sdnn_ms != null).length;
+      const sleepDays = rollups.filter((r) => r.sleep_hours != null).length;
+      lines.push(`롤업 ${rollups.length}일: RHR ${rhrDays}일 / HRV ${hrvDays}일 / 수면 ${sleepDays}일`);
+      lines.push(`(베이스라인엔 신호당 7일 이상 필요)`);
+
+      // 2) POST rollups to the backend.
+      try {
+        const res = await syncWearableRollups(provider, session, { startDate, endDate });
+        lines.push(`동기화: ${res.accepted}개 수락됨`);
+      } catch (e: any) {
+        lines.push(`동기화 ERROR: ${e?.message ?? e}`);
+      }
+
+      // 3) Run the analyzer and show what it returned.
+      try {
+        const out = await analyzeRecovery({ as_of: endDate }, session);
+        const s = out.summary;
+        lines.push(`분석상태: ${s.recovery_status}`);
+        if (s.missing_data_warnings?.length) {
+          lines.push(`누락신호: ${s.missing_data_warnings.join(', ')}`);
+        }
+      } catch (e: any) {
+        lines.push(`분석 ERROR: ${e?.message ?? e}`);
+      }
+
+      // Refresh throttle/UI state via the hook too.
+      await forceSync().catch(() => {});
+      Alert.alert('동기화 진단', lines.join('\n') + '\n\n홈 화면을 확인해보세요.');
+    } catch (e: any) {
+      Alert.alert('동기화 진단', (lines.join('\n') + `\n전체 ERROR: ${e?.message ?? e}`).trim());
     } finally {
       setSyncing(false);
     }
-  }, [forceSync, syncing]);
+  }, [forceSync, session, syncing]);
 
   // PIPA / GDPR portable export. The payload can be MBs; we hand it to the
   // OS Share sheet (Files / Mail / AirDrop) instead of attempting a
